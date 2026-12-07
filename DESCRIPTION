@@ -1,0 +1,33 @@
+Package: FLacc
+Type: Package
+Title: Length-Based Assessment of Cohort Compositions in FLR
+Version: 0.0.1
+Authors@R: c(
+    person("Henning", "Winker", email = "henning.winker@gmail.com",
+           role = c("aut", "cre")))
+Description: A dynamic, age-structured stock assessment model fitted mainly to
+    catch, abundance indices and length compositions, with optional
+    growth-type groups (persistent growth variability, so that size-selective
+    fishing removes fast growers), within-year sampling timing by data source
+    (continuous fishery sampling or point surveys) and the selectivity
+    functions of 'FLicc'. Built with 'RTMB'. Inputs and outputs follow the FLR
+    conventions of 'FLicc' and 'JABBA3'. The dynamic sibling of 'FLicc'
+    (integrated catch curves); at constant fishing mortality and recruitment
+    it reproduces the 'FLicc' equilibrium.
+License: GPL (>= 3)
+Encoding: UTF-8
+Depends:
+    R (>= 4.1)
+Imports:
+    RTMB,
+    methods,
+    stats,
+    utils
+Suggests:
+    FLCore,
+    FLOSS,
+    FLRef,
+    testthat (>= 3.0.0)
+URL: https://github.com/Henning-Winker/FLacc
+BugReports: https://github.com/Henning-Winker/FLacc/issues
+Config/testthat/edition: 3
