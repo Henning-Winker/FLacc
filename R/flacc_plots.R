@@ -372,8 +372,10 @@ plot_mlen_flacc <- function(fit) {
 #'   when `lfd = TRUE`) or "age" (annual selectivity at age of the fleets, averaged over growth groups
 #'   with unfished weights; maturity dashed).
 #' @param lfd show the pooled observed length composition (scaled to 1) behind selectivity at length.
+#' @param truth optional named list by gear of known selectivity, each `list(sel_fun, pars)` on the
+#'   length scale (as [sel_flacc()]), drawn dashed (e.g. from an operating model).
 #' @export
-plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE) {
+plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE, truth = NULL) {
   at <- match.arg(at); d <- fit$data; r <- fit$report; s <- fit$setup
   if (at == "length") {
     df <- do.call(rbind, lapply(seq_along(d$gears), function(j)
@@ -385,9 +387,15 @@ plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE) {
         data.frame(gear = factor(d$gears[j], levels = d$gears), len = d$Lmid, p = o / max(o)) }))
       p <- p + ggplot2::geom_col(data = lo, ggplot2::aes(.data$len, .data$p), fill = "grey85", width = diff(d$LB)[1], inherit.aes = FALSE)
     }
-    p + ggplot2::geom_line(ggplot2::aes(colour = .data$gear), linewidth = 0.8) +
-      ggplot2::scale_colour_manual(values = flacc_cols(max(2, length(d$gears)))[seq_along(d$gears)]) +
-      ggplot2::facet_wrap(~gear) + ggplot2::labs(x = "Length", y = "Selectivity") + theme_flacc() +
+    p <- p + ggplot2::geom_line(ggplot2::aes(colour = .data$gear), linewidth = 0.8)
+    if (!is.null(truth)) {
+      tr <- do.call(rbind, lapply(intersect(names(truth), d$gears), function(g)
+        data.frame(gear = factor(g, levels = d$gears), len = d$Lmid, sel = sel_flacc(d$Lmid, truth[[g]]$sel_fun, truth[[g]]$pars))))
+      p <- p + ggplot2::geom_line(data = tr, ggplot2::aes(.data$len, .data$sel), colour = "black", linetype = 2, linewidth = 0.7)
+    }
+    p + ggplot2::scale_colour_manual(values = flacc_cols(max(2, length(d$gears)))[seq_along(d$gears)]) +
+      ggplot2::facet_wrap(~gear) + ggplot2::labs(x = "Length", y = "Selectivity",
+        subtitle = if (!is.null(truth)) "estimated (colour), true (dashed)") + theme_flacc() +
       ggplot2::theme(legend.position = "none")
   } else {
     n0 <- eq_npr_num(s$M_v, s$na, s$ng, s$wg)
