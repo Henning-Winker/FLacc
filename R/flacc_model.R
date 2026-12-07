@@ -37,7 +37,18 @@ flacc_setup <- function(data, settings) {
     ix$se_use <- pmax(se, se.min)
     ix
   })
+  # weight, catch weight and maturity by (a, g): from each group's length (gtg_bio) or at age
+  if (isTRUE(b$gtg_bio)) {
+    mu <- function(tau) unlist(lapply(seq_len(ng), function(g)
+      pmax(b$linf * (1 + gtg$cv_between * gtg$z[g]) * (1 - exp(-b$k * (b$ages + tau - b$t0))), 0)))
+    l0 <- mu(0); lm <- mu(0.5)
+    wt_v <- b$a * l0^b$b; cwt_v <- b$a * lm^b$b
+    mat_v <- 1 / (1 + exp(-log(19) * (l0 - b$L50) / (b$L95 - b$L50))); mat_v[(seq_len(ng) - 1) * na + 1] <- 0
+  } else {
+    wt_v <- rep(b$wt_a, ng); cwt_v <- rep(b$cwt_a, ng); mat_v <- rep(b$mat_a, ng)
+  }
   list(na = na, ng = ng, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, zn = zn, key = key,
+       wt_v = wt_v, cwt_v = cwt_v, mat_v = mat_v, M_v = rep(b$M_a, ng),
        P = P, tP = lapply(P, t), sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
        src = src, plus_pos = plus_pos, age0 = age0, wg = gtg$w,
        rep_a = function(x) rep(x, ng), fleet_gear = match(data$fleets, data$gears),
@@ -77,7 +88,7 @@ eq_npr <- function(Z, na, ng, wg) {
 
 flacc_objective <- function(data, settings, s) {
   b <- data$biol
-  M_v <- s$rep_a(b$M_a); wt_v <- s$rep_a(b$wt_a); mat_v <- s$rep_a(b$mat_a); cwt_v <- s$rep_a(b$cwt_a)
+  M_v <- s$M_v; wt_v <- s$wt_v; mat_v <- s$mat_v; cwt_v <- s$cwt_v
   ztau <- s$zn$tau; zw <- s$zn$w
   lam_l <- vapply(data$gears, function(g) settings$lambda.lfd[[g]] %||% 1, 1)
   lam_i <- vapply(names(data$indices), function(g) settings$lambda[[g]] %||% 1, 1)
@@ -197,13 +208,15 @@ flacc_objective <- function(data, settings, s) {
 #' @param start optional list of start values (see [flacc_start()]).
 #' @param map optional RTMB map (named list of factors) to fix further parameters.
 #' @param control passed to [stats::nlminb()].
-#' @param newton number of Newton steps after nlminb.
+#' @param newton maximum number of Newton steps after nlminb.
+#' @param newton_tol Newton steps are taken only while the largest gradient exceeds this.
 #' @param se compute standard errors ([RTMB::sdreport()]).
 #' @param silent passed to [RTMB::MakeADFun()].
 #' @return an object of class `flacc_fit`.
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start = NULL, map = NULL,
-                      control = list(iter.max = 3000, eval.max = 6000), newton = 2, se = TRUE, silent = TRUE) {
+                      control = list(iter.max = 3000, eval.max = 6000), newton = 1, newton_tol = 1e-3,
+                      se = TRUE, silent = TRUE) {
   t0 <- Sys.time()
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
@@ -233,31 +246,35 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start
     }
     map$Sm <- factor(mS)
   }
-  # starting q at its conditional estimate given the start values (helps the optimiser)
+  # one tape; starting log q at its conditional estimate given the other start values
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, silent = silent)
+  p0 <- obj$par
   if (s$nq > 0) {
-    r0 <- obj$report()
+    r0 <- obj$report(obj$env$last.par)
+    iq <- which(names(p0) == "log_q")
     for (k in seq_len(s$nq)) {
       ii <- which(s$sets.q == k)
       d <- unlist(lapply(ii, function(i) { ok <- !is.na(s$idx[[i]]$obs); log(s$idx[[i]]$obs[ok]) - r0$Ilog[[i]][ok] }))
-      par$log_q[k] <- mean(d)
+      if (length(iq) >= k) p0[iq[k]] <- p0[iq[k]] + mean(d)
     }
-    obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, silent = silent)
   }
   t1 <- Sys.time()
-  opt <- stats::nlminb(obj$par, obj$fn, obj$gr, control = control)
+  opt <- stats::nlminb(p0, obj$fn, obj$gr, control = control)
+  # Newton steps only while the gradient is above newton_tol; the last Hessian is reused by sdreport
+  H <- NULL
   for (i in seq_len(newton)) {
     g <- as.numeric(obj$gr(opt$par))
-    H <- tryCatch(obj$he(opt$par), error = function(e) stats::optimHess(opt$par, obj$fn, obj$gr))
+    if (max(abs(g)) < newton_tol) break
+    H <- stats::optimHess(opt$par, obj$fn, obj$gr)
     step <- tryCatch(solve(H, g), error = function(e) NULL)
     if (is.null(step)) break
     p1 <- opt$par - step; f1 <- obj$fn(p1)
-    if (is.finite(f1) && f1 <= opt$objective + 1e-8) { opt$par <- p1; opt$objective <- f1 }
+    if (is.finite(f1) && f1 <= opt$objective + 1e-8) { opt$par <- p1; opt$objective <- f1 } else break
   }
   t_opt <- as.numeric(difftime(Sys.time(), t1, units = "secs"))
   obj$fn(opt$par)
   rep <- obj$report(opt$par)
-  sd <- if (se) tryCatch(RTMB::sdreport(obj, opt$par), error = function(e) NULL) else NULL
+  sd <- if (se) tryCatch(RTMB::sdreport(obj, opt$par, hessian.fixed = H), error = function(e) NULL) else NULL
   fit <- structure(list(data = data, settings = settings, setup = s, obj = obj, opt = opt, report = rep,
                         sdrep = sd, maxgrad = max(abs(obj$gr(opt$par))),
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),

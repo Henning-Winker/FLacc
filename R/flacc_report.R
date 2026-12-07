@@ -29,7 +29,7 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01)) {
   Fm <- exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, ny, s$nf))
   sh <- colMeans(Fm[yy, , drop = FALSE]); sh <- sh / sum(sh)
   vz <- Reduce(`+`, Map(function(v, w) v * w, r$vz, sh))
-  M_v <- s$rep_a(b$M_a); wt_v <- s$rep_a(b$wt_a); mat_v <- s$rep_a(b$mat_a); cwt_v <- s$rep_a(b$cwt_a)
+  M_v <- s$M_v; wt_v <- s$wt_v; mat_v <- s$mat_v; cwt_v <- s$cwt_v
   pr <- t(vapply(Fseq, function(F) {
     Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$ng, s$wg)
     c(YPR = sum(F * vz / Z * n * (1 - exp(-Z)) * cwt_v), SBPR = sum(n * wt_v * mat_v))
@@ -85,6 +85,8 @@ flacc_flr <- function(fit) {
     sumg(Fv * w) / pmax(sumg(w), 1e-30)
   }, numeric(s$na))
   aq <- function(m, units = "NA") FLCore::FLQuant(m, dimnames = list(age = ages, year = yrs), units = units)
+  nw <- function(v) vapply(r$Nall, function(n) sumg(v * n) / pmax(sumg(n), 1e-30), numeric(s$na))
+  wt_aa <- nw(s$wt_v); cwt_aa <- nw(s$cwt_v); mat_aa <- nw(s$mat_v)
   out <- list(
     ssb = yq(r$SSB), rec = yq(r$R), F = yq(r$Ftot, "f"), ssb_ssb0 = yq(r$SSB / r$SSB0),
     catch.obs = FLCore::FLQuants(stats::setNames(lapply(seq_len(s$nf), function(f) yq(d$C[, f])), d$fleets)),
@@ -99,9 +101,8 @@ flacc_flr <- function(fit) {
                       units = "cm")), d$gears)),
     stock.n = aq(Naa), harvest = aq(Faa, "f"))
   stk <- FLCore::FLStock(stock.n = out$stock.n, harvest = out$harvest, m = aq(matrix(b$M_a, s$na, ny)),
-                         mat = aq(matrix(b$mat_a, s$na, ny)), stock.wt = aq(matrix(b$wt_a, s$na, ny)),
-                         catch.wt = aq(matrix(b$cwt_a, s$na, ny)), landings.wt = aq(matrix(b$cwt_a, s$na, ny)),
-                         discards.wt = aq(matrix(b$cwt_a, s$na, ny)))
+                         mat = aq(mat_aa), stock.wt = aq(wt_aa), catch.wt = aq(cwt_aa),
+                         landings.wt = aq(cwt_aa), discards.wt = aq(cwt_aa))
   FLCore::harvest.spwn(stk)[] <- 0; FLCore::m.spwn(stk)[] <- 0
   z <- out$harvest + FLCore::m(stk)
   FLCore::catch.n(stk) <- out$harvest / z * (1 - exp(-z)) * out$stock.n

@@ -11,7 +11,10 @@
 #' parameters.
 #'
 #' @param lhpar life-history parameters (FLicc names).
-#' @param at_age optional list with `M`, `wt`, `mat`, `cwt` at age 0:tmax.
+#' @param at_age optional list with `M`, `wt`, `mat`, `cwt` at age 0:tmax. Without it, weight
+#'   (a L^b; catch weight at mid-year) and maturity (logistic in length, L50, L95) are computed by
+#'   growth group from each group's length at age, so fast growers are heavier and mature earlier
+#'   (as FLOSS growth-group OMs).
 #' @param s,sigR,tmax override `lhpar` (defaults if missing: s 0.8, sigR 0.6, tmax from 99% of
 #'   Linf).
 #' @return a list of class `flacc_biol`.
@@ -24,6 +27,7 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL)
   tmax <- tmax %||% g("tmax", ceiling(t0 - log(0.01) / k))
   ages <- 0:tmax
   la <- pmax(linf * (1 - exp(-k * (ages - t0))), 0)
+  gtg_bio <- is.null(at_age) && all(is.finite(c(g("a"), g("b"), g("L50"), g("L95"))))
   if (!is.null(at_age)) {
     M_a <- at_age$M; wt_a <- at_age$wt; mat_a <- at_age$mat; cwt_a <- at_age$cwt %||% at_age$wt
   } else {
@@ -35,7 +39,7 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL)
   structure(list(linf = linf, k = k, t0 = t0, M_a = as.numeric(M_a), h = s %||% g("s", g("h", 0.8)),
                  sigR = sigR %||% g("sigR", 0.6), ages = ages, wt_a = as.numeric(wt_a),
                  mat_a = as.numeric(mat_a), cwt_a = as.numeric(cwt_a),
-                 L50 = g("L50"), L95 = g("L95"), a = g("a"), b = g("b")),
+                 L50 = g("L50"), L95 = g("L95"), a = g("a"), b = g("b"), gtg_bio = gtg_bio),
             class = "flacc_biol")
 }
 
