@@ -5,42 +5,89 @@
 #' Life history for FLacc (FLicc `lhpar` names)
 #'
 #' Takes an FLicc-style `lhpar` (`FLPar` or named list/vector with `linf`, `k`, `t0`, `M` or
-#' `Mk`, `L50`, `L95`, `a`, `b`, `s` = steepness, `sigR`, `tmax`), as returned by
+#' `Mk`, `L50`, `L95`, `a`, `b`, `s` = steepness, `sigR`, `tmax`, optional `cvl`), as returned by
 #' `FLicc::lhpar_flicc()` or FLOSS `as_flr()$lhpar`, and optional biology at age (e.g. from an
 #' FLStock with [flacc_biol_stock()]), which then replaces weight and maturity from the length
 #' parameters.
 #'
-#' @param lhpar life-history parameters (FLicc names).
-#' @param at_age optional list with `M`, `wt`, `mat`, `cwt` at age 0:tmax. Without it, weight
-#'   (a L^b; catch weight at mid-year) and maturity (logistic in length, L50, L95) are computed by
-#'   growth group from each group's length at age, so fast growers are heavier and mature earlier
-#'   (as FLOSS growth-group OMs).
+#' **Two sexes.** Give the life history by sex: an `FLPar` with a `unit` dimension holding `"F"`
+#' and `"M"` (as FLicc `stocklen_sex()` and `ss3diags2::ss3_lhpar()`), a list `list(F = , M = )` of
+#' `FLPar`s or named lists, or a FLOSS [FLOSS::lh_sex()] object. Females come first; spawning
+#' biomass is female, recruits are split by `sex_ratio` (proportion female). Steepness and
+#' `sigR` are taken from the females. Biology at age by sex: `at_age = list(F = , M = )`.
+#'
+#' @param lhpar life-history parameters (FLicc names), for one sex or by sex.
+#' @param at_age optional list with `M`, `wt`, `mat`, `cwt` at age 0:tmax (by sex for two sexes).
+#'   Without it, weight (a L^b; catch weight at mid-year) and maturity (logistic in length, L50,
+#'   L95) are computed by growth group from each group's length at age, so fast growers are
+#'   heavier and mature earlier (as FLOSS growth-group OMs).
 #' @param s,sigR,tmax override `lhpar` (defaults if missing: s 0.8, sigR 0.6, tmax from 99% of
-#'   Linf).
-#' @return a list of class `flacc_biol`.
+#'   Linf of the slower-growing sex).
+#' @param sex_ratio proportion of females at recruitment (two sexes; default 0.5).
+#' @return a list of class `flacc_biol`: the female (or only) life history at the top level and
+#'   `bs`, a list by sex.
 #' @export
-flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL) {
-  p <- if (methods::is(lhpar, "FLPar")) stats::setNames(as.numeric(lhpar), dimnames(lhpar)$params) else unlist(lhpar)
-  g <- function(x, d = NA_real_) if (x %in% names(p) && is.finite(p[[x]])) p[[x]] else d
-  linf <- g("linf"); k <- g("k"); t0 <- g("t0", 0)
-  M <- g("M", g("Mk") * k)
-  tmax <- tmax %||% g("tmax", ceiling(t0 - log(0.01) / k))
+flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL, sex_ratio = 0.5) {
+  ps <- lhpar_by_sex(lhpar)
+  sexes <- names(ps)
+  if (length(sexes) == 2 && !is.null(at_age) && !all(c("F", "M") %in% names(at_age)))
+    stop("at_age for two sexes must be a list with elements F and M")
+  num <- function(p, x, d = NA_real_) if (x %in% names(p) && is.finite(p[[x]])) p[[x]] else d
+  tm <- vapply(ps, function(p) { k <- num(p, "k"); ceiling(num(p, "t0", 0) - log(0.01) / k) }, 1)
+  tmax <- tmax %||% num(ps[[1]], "tmax", max(tm))
   ages <- 0:tmax
-  la <- pmax(linf * (1 - exp(-k * (ages - t0))), 0)
-  gtg_bio <- is.null(at_age) && all(is.finite(c(g("a"), g("b"), g("L50"), g("L95"))))
-  if (!is.null(at_age)) {
-    M_a <- at_age$M; wt_a <- at_age$wt; mat_a <- at_age$mat; cwt_a <- at_age$cwt %||% at_age$wt
-  } else {
-    M_a <- rep(M, length(ages)); wt_a <- g("a") * la^g("b")
-    mat_a <- 1 / (1 + exp(-log(19) * (la - g("L50")) / (g("L95") - g("L50")))); mat_a[1] <- 0
-    cwt_a <- wt_a
-  }
-  stopifnot(length(M_a) == length(ages), length(wt_a) == length(ages), length(mat_a) == length(ages))
-  structure(list(linf = linf, k = k, t0 = t0, M_a = as.numeric(M_a), h = s %||% g("s", g("h", 0.8)),
-                 sigR = sigR %||% g("sigR", 0.6), ages = ages, wt_a = as.numeric(wt_a),
-                 mat_a = as.numeric(mat_a), cwt_a = as.numeric(cwt_a),
-                 L50 = g("L50"), L95 = g("L95"), a = g("a"), b = g("b"), gtg_bio = gtg_bio),
+  bs <- lapply(sexes, function(sx) {
+    p <- ps[[sx]]; aa <- if (length(sexes) == 2) at_age[[sx]] else at_age
+    linf <- num(p, "linf"); k <- num(p, "k"); t0 <- num(p, "t0", 0)
+    M <- num(p, "M", num(p, "Mk") * k)
+    la <- pmax(linf * (1 - exp(-k * (ages - t0))), 0)
+    gtg_bio <- is.null(aa) && all(is.finite(c(num(p, "a"), num(p, "b"), num(p, "L50"))))
+    L50 <- num(p, "L50"); L95 <- num(p, "L95", L50 + 0.2 * linf)
+    if (!is.null(aa)) {
+      M_a <- aa$M; wt_a <- aa$wt; mat_a <- aa$mat; cwt_a <- aa$cwt %||% aa$wt
+    } else {
+      M_a <- rep(M, length(ages)); wt_a <- num(p, "a") * la^num(p, "b")
+      mat_a <- 1 / (1 + exp(-log(19) * (la - L50) / (L95 - L50))); mat_a[1] <- 0
+      cwt_a <- wt_a
+    }
+    stopifnot(length(M_a) == length(ages), length(wt_a) == length(ages), length(mat_a) == length(ages))
+    list(linf = linf, k = k, t0 = t0, M_a = as.numeric(M_a), wt_a = as.numeric(wt_a),
+         mat_a = as.numeric(mat_a), cwt_a = as.numeric(cwt_a), L50 = L50, L95 = L95,
+         a = num(p, "a"), b = num(p, "b"), cvl = num(p, "cvl", num(p, "CVL")), gtg_bio = gtg_bio)
+  })
+  names(bs) <- sexes
+  f <- bs[[1]]; p1 <- ps[[1]]
+  structure(c(f[c("linf", "k", "t0", "M_a")],
+              list(h = s %||% num(p1, "s", num(p1, "h", 0.8)), sigR = sigR %||% num(p1, "sigR", 0.6), ages = ages),
+              f[c("wt_a", "mat_a", "cwt_a", "L50", "L95", "a", "b", "gtg_bio")],
+              list(sexes = sexes, nsex = length(sexes), bs = bs,
+                   sex_ratio = if (length(sexes) == 2) c(sex_ratio, 1 - sex_ratio) else 1)),
             class = "flacc_biol")
+}
+
+# life history by sex as a list of named numeric vectors (one element "U" for one sex)
+lhpar_by_sex <- function(lhpar) {
+  vec <- function(x) {
+    if (methods::is(x, "FLPar")) {
+      d <- dimnames(x)
+      return(stats::setNames(as.numeric(x[, 1]), d$params))
+    }
+    unlist(x)
+  }
+  if (methods::is(lhpar, "FLPar")) {
+    d <- dimnames(lhpar)
+    if (!is.null(d$unit) && all(c("F", "M") %in% d$unit)) {
+      a <- methods::as(lhpar, "array")
+      ui <- which(names(d) == "unit")
+      get <- function(u) { idx <- lapply(d, function(z) 1); idx$params <- seq_along(d$params); idx[[ui]] <- match(u, d$unit)
+                           stats::setNames(as.numeric(do.call(`[`, c(list(a), idx))), d$params) }
+      return(list(F = get("F"), M = get("M")))
+    }
+    return(list(U = vec(lhpar)))
+  }
+  if (is.list(lhpar) && all(c("F", "M") %in% names(lhpar)))
+    return(list(F = vec(lhpar$F), M = vec(lhpar$M)))
+  list(U = vec(lhpar))
 }
 
 #' Biology at age from an FLStock
@@ -53,19 +100,86 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL)
 flacc_biol_stock <- function(stk, years = NULL) {
   yr <- dimnames(stk@m)$year
   years <- as.character(years %||% utils::tail(yr, 3))
-  g <- function(x) rowMeans(matrix(x@.Data[, years, 1, 1, 1, 1], ncol = length(years)))
-  list(M = g(stk@m), wt = g(stk@stock.wt), mat = g(stk@mat), cwt = g(stk@catch.wt))
+  un <- dimnames(stk@m)$unit
+  one <- function(u) {
+    g <- function(x) rowMeans(matrix(x@.Data[, years, u, 1, 1, 1], ncol = length(years)))
+    list(M = g(stk@m), wt = g(stk@stock.wt), mat = g(stk@mat), cwt = g(stk@catch.wt))
+  }
+  if (all(c("F", "M") %in% un)) return(list(F = one("F"), M = one("M")))
+  one(1)
 }
 
-# FLQuant (or plain matrix) -> matrix [len, year] with numeric dimnames, units (sexes) summed
-flq_mat <- function(x) {
+# length frequencies of a gear -> list of matrices [len, year] by sex code (F, M, U); NULL where absent.
+# FLQuant: sex in the unit dimension ("F", "M", "U"; "unique", "all" and other names read as unsexed);
+# a list named F/M/U of matrices or FLQuants; a plain matrix = unsexed.
+flq_sex <- function(x) {
+  one <- function(d) { m <- d; storage.mode(m) <- "double"; m }
   if (methods::is(x, "FLQuant")) {
-    d <- x@.Data
-    m <- apply(d[, , , 1, 1, 1, drop = FALSE], c(1, 2), sum, na.rm = TRUE)
-    dimnames(m) <- dimnames(d)[1:2]
-    return(m)
+    d <- x@.Data; un <- dimnames(d)[[3]]
+    out <- list(F = NULL, M = NULL, U = NULL)
+    for (u in seq_along(un)) {
+      code <- if (un[u] %in% c("F", "M", "U")) un[u] else "U"
+      m <- apply(d[, , u, 1, 1, 1, drop = FALSE], c(1, 2), sum, na.rm = TRUE)
+      dimnames(m) <- dimnames(d)[1:2]
+      out[[code]] <- if (is.null(out[[code]])) m else out[[code]] + m
+    }
+    return(out)
   }
-  as.matrix(x)
+  if (is.list(x) && !is.data.frame(x) && all(names(x) %in% c("F", "M", "U"))) {
+    out <- list(F = NULL, M = NULL, U = NULL)
+    for (u in names(x)) out[[u]] <- flq_sex(x[[u]])$U
+    return(out)
+  }
+  list(F = NULL, M = NULL, U = as.matrix(x))
+}
+flq_mat <- function(x) { z <- flq_sex(x); Reduce(function(a, b) if (is.null(a)) b else if (is.null(b)) a else a + b, z) }
+
+# age-length samples -> long data frame gear, year, sex, age, len, n (and timing if given):
+# FLicc `alk_flicc()` objects (or lists of them), data frames with these columns (one row per fish or with
+# counts n; sex optional), or a list of data frames.
+alk_long <- function(alk) {
+  if (is.null(alk)) return(NULL)
+  if (inherits(alk, "flicc_alk")) {
+    d <- alk$data; if (!"sex" %in% names(d)) d$sex <- "U"
+    if (!"n" %in% names(d)) d$n <- 1
+    return(data.frame(gear = alk$gears[1], year = alk$year, sex = as.character(d$sex), age = d$age, len = d$len,
+                      n = d$n, timing = alk$timing %||% NA_real_, stringsAsFactors = FALSE))
+  }
+  if (is.data.frame(alk)) {
+    d <- alk
+    if (!"n" %in% names(d)) d$n <- 1
+    if (!"sex" %in% names(d)) d$sex <- "U"
+    if (!"len" %in% names(d) && "len_mm" %in% names(d)) d$len <- d$len_mm / 10
+    gc <- intersect(c("gear", "fleet", "source"), names(d))[1]
+    if (is.na(gc)) stop("age-length data need a gear column (gear, fleet or source)")
+    if (!"timing" %in% names(d)) d$timing <- NA_real_
+    d <- d[is.finite(d$age) & is.finite(d$len) & d$n > 0, ]
+    return(data.frame(gear = as.character(d[[gc]]), year = d$year, sex = as.character(d$sex), age = d$age,
+                      len = d$len, n = d$n, timing = d$timing, stringsAsFactors = FALSE))
+  }
+  if (is.list(alk)) return(do.call(rbind, lapply(alk, alk_long)))
+  stop("unknown age-length data format")
+}
+
+#' Ageing error matrix
+#'
+#' Probability of the read age given the true age, normal with SD `sd` (a number, or one per true
+#' age; SS3 ageing-error definitions give the SD by age), on ages `ages` with the last age a plus
+#' group.
+#' @param ages ages (0:tmax).
+#' @param sd SD of the read age (years), by true age or one value; 0 = exact ages.
+#' @param bias mean bias of the read age (by true age or one value).
+#' @return matrix true age x read age (rows sum to 1).
+#' @export
+ageing_error <- function(ages, sd = 0.5, bias = 0) {
+  na <- length(ages); sd <- rep_len(sd, na); bias <- rep_len(bias, na)
+  ub <- c(ages[-1] - 0.5, Inf); lb <- c(-Inf, ages[-1] - 0.5)
+  m <- t(vapply(seq_len(na), function(i) {
+    if (sd[i] <= 0) return(as.numeric(seq_len(na) == i))
+    stats::pnorm(ub, ages[i] + bias[i], sd[i]) - stats::pnorm(lb, ages[i] + bias[i], sd[i])
+  }, numeric(na)))
+  dimnames(m) <- list(true = ages, read = ages)
+  m / rowSums(m)
 }
 
 #' Read FLacc inputs from csv files
@@ -128,12 +242,26 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #' @param ess effective sample size cap for the length samples: number or named by gear
 #'   (default 200; the input sample is min(n, ess)).
 #' @param years model years (default: the catch years).
+#' @param alk optional age-length samples (conditional age at length): FLicc `alk_flicc()` objects
+#'   (or lists of them), or a data frame with `gear`, `year`, `age`, `len` (lower class limit, cm),
+#'   optional `n` (counts) and `sex` (F, M, U), optional `timing`. Default timing: that of the
+#'   gear's length samples (0.5 when the gear has none).
+#' @param ageing_error optional matrix true age x read age (see [ageing_error()]).
+#' @param sex_ratio proportion of females at recruitment (two-sex life history).
+#'
+#' **Length data by sex** (as FLicc and SS3): sex in the `unit` dimension of each gear's
+#' `FLQuant` (`"F"`, `"M"`, `"U"`; other names read as unsexed), or a list `list(F = , M = , U = )`
+#' of matrices. A year with both sexes is one joint composition over length and sex (SS3 sex code
+#' 3, informative on the sex ratio at length); females or males only = composition within that
+#' sex (codes 1, 2); unsexed = composition of both sexes together (code 0). With a one-sex life
+#' history all samples are pooled.
 #' @return an object of class `flacc_data`.
 #' @export
 flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun, surveys = NULL,
                        timing = NULL, index.sel = NULL, index.units = NULL, index.time = NULL,
-                       ess = 200, years = NULL) {
-  biol <- if (inherits(lhpar, "flacc_biol")) lhpar else flacc_biol(lhpar, at_age)
+                       ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5) {
+  biol <- if (inherits(lhpar, "flacc_biol")) lhpar else flacc_biol(lhpar, at_age, sex_ratio = sex_ratio)
+  two <- biol$nsex == 2
   cl <- if (methods::is(catch, "FLQuants") || (is.list(catch) && methods::is(catch[[1]], "FLQuant")))
     lapply(catch, function(x) stats::setNames(as.numeric(x@.Data[1, , 1, 1, 1, 1]), dimnames(x)$year)) else catch
   fleets <- names(cl)
@@ -141,7 +269,8 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
   ny <- length(years)
   C <- vapply(fleets, function(f) { v <- cl[[f]][as.character(years)]; v[is.na(v)] <- 0; as.numeric(v) }, numeric(ny))
   C <- matrix(C, ny, length(fleets), dimnames = list(years, fleets))
-  lm <- lapply(if (methods::is(lfd, "FLQuants")) as.list(lfd) else lfd, flq_mat)
+  lsx <- lapply(if (methods::is(lfd, "FLQuants")) as.list(lfd) else lfd, flq_sex)
+  lm <- lapply(lsx, function(z) Reduce(function(a, b) if (is.null(a)) b else if (is.null(b)) a else a + b, z))
   gears <- names(lm)
   if (is.null(names(sel_fun))) names(sel_fun) <- gears
   miss <- setdiff(gears, names(sel_fun))
@@ -155,16 +284,26 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
   LB <- seq(min(lens), max(lens), by = bw)
   timing <- timing %||% list()
   comps <- lapply(gears, function(g) {
-    m <- lm[[g]]
-    O <- matrix(0, ny, length(LB), dimnames = list(years, LB))
-    yy <- match(as.numeric(colnames(m)), years); ll <- match(as.numeric(rownames(m)), LB)
-    ok <- !is.na(yy)
-    O[yy[ok], ll] <- t(m[, ok, drop = FALSE])
+    put <- function(m) {
+      O <- matrix(0, ny, length(LB), dimnames = list(years, LB))
+      if (is.null(m)) return(O)
+      yy <- match(as.numeric(colnames(m)), years); ll <- match(as.numeric(rownames(m)), LB)
+      ok <- !is.na(yy)
+      O[yy[ok], ll] <- t(m[, ok, drop = FALSE])
+      O
+    }
+    x <- lsx[[g]]
+    oF <- put(x$F); oM <- put(x$M); oU <- put(x$U)
+    if (!two) { oU <- oU + oF + oM; oF[] <- 0; oM[] <- 0 }
+    O <- oF + oM + oU
     N <- rowSums(O)
     cap <- if (length(ess) == 1 && is.null(names(ess))) ess else ess[[g]]
     tm <- timing[[g]] %||% (if (g %in% surveys) 0 else "continuous")
+    nS <- rowSums(oF) + rowSums(oM); nU <- rowSums(oU)
     list(gear = g, obs = O, n = N, ess = ifelse(N > 0, pmin(N, cap), 0), timing = flacc_timing(tm),
-         survey = g %in% surveys)
+         survey = g %in% surveys, obsF = oF, obsM = oM, obsU = oU,
+         ess_s = ifelse(nS > 0, pmin(nS, cap), 0), ess_u = ifelse(nU > 0, pmin(nU, cap), 0),
+         sexed = any(nS > 0))
   })
   names(comps) <- gears
   il <- NULL
@@ -185,9 +324,32 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
     })
     names(il) <- names(indices)
   }
+  # age-length samples: counts [read age, length] by gear, year and sex code
+  ages <- biol$ages; na <- length(ages)
+  al <- alk_long(alk); alks <- NULL
+  if (!is.null(al) && nrow(al)) {
+    al <- al[al$year %in% years, ]
+    if (!two) al$sex <- "U"
+    al$sex[!al$sex %in% c("F", "M")] <- "U"
+    al$li <- pmax(1, findInterval(al$len, LB))
+    al$ai <- pmin(pmax(round(al$age), 0), max(ages)) + 1
+    key <- unique(al[, c("gear", "year", "sex")])
+    alks <- lapply(seq_len(nrow(key)), function(i) {
+      d <- al[al$gear == key$gear[i] & al$year == key$year[i] & al$sex == key$sex[i], ]
+      Nal <- matrix(0, na, length(LB))
+      ag <- stats::aggregate(d$n, list(a = d$ai, l = d$li), sum)
+      Nal[cbind(ag$a, ag$l)] <- ag$x
+      tmv <- d$timing[is.finite(d$timing)]
+      tm <- if (length(tmv)) flacc_timing(tmv[1]) else if (key$gear[i] %in% gears) comps[[key$gear[i]]]$timing else flacc_timing(0.5)
+      list(gear = key$gear[i], year = key$year[i], y = match(key$year[i], years), sex = key$sex[i],
+           N = Nal, n = sum(Nal), timing = tm)
+    })
+  }
+  if (!is.null(ageing_error) && !all(dim(ageing_error) == c(na, na)))
+    stop("ageing_error must be a ", na, " x ", na, " matrix (true age x read age, ages 0:", max(ages), ")")
   structure(list(years = years, fleets = fleets, gears = gears, surveys = surveys, C = C,
                  LB = LB, Lmid = LB + bw / 2, comps = comps, indices = il,
-                 sel_fun = sel_fun[gears], biol = biol),
+                 sel_fun = sel_fun[gears], biol = biol, alks = alks, ageing_error = ageing_error),
             class = "flacc_data")
 }
 
@@ -200,6 +362,10 @@ print.flacc_data <- function(x, ...) {
                          if (g$timing$type == "point") g$timing$tau else "", "\n")
   for (i in x$indices) cat("  index", i$name, "-", sum(!is.na(i$obs)), "years, sel", i$sel, ",", i$units,
                            ", time", i$tau, "\n")
-  cat("  ages 0-", max(x$biol$ages), ", ", length(x$LB), " length bins\n", sep = "")
+  if (length(x$alks)) cat("  age-length samples:", length(x$alks), "keys,", sum(vapply(x$alks, `[[`, 1, "n")), "fish\n")
+  cat("  ages 0-", max(x$biol$ages), ", ", length(x$LB), " length bins",
+      if (x$biol$nsex == 2) ", two sexes (sexed lengths: " else "", if (x$biol$nsex == 2)
+        paste0(paste(vapply(x$comps, function(g) if (g$sexed) g$gear else NA_character_, "")[vapply(x$comps, `[[`, TRUE, "sexed")], collapse = ", "), ")") else "",
+      "\n", sep = "")
   invisible(x)
 }

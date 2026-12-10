@@ -1,5 +1,6 @@
 S3method(print,flacc_data)
 S3method(print,flacc_fit)
+export(ageing_error)
 export(fit_flacc)
 export(flacc_biol)
 export(flacc_biol_stock)

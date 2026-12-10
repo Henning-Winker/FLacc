@@ -65,3 +65,34 @@ pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau) {
   }
   out
 }
+
+# Probability of length at age for all sexes: rows (age, group, sex), ages fastest, then groups, then sexes.
+# `growth` is a list by sex of c(linf, k, t0, cv); `gtgs` the growth groups of each sex (flacc_gtg()).
+pla_sex <- function(LB, ages, gtgs, growth, tau) {
+  do.call(rbind, lapply(seq_along(growth), function(s) {
+    g <- growth[[s]]
+    pla_matrix(LB, ages, gtgs[[s]], g[["linf"]], g[["k"]], g[["t0"]], tau)
+  }))
+}
+
+# AD version of pla_sex() for estimated growth: Linf, k, t0 and CV by sex are (AD) vectors of length ns;
+# z are the standardised group positions, rho = cv_res / cv (within-group share of the CV, fixed).
+# Infinite bin limits are replaced by large finite ones (pnorm at Inf has an undefined AD derivative).
+pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau) {
+  "c" <- RTMB::ADoverload("c")
+  na <- length(ages); ng <- length(z); nl <- length(LB)
+  ub <- c(LB[-1], 1e6); lb <- c(-1e6, LB[-1])
+  mu <- sd <- NULL
+  for (s in seq_along(linf)) {
+    cvb <- cv[s] * sqrt(max(1 - rho^2, 0))
+    linf_g <- linf[s] * (1 + cvb * rep(z, each = na))
+    m <- linf_g * (1 - exp(-k[s] * (rep(ages, ng) + tau - t0[s])))
+    m <- softfloor(m)                           # smooth floor at ~1e-3
+    mu <- if (is.null(mu)) m else c(mu, m)
+    sdv <- rho * cv[s] * m
+    sd <- if (is.null(sd)) sdv else c(sd, sdv)
+  }
+  nr <- length(mu)
+  RTMB::matrix(RTMB::pnorm(rep(ub, each = nr), rep(mu, nl), rep(sd, nl)) -
+         RTMB::pnorm(rep(lb, each = nr), rep(mu, nl), rep(sd, nl)), nr, nl)
+}

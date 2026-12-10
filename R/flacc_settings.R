@@ -30,6 +30,16 @@
 #'   `c(median, log.sd, on)` per q group.
 #' * `lambda`: index likelihood weights (default 1).
 #'
+#' **Sexes, growth and age-length keys**
+#' * `CVL_m`: CV of length at age of males (default `CVL`). `CVL` default: the life history's
+#'   `cvl` if given, else 0.1.
+#' * `est_growth`: growth parameters to estimate, any of `"linf"`, `"k"`, `"t0"`, `"cvl"`
+#'   (default none: growth fixed and length keys precomputed, which is fastest). Estimated by sex
+#'   for two sexes; needs informative data (age-length keys, or sexed lengths for male Linf).
+#' * `linf.sd`, `k.sd`, `cvl.sd` (log scale), `t0.sd` (years): prior SDs around the input values
+#'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
+#' * `lambda.alk` (1): weight of the age-length likelihood.
+#'
 #' **Other**
 #' * `spr_ref` (40): SPR reference (%), as FLicc.
 #' * `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`).
@@ -38,7 +48,9 @@
 #' @return a list.
 #' @export
 flacc_settings <- function(...) {
-  d <- list(ngtg = 13, maxsd = 3, CVL = 0.1, cv_res = NULL,
+  d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
+            est_growth = character(0), linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
+            lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", sigR = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, se.min = NULL, se.na = 0.3,
@@ -53,5 +65,7 @@ flacc_settings <- function(...) {
   s$dm_theta <- match.arg(s$dm_theta, c("saturating", "linear"))
   s$init <- match.arg(s$init, c("unfished", "F"))
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
+  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl"))
+  if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
   s
 }
