@@ -269,13 +269,24 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
                        ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5, caa = NULL, age_bins = NULL) {
   biol <- if (inherits(lhpar, "flacc_biol")) lhpar else flacc_biol(lhpar, at_age, sex_ratio = sex_ratio)
   two <- biol$nsex == 2
-  cl <- if (methods::is(catch, "FLQuants") || (is.list(catch) && methods::is(catch[[1]], "FLQuant")))
-    lapply(catch, function(x) stats::setNames(as.numeric(x@.Data[1, , 1, 1, 1, 1]), dimnames(x)$year)) else catch
+  isflq <- methods::is(catch, "FLQuants") || (is.list(catch) && methods::is(catch[[1]], "FLQuant"))
+  cl <- if (isflq) lapply(catch, function(x) stats::setNames(apply(x@.Data[1, , 1, , 1, 1, drop = FALSE], 2, sum), dimnames(x)$year)) else catch
   fleets <- names(cl)
   years <- years %||% sort(unique(as.numeric(unlist(lapply(cl, names)))))
   ny <- length(years)
   C <- vapply(fleets, function(f) { v <- cl[[f]][as.character(years)]; v[is.na(v)] <- 0; as.numeric(v) }, numeric(ny))
   C <- matrix(C, ny, length(fleets), dimnames = list(years, fleets))
+  # catch by season (FLQuants with a season dimension)
+  C_season <- NULL
+  if (isflq && dim(catch[[1]])[4] > 1) {
+    nse <- dim(catch[[1]])[4]
+    C_season <- array(0, c(ny, nse, length(fleets)))
+    for (f in seq_along(fleets)) {
+      x <- catch[[fleets[f]]]; yy <- match(as.numeric(dimnames(x)$year), years); ok <- !is.na(yy)
+      C_season[yy[ok], , f] <- t(matrix(x@.Data[1, ok, 1, , 1, 1], ncol = nse))
+    }
+    C_season[is.na(C_season)] <- 0
+  }
   lsx <- lapply(if (methods::is(lfd, "FLQuants")) as.list(lfd) else lfd, flq_sex)
   lm <- lapply(lsx, function(z) Reduce(function(a, b) if (is.null(a)) b else if (is.null(b)) a else a + b, z))
   gears <- names(lm)
@@ -385,6 +396,7 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
   structure(list(years = years, fleets = fleets, gears = gears, surveys = surveys, C = C,
                  LB = LB, Lmid = Lmid, comps = comps, indices = il,
                  sel_fun = sel_fun[gears], biol = biol, alks = alks, caas = caas, ageing_error = ageing_error,
+                 C_season = C_season,
                  age_bins = age_bins),
             class = "flacc_data")
 }

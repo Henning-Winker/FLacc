@@ -65,6 +65,16 @@
 #'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
+#' **Seasons**
+#' * `nseason` (1): number of seasons of equal length with explicit seasonal dynamics (F, catch and
+#'   survival by season; ageing and recruitment at the start of the year), for fast-growing species
+#'   and small pelagics. Length and age samples, indices and age-length samples are predicted at
+#'   their within-year timing from the numbers of their season; fleet samples taken through the
+#'   year are weighted by the season's F. Catch by season (an `FLQuant` with seasons) is fitted by
+#'   season with F estimated by season; with annual catch, the fleets' F is split by `season_F`.
+#' * `season_F`: shares of each fleet's annual F by season (matrix seasons x fleets, or a vector
+#'   used for all fleets); default equal.
+#'
 #' **Other**
 #' * `spr_ref` (40): SPR reference (%), as FLicc.
 #' * `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`).
@@ -82,6 +92,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
+            nseason = 1, season_F = NULL,
             spr_ref = 40, znodes = 12)
   u <- list(...)
   if (length(u) == 1 && is.list(u[[1]]) && is.null(names(u))) u <- u[[1]]

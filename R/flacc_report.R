@@ -26,7 +26,7 @@ eq_npr_num <- function(Z, na, nb, wb) {
 flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01)) {
   s <- fit$setup; b <- fit$data$biol; r <- fit$report
   ny <- s$ny; yy <- (ny - nyears + 1):ny
-  Fm <- exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, ny, s$nf))
+  Fm <- if (!is.null(r$Fyear)) r$Fyear else exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, ny, s$nf))
   sh <- colMeans(Fm[yy, , drop = FALSE]); sh <- sh / sum(sh)
   vz <- Reduce(`+`, Map(function(v, w) v * w, r$vz, sh))
   M_v <- s$M_v; wt_v <- r$wt_v %||% s$wt_v; mat_v <- r$mat_v %||% s$mat_v; cwt_v <- r$cwt_v %||% s$cwt_v
@@ -78,7 +78,7 @@ flacc_flr <- function(fit) {
   yrs <- d$years; ny <- length(yrs); ages <- b$ages; na <- s$na; ns <- s$ns %||% 1
   unames <- if (ns == 2) c("F", "M") else "unique"
   yq <- function(v, units = "NA") FLCore::FLQuant(as.numeric(v), dimnames = list(age = "all", year = yrs), units = units)
-  Fm <- exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, ny, s$nf))
+  Fm <- if (!is.null(r$Fyear)) r$Fyear else exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, ny, s$nf))
   # sum over growth groups by age and sex: array [age, sex]
   sumg <- function(v) apply(array(v, c(na, s$ng, ns)), c(1, 3), sum)
   wt_v <- r$wt_v %||% s$wt_v; cwt_v <- r$cwt_v %||% s$cwt_v; mat_v <- r$mat_v %||% s$mat_v

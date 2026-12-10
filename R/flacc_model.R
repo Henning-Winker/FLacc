@@ -118,7 +118,20 @@ flacc_setup <- function(data, settings) {
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
   vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x[[g]])) x[[g]] else d, 1)
-  list(rec_on = rec_on, badj = badj, n_init = n_init,
+  # seasons (explicit seasonal dynamics): durations, starts, the znodes of each season, F shares
+  nse <- as.integer(settings$nseason %||% 1)
+  if (nse > 1) {
+    taus <- unique(c(taus, (seq_len(nse) - 0.5) / nse))
+    P <- if (!est_growth) stats::setNames(lapply(taus, function(t) pla_sex(data$LB, ages, gtgs, growth0, t)), key(taus)) else NULL
+    tP <- if (!est_growth) lapply(P, t) else NULL
+  }
+  zseas <- pmin(nse, floor(zn$tau * nse) + 1)
+  nfl <- length(data$fleets)
+  fsh <- settings$season_F %||% matrix(1 / nse, nse, nfl)
+  fsh <- matrix(fsh, nse, nfl); fsh <- sweep(fsh, 2, colSums(fsh), "/")
+  Cs <- data$C_season
+  list(nse = nse, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+       rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
@@ -146,7 +159,8 @@ flacc_start <- function(data, settings = flacc_settings()) {
   bpr <- sum(exp(-cumsum(c(0, b$M_a[-length(b$M_a)]))) * b$wt_a)
   gv <- function(x) vapply(s$growth0, function(g) g[[x]], 1)
   list(log_R0 = log(max(rowSums(data$C)) / 0.15 / bpr),
-       log_F = matrix(log(0.2), s$ny, s$nf), rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
+       log_F = matrix(log(0.2), s$ny * (if (is.null(s$Cseason)) 1 else s$nse), s$nf),
+       rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(0.1),
        log_dm = rep(log(50), length(data$gears)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
@@ -224,10 +238,24 @@ flacc_objective <- function(data, settings, s) {
       for (a in seq_len(s$n_init)) mult[a + 1] <- exp(rdev_init[a] - 0.5 * s$badj[1] * sigR^2)
       N <- N * rep(mult, s$nb)
     }
-    ny <- s$ny; nf <- s$nf
+    ny <- s$ny; nf <- s$nf; nse <- s$nse; dur <- 1 / nse
     SSB <- R <- Ftot <- rep(0, ny) * R0
-    Cpred <- matrix(0, ny, nf) * R0
+    Cpred <- Fyear <- matrix(0, ny, nf) * R0
     Nall <- Zall <- vector("list", ny)
+    Nse <- Zse <- Fse <- vector("list", ny)     # by year: lists over seasons (N at season start, Z and F rates)
+    if (nse > 1) {
+      # selectivity at age by season (mean over the season's znodes) and catch weight at mid-season
+      vzs <- lapply(seq_len(nse), function(q) lapply(s$fleet_gear, function(j) {
+        kk <- which(s$zseas == q); v <- 0
+        for (k2 in kk) v <- v + (PL[[s$key(ztau[k2])]] %*% sel[[j]]) / length(kk)
+        as.vector(v)
+      }))
+      cwts <- lapply(seq_len(nse), function(q) {
+        Pm <- PL[[s$key((q - 0.5) / nse)]]
+        s$bio_rows(PL[[s$key(0)]], Pm)$cwt
+      })
+      Cps <- array(0, c(ny, nse, nf)) * R0
+    }
     for (y in seq_len(ny)) {
       if (y > 1) {
         SSBy <- sum(N * wt_v * mat_v)
@@ -236,20 +264,52 @@ flacc_objective <- function(data, settings, s) {
         N[s$age0] <- Ry * s$wb
       }
       SSB[y] <- sum(N * wt_v * mat_v); R[y] <- sum(N[s$age0])
-      Fy <- exp(log_F[y, ]); Ftot[y] <- sum(Fy)
-      Z <- M_v
-      for (f in seq_len(nf)) Z <- Z + Fy[f] * vz[[f]]
-      Nall[[y]] <- N; Zall[[y]] <- Z
-      for (f in seq_len(nf)) Cpred[y, f] <- sum(Fy[f] * vz[[f]] / Z * N * (1 - exp(-Z)) * cwt_v)
-      surv <- N * exp(-Z)
+      if (nse == 1) {
+        Fy <- exp(log_F[y, ]); Ftot[y] <- sum(Fy)
+        Z <- M_v
+        for (f in seq_len(nf)) Z <- Z + Fy[f] * vz[[f]]
+        Nall[[y]] <- N; Zall[[y]] <- Z
+        Nse[[y]] <- list(N); Zse[[y]] <- list(Z); Fse[[y]] <- list(Fy); Fyear[y, ] <- Fy
+        for (f in seq_len(nf)) Cpred[y, f] <- sum(Fy[f] * vz[[f]] / Z * N * (1 - exp(-Z)) * cwt_v)
+        surv <- N * exp(-Z)
+      } else {
+        # explicit seasons: F rates by season (annual F x season share x nseason, or estimated by season)
+        Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- vector("list", nse)
+        Zsum <- 0 * N; Fsum <- rep(0, nf) * R0
+        for (q in seq_len(nse)) {
+          Fq <- if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] * nse else exp(log_F[(y - 1) * nse + q, ])
+          Z <- M_v
+          for (f in seq_len(nf)) Z <- Z + Fq[f] * vzs[[q]][[f]]
+          Nse[[y]][[q]] <- N; Zse[[y]][[q]] <- Z; Fse[[y]][[q]] <- Fq
+          for (f in seq_len(nf)) {
+            cq <- sum(Fq[f] * vzs[[q]][[f]] / Z * N * (1 - exp(-Z * dur)) * cwts[[q]])
+            Cps[y, q, f] <- cq; Cpred[y, f] <- Cpred[y, f] + cq
+          }
+          N <- N * exp(-Z * dur); Zsum <- Zsum + Z * dur; Fsum <- Fsum + Fq * dur
+        }
+        Ftot[y] <- sum(Fsum); Zall[[y]] <- Zsum; Fyear[y, ] <- Fsum
+        surv <- N
+      }
       nxt <- surv[s$src]
       nxt[s$plus_pos] <- nxt[s$plus_pos] + surv[s$plus_pos]
       N <- nxt
     }
+    # numbers at time tau of year y (season start numbers decayed within the season)
+    N_at <- function(y, tau) {
+      q <- min(nse, floor(tau * nse) + 1)
+      Nse[[y]][[q]] * exp(-Zse[[y]][[q]] * (tau - (q - 1) / nse))
+    }
+    # relative fishing intensity of fleet f at time tau (weights the catch sampled through the year)
+    F_at <- function(y, tau, f) { q <- min(nse, floor(tau * nse) + 1); Fse[[y]][[q]][f] }
     # catch (FLicc catch.sd)
     nll_c <- 0 * R0
-    for (f in seq_len(nf)) for (y in seq_len(ny)) if (data$C[y, f] > 0)
-      nll_c <- nll_c - RTMB::dnorm(log(data$C[y, f]), log(Cpred[y, f]), settings$catch.sd, TRUE)
+    if (!is.null(s$Cseason)) {
+      for (f in seq_len(nf)) for (y in seq_len(ny)) for (q in seq_len(nse)) if (s$Cseason[y, q, f] > 0)
+        nll_c <- nll_c - RTMB::dnorm(log(s$Cseason[y, q, f]), log(Cps[y, q, f]), settings$catch.sd, TRUE)
+    } else {
+      for (f in seq_len(nf)) for (y in seq_len(ny)) if (data$C[y, f] > 0)
+        nll_c <- nll_c - RTMB::dnorm(log(data$C[y, f]), log(Cpred[y, f]), settings$catch.sd, TRUE)
+    }
     nll_F <- 0 * R0
     if (!is.null(settings$sigmaF)) for (f in seq_len(nf))
       nll_F <- nll_F - sum(RTMB::dnorm(diff(log_F[, f]), 0, settings$sigmaF, TRUE))
@@ -263,8 +323,10 @@ flacc_objective <- function(data, settings, s) {
         es <- vector("list", ns)
         for (i in seq_len(ns)) {
           e <- 0
-          for (kk in seq_along(tm$tau))
-            e <- e + tm$w[kk] * (tPL[[s$key(tm$tau[kk])]] %*% (Nall[[y]] * exp(-Zall[[y]] * tm$tau[kk]) * s$ind[[i]]))
+          for (kk in seq_along(tm$tau)) {
+            fw <- if (nse > 1 && !cp$survey) F_at(y, tm$tau[kk], match(data$gears[j], data$fleets)) else 1
+            e <- e + tm$w[kk] * fw * (tPL[[s$key(tm$tau[kk])]] %*% (N_at(y, tm$tau[kk]) * s$ind[[i]]))
+          }
           es[[i]] <- as.vector(e) * sel[[j]]
         }
         eT <- es[[1]]; if (two) eT <- eT + es[[2]]
@@ -297,7 +359,7 @@ flacc_objective <- function(data, settings, s) {
     for (al in s$alk) {
       y <- al$y; tm <- al$timing; E <- 0
       for (kk in seq_along(tm$tau)) {
-        nn <- Nall[[y]] * exp(-Zall[[y]] * tm$tau[kk])
+        nn <- N_at(y, tm$tau[kk])
         E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% al$S))
       }
       if (!is.null(tAE)) E <- tAE %*% E
@@ -314,8 +376,9 @@ flacc_objective <- function(data, settings, s) {
         if (sum(ca$obs[, code]) <= 0 && !(code != "U" && sum(ca$obs[, c("F", "M")]) > 0)) next
         e <- 0
         for (kk in seq_along(tm$tau)) {
-          nn <- Nall[[y]] * exp(-Zall[[y]] * tm$tau[kk])
-          e <- e + tm$w[kk] * (s$Asex[[code]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% sel[[j]]))
+          nn <- N_at(y, tm$tau[kk])
+          fw <- if (nse > 1 && ca$gear %in% data$fleets) F_at(y, tm$tau[kk], match(ca$gear, data$fleets)) else 1
+          e <- e + tm$w[kk] * fw * (s$Asex[[code]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% sel[[j]]))
         }
         if (!is.null(tAE)) e <- tAE %*% e
         ea[[code]] <- as.vector(e)
@@ -341,7 +404,7 @@ flacc_objective <- function(data, settings, s) {
       ix <- s$idx[[i]]; tau <- ix$tau; j <- match(ix$sel, data$gears)
       Ip <- rep(0, ny) * R0
       for (y in seq_len(ny)) {
-        nn <- Nall[[y]] * exp(-Zall[[y]] * tau)
+        nn <- N_at(y, tau)
         if (ix$sel == "SSB") Ip[y] <- sum(nn * wt_v * mat_v)
         else if (ix$sel == "R") Ip[y] <- sum(nn[s$age0])
         else if (ix$sel == "B") Ip[y] <- sum(nn * wt_v)
@@ -392,7 +455,7 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM)
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
-    RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
+    RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl)
     RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR)
@@ -457,7 +520,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start
     est <- rep_len(settings$sdi.est, s$nv)
     map$log_sdi <- factor(ifelse(est, seq_len(s$nv), NA))
   }
-  fixF <- data$C <= 0
+  fixF <- if (!is.null(s$Cseason)) matrix(aperm(s$Cseason, c(2, 1, 3)), ncol = s$nf) <= 0 else data$C <= 0
   if (any(fixF)) { par$log_F[fixF] <- -20; mF <- seq_along(par$log_F); mF[fixF] <- NA; map$log_F <- factor(mF) }
   if (!is.null(sel_fixed)) {
     mS <- if (is.null(map$Sm)) seq_along(par$Sm) else as.integer(map$Sm)
