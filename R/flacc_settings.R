@@ -17,6 +17,8 @@
 #' * `sigmaF`: `NULL` (default) = F free in each year and fleet (catch conditioning, as RCM and
 #'   JABBA3 `frw = "gaps"`); a number = random walk penalty on log F with that SD (FLicc).
 #' * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
+#' * `Finit` (NULL): with `init = "F"`, a value fixes the initial F (for example from a fitted SS3
+#'   model, where initial F is informed by an equilibrium catch); NULL estimates it.
 #' * `sigR`: SD of log recruitment deviations (default from `lhpar`); the start value when estimated.
 #'
 #' **Recruitment deviations (Stock Synthesis options)**
@@ -87,7 +89,7 @@ flacc_settings <- function(...) {
             est_growth = character(0), linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
-            catch.sd = 0.05, sigmaF = NULL, init = "unfished", sigR = NULL,
+            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,

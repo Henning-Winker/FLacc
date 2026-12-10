@@ -161,7 +161,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
   list(log_R0 = log(max(rowSums(data$C)) / 0.15 / bpr),
        log_F = matrix(log(0.2), s$ny * (if (is.null(s$Cseason)) 1 else s$nse), s$nf),
        rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
-       log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(0.1),
+       log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(settings$Finit %||% 0.1),
        log_dm = rep(log(50), length(data$gears)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")))
@@ -221,8 +221,9 @@ flacc_objective <- function(data, settings, s) {
       PL <- s$P; tPL <- s$tP
       wt_v <- s$wt_v; cwt_v <- s$cwt_v; mat_v <- s$mat_v
     }
+    # a floor of 1e-6 keeps predicted catch and indices positive when a curve moves off the data
     sel <- lapply(seq_along(data$gears), function(j)
-      sel_packed(data$Lmid, data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$Linf))
+      1e-6 + (1 - 1e-6) * sel_packed(data$Lmid, data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$Linf))
     vz <- lapply(s$fleet_gear, function(j) {
       v <- 0
       for (kk in seq_along(ztau)) v <- v + zw[kk] * (PL[[s$key(ztau[kk])]] %*% sel[[j]])
@@ -510,7 +511,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start
     random <- c(if (any(s$rec_on)) "rdev", if (s$n_init > 0) "rdev_init")
     if (!length(random)) random <- NULL
   }
-  if (settings$init == "unfished") map$log_Finit <- factor(NA)
+  if (settings$init == "unfished" || !is.null(settings$Finit)) map$log_Finit <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
   for (gp in c("linf", "k", "t0", "cvl")) {
     nm <- if (gp == "t0") "t0" else paste0("log_", gp)
@@ -548,7 +549,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start
     }
   }
   t1 <- Sys.time()
-  opt <- stats::nlminb(p0, obj$fn, obj$gr, control = control)
+  # bounds that keep the optimiser out of regions where the population collapses (F) or overflows
+  lo <- rep(-Inf, length(p0)); hi <- rep(Inf, length(p0)); pn <- names(p0)
+  lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
+  lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
+  p0 <- pmin(pmax(p0, lo), hi)
+  opt <- stats::nlminb(p0, obj$fn, obj$gr, control = control, lower = lo, upper = hi)
   # Newton steps only while the gradient is above newton_tol; the last Hessian is reused by sdreport
   H <- NULL
   for (i in seq_len(newton)) {
