@@ -234,8 +234,9 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   (FLicc `settings$surveys`).
 #' @param timing named list: within-year timing of each gear's length samples
 #'   ([flacc_timing()]); default `"continuous"` for fleets, `0` for surveys.
-#' @param index.sel named character: gear whose selectivity each index uses, or `"B"`, `"SSB"`
-#'   (default: a gear of the same name, else the first fleet).
+#' @param index.sel named character: gear whose selectivity each index uses, or `"B"`, `"SSB"`,
+#'   `"R"` (recruits, age 0; a recruitment survey) (default: a gear of the same name, else the first
+#'   fleet).
 #' @param index.units named character: `"biomass"` (default) or `"numbers"`.
 #' @param index.time named numeric: within-year timing of each index (JABBA3 `index.time`;
 #'   default 0.5).
@@ -247,6 +248,12 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   optional `n` (counts) and `sex` (F, M, U), optional `timing`. Default timing: that of the
 #'   gear's length samples (0.5 when the gear has none).
 #' @param ageing_error optional matrix true age x read age (see [ageing_error()]).
+#' @param age_bins optional lower limits of the read-age bins of age compositions and age-length
+#'   samples (e.g. SS3 `agebin_vector`; the last bin is a plus group); default every age.
+#' @param caa optional age compositions (marginal, over all lengths; SS3 age comps with
+#'   `Lbin_lo = -1`): data frame `gear, year, age, n` with optional `sex` (F, M, U) and `nsamp` (input
+#'   sample size; counts are rescaled to it). Predicted at the timing of the gear's length samples
+#'   through its selectivity and the ageing error matrix. Both sexes in a year = one joint composition.
 #' @param sex_ratio proportion of females at recruitment (two-sex life history).
 #'
 #' **Length data by sex** (as FLicc and SS3): sex in the `unit` dimension of each gear's
@@ -259,7 +266,7 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #' @export
 flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun, surveys = NULL,
                        timing = NULL, index.sel = NULL, index.units = NULL, index.time = NULL,
-                       ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5) {
+                       ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5, caa = NULL, age_bins = NULL) {
   biol <- if (inherits(lhpar, "flacc_biol")) lhpar else flacc_biol(lhpar, at_age, sex_ratio = sex_ratio)
   two <- biol$nsex == 2
   cl <- if (methods::is(catch, "FLQuants") || (is.list(catch) && methods::is(catch[[1]], "FLQuant")))
@@ -281,13 +288,16 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
     stop("gears ", paste(setdiff(setdiff(gears, surveys), fleets), collapse = ", "), " have no catch; list them in surveys")
   lens <- sort(unique(as.numeric(unlist(lapply(lm, rownames)))))
   bw <- stats::median(diff(lens))
-  LB <- seq(min(lens), max(lens), by = bw)
+  regular <- all(abs(diff(lens) - bw) < 1e-8)
+  LB <- if (regular) round(seq(min(lens), max(lens), by = bw), 8) else lens      # irregular bins (e.g. SS3 data bins)
+  nlb <- length(LB)
+  Lmid <- if (regular) LB + bw / 2 else c((LB[-1] + LB[-nlb]) / 2, LB[nlb] + (LB[nlb] - LB[nlb - 1]) / 2)
   timing <- timing %||% list()
   comps <- lapply(gears, function(g) {
     put <- function(m) {
       O <- matrix(0, ny, length(LB), dimnames = list(years, LB))
       if (is.null(m)) return(O)
-      yy <- match(as.numeric(colnames(m)), years); ll <- match(as.numeric(rownames(m)), LB)
+      yy <- match(as.numeric(colnames(m)), years); ll <- match(round(as.numeric(rownames(m)), 6), round(LB, 6))
       ok <- !is.na(yy)
       O[yy[ok], ll] <- t(m[, ok, drop = FALSE])
       O
@@ -318,7 +328,7 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
       k <- match(y, years); ok <- !is.na(k) & is.finite(v) & v > 0
       I[k[ok]] <- v[ok]; SE[k[ok]] <- se[ok]
       sel <- index.sel[[nm]] %||% (if (nm %in% gears) nm else fleets[1])
-      if (!sel %in% c(gears, "B", "SSB")) stop("index.sel of ", nm, " must be a gear with lengths, 'B' or 'SSB'")
+      if (!sel %in% c(gears, "B", "SSB", "R")) stop("index.sel of ", nm, " must be a gear with lengths, 'B', 'SSB' or 'R'")
       list(name = nm, obs = I, se = SE, sel = sel, units = index.units[[nm]] %||% "biomass",
            tau = index.time[[nm]] %||% 0.5)
     })
@@ -326,17 +336,19 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
   }
   # age-length samples: counts [read age, length] by gear, year and sex code
   ages <- biol$ages; na <- length(ages)
+  nab <- if (is.null(age_bins)) na else length(age_bins)
+  age_index <- function(a) if (is.null(age_bins)) pmin(pmax(round(a), 0), max(ages)) + 1 else pmax(1, findInterval(round(a), age_bins))
   al <- alk_long(alk); alks <- NULL
   if (!is.null(al) && nrow(al)) {
     al <- al[al$year %in% years, ]
     if (!two) al$sex <- "U"
     al$sex[!al$sex %in% c("F", "M")] <- "U"
     al$li <- pmax(1, findInterval(al$len, LB))
-    al$ai <- pmin(pmax(round(al$age), 0), max(ages)) + 1
+    al$ai <- age_index(al$age)
     key <- unique(al[, c("gear", "year", "sex")])
     alks <- lapply(seq_len(nrow(key)), function(i) {
       d <- al[al$gear == key$gear[i] & al$year == key$year[i] & al$sex == key$sex[i], ]
-      Nal <- matrix(0, na, length(LB))
+      Nal <- matrix(0, nab, length(LB))
       ag <- stats::aggregate(d$n, list(a = d$ai, l = d$li), sum)
       Nal[cbind(ag$a, ag$l)] <- ag$x
       tmv <- d$timing[is.finite(d$timing)]
@@ -345,11 +357,35 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun
            N = Nal, n = sum(Nal), timing = tm)
     })
   }
+  # marginal age compositions: counts by read age, by gear, year and sex code
+  caas <- NULL
+  if (!is.null(caa) && nrow(caa)) {
+    cc <- as.data.frame(caa); cc <- cc[cc$year %in% years & cc$n > 0, ]
+    if (!"sex" %in% names(cc)) cc$sex <- "U"
+    if (!two) cc$sex <- "U"
+    cc$sex[!cc$sex %in% c("F", "M")] <- "U"
+    cc$ai <- age_index(cc$age)
+    key <- unique(cc[, c("gear", "year")])
+    caas <- lapply(seq_len(nrow(key)), function(i) {
+      d <- cc[cc$gear == key$gear[i] & cc$year == key$year[i], ]
+      ob <- matrix(0, nab, 3, dimnames = list(NULL, c("F", "M", "U")))
+      ag <- stats::aggregate(d$n, list(a = d$ai, s = d$sex), sum)
+      ob[cbind(ag$a, match(ag$s, c("F", "M", "U")))] <- ag$x
+      ns <- if ("nsamp" %in% names(d)) d$nsamp[1] else sum(ob)
+      cap <- if (length(ess) == 1 && is.null(names(ess))) ess else (ess[[key$gear[i]]] %||% Inf)
+      tm <- if (key$gear[i] %in% gears) comps[[key$gear[i]]]$timing else flacc_timing(0.5)
+      list(gear = key$gear[i], year = key$year[i], y = match(key$year[i], years), obs = ob,
+           ess = min(ns, cap), timing = tm)
+    })
+    bad <- setdiff(unique(cc$gear), gears)
+    if (length(bad)) stop("age compositions need a gear with lengths and selectivity: ", paste(bad, collapse = ", "))
+  }
   if (!is.null(ageing_error) && !all(dim(ageing_error) == c(na, na)))
     stop("ageing_error must be a ", na, " x ", na, " matrix (true age x read age, ages 0:", max(ages), ")")
   structure(list(years = years, fleets = fleets, gears = gears, surveys = surveys, C = C,
-                 LB = LB, Lmid = LB + bw / 2, comps = comps, indices = il,
-                 sel_fun = sel_fun[gears], biol = biol, alks = alks, ageing_error = ageing_error),
+                 LB = LB, Lmid = Lmid, comps = comps, indices = il,
+                 sel_fun = sel_fun[gears], biol = biol, alks = alks, caas = caas, ageing_error = ageing_error,
+                 age_bins = age_bins),
             class = "flacc_data")
 }
 
@@ -362,6 +398,7 @@ print.flacc_data <- function(x, ...) {
                          if (g$timing$type == "point") g$timing$tau else "", "\n")
   for (i in x$indices) cat("  index", i$name, "-", sum(!is.na(i$obs)), "years, sel", i$sel, ",", i$units,
                            ", time", i$tau, "\n")
+  if (length(x$caas)) cat("  age compositions:", length(x$caas), "gear-years\n")
   if (length(x$alks)) cat("  age-length samples:", length(x$alks), "keys,", sum(vapply(x$alks, `[[`, 1, "n")), "fish\n")
   cat("  ages 0-", max(x$biol$ages), ", ", length(x$LB), " length bins",
       if (x$biol$nsex == 2) ", two sexes (sexed lengths: " else "", if (x$biol$nsex == 2)

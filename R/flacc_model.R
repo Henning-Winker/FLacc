@@ -30,7 +30,8 @@ flacc_setup <- function(data, settings) {
   key <- function(t) sprintf("%.6f", t)
   taus <- unique(c(0, 0.5, zn$tau, unlist(lapply(data$comps, function(x) x$timing$tau)),
                    unlist(lapply(data$indices, function(x) x$tau)),
-                   unlist(lapply(data$alks, function(x) x$timing$tau))))
+                   unlist(lapply(data$alks, function(x) x$timing$tau)),
+                   unlist(lapply(data$caas, function(x) x$timing$tau))))
   growth0 <- lapply(seq_len(ns), function(i) c(linf = bs[[i]]$linf, k = bs[[i]]$k, t0 = bs[[i]]$t0, cv = cvl[i]))
   est_growth <- length(settings$est_growth) > 0
   P <- tP <- NULL
@@ -109,7 +110,9 @@ flacc_setup <- function(data, settings) {
   badj <- rep(1, ny)
   if (!is.null(settings$bias_adj)) {
     ba <- settings$bias_adj; mx <- if (length(ba) >= 5) ba[5] else 1
-    badj <- mx * stats::approx(ba[1:4], c(0, 1, 1, 0), xout = yrs, rule = 2)$y
+    ramp <- function(y) if (y <= ba[1]) 0 else if (y < ba[2]) (y - ba[1]) / (ba[2] - ba[1]) else if (y <= ba[3]) 1 else
+      if (y < ba[4]) 1 - (y - ba[3]) / (ba[4] - ba[3]) else 0
+    badj <- mx * vapply(yrs, ramp, 1)
   }
   n_init <- if (settings$rec_devs == "none") 0L else as.integer(settings$early_devs)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
@@ -180,7 +183,14 @@ flacc_objective <- function(data, settings, s) {
   ns <- s$ns; two <- ns == 2
   gv <- function(x) vapply(s$growth0, function(g) g[[x]], 1)
   g0 <- list(linf = gv("linf"), k = gv("k"), t0 = gv("t0"), cv = gv("cv"))
-  tAE <- if (is.null(s$AE)) NULL else t(s$AE)
+  # ageing error and read-age bins as one matrix (read bins x true ages)
+  AEB <- if (is.null(s$AE)) diag(s$na) else s$AE
+  if (!is.null(data$age_bins)) {
+    ab <- data$age_bins; bi <- pmax(1, findInterval(data$biol$ages, ab))
+    Bm <- matrix(0, s$na, length(ab)); Bm[cbind(seq_len(s$na), bi)] <- 1
+    AEB <- AEB %*% Bm
+  }
+  tAE <- if (is.null(s$AE) && is.null(data$age_bins)) NULL else t(AEB)
   function(par) {
     "[<-" <- RTMB::ADoverload("[<-"); "c" <- RTMB::ADoverload("c")
     RTMB::getAll(par)
@@ -291,9 +301,38 @@ flacc_objective <- function(data, settings, s) {
         E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% al$S))
       }
       if (!is.null(tAE)) E <- tAE %*% E
-      cs <- matrix(1, 1, s$na) %*% E
+      cs <- matrix(1, 1, nrow(E)) %*% E
       wa <- settings$lambda.alk * s$va_alk[[al$gear]]
-      nll_a <- nll_a - wa * (sum(al$N * log(E + 1e-12)) - sum(al$nl_obs * log(cs + s$na * 1e-12)))
+      nll_a <- nll_a - wa * (sum(al$N * log(E + 1e-12)) - sum(al$nl_obs * log(cs + nrow(E) * 1e-12)))
+    }
+    # marginal age compositions: catch at read age through the gear's selectivity, at its timing
+    nll_aa <- 0 * R0
+    for (ca in data$caas) {
+      y <- ca$y; tm <- ca$timing; j <- match(ca$gear, data$gears)
+      ea <- list()
+      for (code in c("F", "M", "U")) {
+        if (sum(ca$obs[, code]) <= 0 && !(code != "U" && sum(ca$obs[, c("F", "M")]) > 0)) next
+        e <- 0
+        for (kk in seq_along(tm$tau)) {
+          nn <- Nall[[y]] * exp(-Zall[[y]] * tm$tau[kk])
+          e <- e + tm$w[kk] * (s$Asex[[code]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% sel[[j]]))
+        }
+        if (!is.null(tAE)) e <- tAE %*% e
+        ea[[code]] <- as.vector(e)
+      }
+      wa <- s$va_alk[[ca$gear]] %||% 1
+      if (sum(ca$obs[, "U"]) > 0) {
+        o <- ca$obs[, "U"] / sum(ca$obs[, "U"]) * ca$ess * wa
+        nll_aa <- nll_aa + comp_nll(o, ea$U / sum(ea$U) + 1e-12, ca$ess * wa, settings, log_dm[j])
+      }
+      nF <- sum(ca$obs[, "F"]); nM <- sum(ca$obs[, "M"])
+      if (two && nF + nM > 0) {
+        if (nF > 0 && nM > 0) { p <- c(ea$F, ea$M) / sum(ea$F + ea$M); ob <- c(ca$obs[, "F"], ca$obs[, "M"]) }
+        else if (nF > 0) { p <- ea$F / sum(ea$F); ob <- ca$obs[, "F"] }
+        else { p <- ea$M / sum(ea$M); ob <- ca$obs[, "M"] }
+        o <- ob / sum(ob) * ca$ess * wa
+        nll_aa <- nll_aa + comp_nll(o, p + 1e-12, ca$ess * wa, settings, log_dm[j])
+      }
     }
     # indices (JABBA3: additive observation error, q and variance groups, q priors, weights)
     nll_i <- 0 * R0; Ilog <- list()
@@ -304,6 +343,7 @@ flacc_objective <- function(data, settings, s) {
       for (y in seq_len(ny)) {
         nn <- Nall[[y]] * exp(-Zall[[y]] * tau)
         if (ix$sel == "SSB") Ip[y] <- sum(nn * wt_v * mat_v)
+        else if (ix$sel == "R") Ip[y] <- sum(nn[s$age0])
         else if (ix$sel == "B") Ip[y] <- sum(nn * wt_v)
         else {
           v <- as.vector(PL[[s$key(tau)]] %*% sel[[j]])
@@ -347,7 +387,7 @@ flacc_objective <- function(data, settings, s) {
     if (s$n_init > 0) nll_r <- nll_r - sum(RTMB::dnorm(rdev_init[seq_len(s$n_init)], 0, sigR, TRUE))
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
-    nll <- nll_c + nll_F + nll_l + nll_a + nll_i + nll_g + nll_r
+    nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM)
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
@@ -355,7 +395,7 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl)
     RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
-    RTMB::REPORT(nll_a); RTMB::REPORT(nll_g); RTMB::REPORT(sigR)
+    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR)
     log_SSB <- log(SSB); log_dep <- log(SSB / SSB0); log_R <- log(R); log_F <- log(Ftot)
     RTMB::ADREPORT(log_SSB); RTMB::ADREPORT(log_dep); RTMB::ADREPORT(log_R); RTMB::ADREPORT(log_F)
     nll

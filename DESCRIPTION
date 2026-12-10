@@ -30,7 +30,8 @@ Suggests:
     FLRef,
     MASS,
     testthat (>= 3.0.0),
-    tmbstan
+    tmbstan,
+    r4ss
 URL: https://github.com/Henning-Winker/FLacc
 BugReports: https://github.com/Henning-Winker/FLacc/issues
 Config/testthat/edition: 3

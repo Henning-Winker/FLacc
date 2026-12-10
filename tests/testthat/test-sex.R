@@ -39,3 +39,15 @@ test_that("life history by sex", {
   expect_equal(b$bs$M$linf, 70); expect_equal(b$h, 0.7)
   expect_equal(flacc_biol(lh$F)$nsex, 1)
 })
+
+test_that("Stock Synthesis example converts to FLacc data", {
+  skip_if_not_installed("r4ss"); skip_if_not_installed("FLCore")
+  d <- system.file("extdata", "simple_3.30.13", package = "r4ss")
+  skip_if(!nzchar(d))
+  cv <- ss3_to_flacc(d, verbose = FALSE)
+  expect_s3_class(cv$data, "flacc_data")
+  expect_equal(cv$data$biol$nsex, 2)
+  expect_equal(range(cv$data$years), c(1971, 2001))
+  expect_true(length(cv$data$caas) > 0)
+  expect_equal(cv$data$indices$SURVEY2$sel, "R")
+})
