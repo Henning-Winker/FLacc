@@ -3,22 +3,34 @@
 
 #' FLicc selectivity functions
 #'
-#' Names, number of parameters and parameter names (length scale) of the selectivity functions
-#' shared with FLicc.
+#' Names, number of parameters and parameter names (length scale) of the selectivity functions:
+#' the five shared with FLicc and two reduced forms of Stock Synthesis' six-parameter double normal
+#' (size pattern 24) as it is commonly configured, with the plateau switched off (`top` fixed at
+#' a large negative logit) and the start and end of the curve not rescaled (`-999`):
+#'
+#' * `hnormal` (mode, lsd): ascending half-normal, flat at 1 above the mode. Pattern 24 with the
+#'   descending width fixed very large (e.g. `descend_se` = 20), an asymptotic curve with a
+#'   Gaussian rather than logistic ascending limb.
+#' * `dsnormalf` (mode, lsd, rsd, final): `dsnormal` whose descending limb is rescaled to reach
+#'   `final` (0-1) at the largest length, as SS3 does when the `end` parameter is used
+#'   (`final` = 1 / (1 + exp(-end))); a dome with a non-zero right tail.
+#'
+#' `dsnormal` itself is pattern 24 with `top` fixed low and `start`, `end` = -999 (SS3's
+#' `ascend_se` and `descend_se` are log(2 sd^2)).
 #' @export
 sel_functions <- function() {
   data.frame(
-    sel_fun = c("logistic", "dsnormal", "normal", "binormal", "bidsnormal"),
-    npar = c(2L, 3L, 2L, 5L, 6L),
+    sel_fun = c("logistic", "dsnormal", "normal", "binormal", "bidsnormal", "hnormal", "dsnormalf"),
+    npar = c(2L, 3L, 2L, 5L, 6L, 2L, 4L),
     pars = c("SL50, SL95", "mode, lsd, rsd", "mode, sd", "mode1, sd1, mode2, sd2, h",
-             "mode1, sd1, mode2, lsd2, rsd2, h"),
+             "mode1, sd1, mode2, lsd2, rsd2, h", "mode, lsd", "mode, lsd, rsd, final"),
     stringsAsFactors = FALSE)
 }
 
 sel_npar <- function(sel_fun) {
-  n <- c(logistic = 2L, dsnormal = 3L, normal = 2L, binormal = 5L, bidsnormal = 6L)[sel_fun]
+  n <- c(logistic = 2L, dsnormal = 3L, normal = 2L, binormal = 5L, bidsnormal = 6L, hnormal = 2L, dsnormalf = 4L)[sel_fun]
   if (anyNA(n)) stop("unknown sel_fun: ", paste(sel_fun[is.na(n)], collapse = ", "),
-                     "; use logistic, dsnormal, normal, binormal or bidsnormal")
+                     "; use logistic, dsnormal, normal, binormal, bidsnormal, hnormal or dsnormalf")
   unname(n)
 }
 
@@ -70,6 +82,19 @@ sel_packed <- function(L, sel_fun, p, Linf) {
       s <- exp(-(L - m1)^2 / (2 * s1 * s1)) + h * exp(-(d2 * d2) / (2 * sd2 * sd2))
       s / ad_max(s, 1 + h)
     },
+    hnormal = {
+      mode <- exp(p[1]) * Linf; lsd <- exp(p[2]) * Linf
+      d <- L - mode; a <- exp(-(d * d) / (2 * lsd * lsd))
+      a + (1 - a) * ad_step(d)
+    },
+    dsnormalf = {
+      mode <- exp(p[1]) * Linf; lsd <- exp(p[2]) * Linf; rsd <- exp(p[3]) * Linf
+      fin <- 1 / (1 + exp(-p[4])); Lmax <- max(L)
+      d <- L - mode; a <- exp(-(d * d) / (2 * lsd * lsd))
+      dm <- Lmax - mode
+      b <- 1 + (fin - 1) * (exp(-(d * d) / (2 * rsd * rsd)) - 1) / (exp(-(dm * dm) / (2 * rsd * rsd)) - 1)
+      a + (b - a) * ad_step(d)
+    },
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -90,6 +115,10 @@ sel_flacc <- function(L, sel_fun, pars) {
     normal = exp(-(L - p$mode)^2 / (2 * p$sd^2)),
     binormal = { s <- exp(-(L - p$mode1)^2 / (2 * p$sd1^2)) + p$h * exp(-(L - p$mode2)^2 / (2 * p$sd2^2))
                  s / max(s) },
+    hnormal = { d <- L - p$mode; ifelse(d < 0, exp(-d^2 / (2 * p$lsd^2)), 1) },
+    dsnormalf = { d <- L - p$mode; dm <- max(L) - p$mode
+                  ifelse(d < 0, exp(-d^2 / (2 * p$lsd^2)),
+                         1 + (p$final - 1) * (exp(-d^2 / (2 * p$rsd^2)) - 1) / (exp(-dm^2 / (2 * p$rsd^2)) - 1)) },
     bidsnormal = { d2 <- L - p$mode2
                    s <- exp(-(L - p$mode1)^2 / (2 * p$sd1^2)) +
                      p$h * exp(-d2^2 / (2 * ifelse(L < p$mode2, p$lsd2, p$rsd2)^2))
@@ -112,6 +141,8 @@ sel_pack <- function(sel_fun, pars, Linf) {
     normal = log(c(p$mode, p$sd) / Linf),
     binormal = c(log(c(p$mode1, p$sd1, p$mode2 - p$mode1, p$sd2) / Linf), log(p$h)),
     bidsnormal = c(log(c(p$mode1, p$sd1, p$mode2 - p$mode1, p$lsd2, p$rsd2) / Linf), log(p$h)),
+    hnormal = log(c(p$mode, p$lsd) / Linf),
+    dsnormalf = c(log(c(p$mode, p$lsd, p$rsd) / Linf), stats::qlogis(min(max(p$final, 1e-6), 1 - 1e-6))),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -129,6 +160,8 @@ sel_unpack <- function(sel_fun, p, Linf) {
                     sd2 = e[4] * Linf, h = e[5]),
     bidsnormal = list(mode1 = e[1] * Linf, sd1 = e[2] * Linf, mode2 = (e[1] + e[3]) * Linf,
                       lsd2 = e[4] * Linf, rsd2 = e[5] * Linf, h = e[6]),
+    hnormal = list(mode = e[1] * Linf, lsd = e[2] * Linf),
+    dsnormalf = list(mode = e[1] * Linf, lsd = e[2] * Linf, rsd = e[3] * Linf, final = stats::plogis(p[4])),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -140,5 +173,7 @@ sel_start <- function(sel_fun, mode_rel) {
     dsnormal = log(c(mode_rel, 0.1, 0.1)),
     normal = log(c(mode_rel, 0.1)),
     binormal = c(log(c(0.8 * mode_rel, 0.08, 0.3, 0.1)), log(0.5)),
-    bidsnormal = c(log(c(0.8 * mode_rel, 0.08, 0.3, 0.1, 0.3)), log(0.5)))
+    bidsnormal = c(log(c(0.8 * mode_rel, 0.08, 0.3, 0.1, 0.3)), log(0.5)),
+    hnormal = log(c(mode_rel, 0.1)),
+    dsnormalf = c(log(c(mode_rel, 0.1, 0.2)), stats::qlogis(0.2)))
 }

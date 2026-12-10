@@ -18,8 +18,9 @@
 #' offset approaches; natural mortality (constant); weight-length; length-logistic maturity;
 #' female fraction; Beverton-Holt steepness and sigmaR; recruitment deviation years, early
 #' deviations and the bias-adjustment ramp; size selectivity patterns 1 (logistic), 24 (double
-#' normal, as `dsnormal`), 0 (all sizes), 5 and 15 (mirrors); parameters with negative phase are
-#' fixed; Q extra SD; variance adjustments (factors 1, 4, 5); lambdas of surveys, lengths and ages.
+#' normal with the plateau off, as `dsnormal`, `hnormal` or `dsnormalf`, see [sel_functions()]),
+#' 0 (all sizes), 5 and 15 (mirrors); parameters with negative phase are fixed and the others start
+#' at their initial values; Q extra SD; variance adjustments (factors 1, 4, 5); lambdas of surveys, lengths and ages.
 #' Fishery length samples are taken as sampled through the year (`"continuous"`), surveys at their
 #' month (point timing), as FLacc does by default.
 #'
@@ -97,7 +98,7 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   gears <- names(lfd)
   # selectivity
   sst <- ctl$size_selex_types; ssp <- ctl$size_selex_parms; ast <- ctl$age_selex_types
-  pidx <- 0; sel_fun <- c(); sel_fixed <- list(); mirror <- list(); rec_index <- character(0)
+  pidx <- 0; sel_fun <- c(); sel_fixed <- list(); sel_init <- list(); mirror <- list(); rec_index <- character(0)
   nps <- function(pat) switch(as.character(pat), "0" = 0, "1" = 2, "5" = 2, "15" = 0, "24" = 6, "6" = 2 + sst$Special[1], 2)
   for (f in seq_len(nrow(sst))) {
     pat <- sst$Pattern[f]; np <- if (pat == 24) 6 else if (pat == 1) 2 else if (pat == 5) 2 else 0
@@ -118,14 +119,26 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
     if (!nm %in% gears) next
     if (pat == 1) {
       sel_fun[nm] <- "logistic"
-      v <- c(SL50 = p$INIT[1], SL95 = p$INIT[1] + p$INIT[2])
-      if (all(p$PHASE < 0)) sel_fixed[[nm]] <- as.list(v)
+      v <- c(SL50 = p$INIT[1], SL95 = p$INIT[1] + p$INIT[2]); sel_init[[nm]] <- as.list(v)
+      fx <- p$PHASE[1:2] < 0
+      if (any(fx)) sel_fixed[[nm]] <- as.list(v[fx])
     } else if (pat == 24) {
-      sel_fun[nm] <- "dsnormal"
-      v <- c(mode = p$INIT[1], lsd = sqrt(exp(p$INIT[3]) / 2), rsd = sqrt(exp(p$INIT[4]) / 2))
-      if (abs(p$INIT[2]) > 1e-6 || any(abs(p$INIT[5:6]) > 0 & abs(p$INIT[5:6]) < 900))
-        note("fleet ", nm, ": double-normal plateau or ends not represented by dsnormal")
-      if (all(p$PHASE[c(1, 3, 4)] < 0)) sel_fixed[[nm]] <- as.list(v)
+      # reduced double normal: plateau off (top fixed low), start and end not rescaled (-999) -> dsnormal;
+      # descending width fixed very wide -> hnormal; end used -> dsnormalf (final level at the largest length)
+      lsd <- sqrt(exp(p$INIT[3]) / 2); rsd <- sqrt(exp(p$INIT[4]) / 2)
+      if (p$INIT[2] > -5) note("fleet ", nm, ": double-normal plateau (top logit ", round(p$INIT[2], 2), ") not represented")
+      if (p$INIT[5] > -5 && p$INIT[5] > -900) note("fleet ", nm, ": double-normal start (logit ", round(p$INIT[5], 2), ") not represented")
+      fin <- if (p$INIT[6] < -900) 0 else stats::plogis(p$INIT[6])
+      fx <- c(mode = p$PHASE[1] < 0, lsd = p$PHASE[3] < 0, rsd = p$PHASE[4] < 0, final = p$PHASE[6] < 0)
+      if (rsd > 3 * max(lbin)) {
+        sel_fun[nm] <- "hnormal"; v <- c(mode = p$INIT[1], lsd = lsd); fx <- fx[c("mode", "lsd")]
+      } else if (fin < 1e-3) {
+        sel_fun[nm] <- "dsnormal"; v <- c(mode = p$INIT[1], lsd = lsd, rsd = rsd); fx <- fx[c("mode", "lsd", "rsd")]
+      } else {
+        sel_fun[nm] <- "dsnormalf"; v <- c(mode = p$INIT[1], lsd = lsd, rsd = rsd, final = fin)
+      }
+      sel_init[[nm]] <- as.list(v)
+      if (any(fx)) sel_fixed[[nm]] <- as.list(v[fx])
     } else if (pat == 0) {
       sel_fun[nm] <- "logistic"; sel_fixed[[nm]] <- list(SL50 = lbin[1] - 20, SL95 = lbin[1] - 10)
     } else {
@@ -289,6 +302,7 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
                      age_bins = if (!is.null(ac) && nrow(ac)) abin else NULL)
   if (verbose && length(notes)) { cat("ss3_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
   structure(list(data = data, settings = st, sel_fixed = if (length(sel_fixed)) sel_fixed else NULL,
+                 sel_init = if (length(sel_init)) sel_init else NULL,
                  forecast = forecast, notes = unique(notes), catch = catch, lfd = lfdq, indices = indices,
                  lhpar = lhpar, start = x$start),
             class = "flacc_ss3")
@@ -305,7 +319,7 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
 fit_ss3_flacc <- function(dir, settings = list(), ...) {
   cv <- ss3_to_flacc(dir)
   st <- utils::modifyList(cv$settings, settings)
-  fit <- fit_flacc(cv$data, settings = st, sel_fixed = cv$sel_fixed, ...)
+  fit <- fit_flacc(cv$data, settings = st, sel_fixed = cv$sel_fixed, sel_init = cv$sel_init, ...)
   fit$ss3 <- cv
   fit
 }

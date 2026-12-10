@@ -21,23 +21,29 @@
 #'   age) from `Growth_Parameters` and `endgrowth`, maturity L50 and slope, weight-length, female
 #'   fraction, steepness and sigmaR at their SS3 values;
 #' * recruitment deviation years, early deviations and the bias-adjustment ramp;
-#' * selectivity function by fleet matched to SS3's end-year length selectivity: the simplest of
-#'   logistic, dsnormal and bidsnormal (a dome with a second mode, which can mimic a plateau or a
-#'   non-zero right tail) that fits it within an RMSE of 0.03, else the best; Fleets
+#' * selectivity by fleet: SS3's own parameters for size patterns 24 (double normal, as
+#'   `dsnormal`, `hnormal` or `dsnormalf`) and 1 (logistic), with SS3's fixed parameters fixed;
+#'   for fleets with retention and other patterns, the simplest FLicc function that matches SS3's
+#'   end-year retained-catch curve within an RMSE of 0.03, else the best; Fleets
 #'   whose selectivity equals another fleet's (mirrors) share it for their index.
 #'
 #' Areas are pooled and seasons summed (catch) or placed at their month (samples). FLacc estimates
 #' its own selectivity, F, R0 and recruitment deviations; growth, M and maturity are fixed.
 #'
 #' @param rep an `r4ss::SS_output()` list, or the path of an `.rds` holding one.
-#' @param fix_sel fix each gear's selectivity at the FLicc function matched to SS3's end-year
-#'   curve (isolates differences in structure other than selectivity); default estimated.
+#' @param sel how selectivity is set up: `"ss3"` (default) estimates what SS3 estimates and fixes
+#'   what SS3 fixes, starting from SS3's values; `"fixed"` fixes every parameter at SS3's values
+#'   (isolates differences in structure other than selectivity); `"estimated"` estimates all,
+#'   starting from SS3's values. Fleets with size pattern 24 or 1 and no retention take SS3's
+#'   parameters directly (see [sel_functions()] for the reduced double-normal forms); fleets with
+#'   retention, and other patterns, take the FLicc function matched to SS3's retained-catch curve.
 #' @param nseason use SS3's seasons in the dynamics (catch by season) when SS3 has more than one.
 #' @param verbose print the notes.
 #' @return a list of class `flacc_ss3` as [ss3_to_flacc()], plus `ss3`: SS3's SSB, SSB0,
 #'   recruitment and F by year for comparison ([flacc_vs_ss3()]).
 #' @export
-ss3rep_to_flacc <- function(rep, nseason = FALSE, fix_sel = FALSE, verbose = TRUE) {
+ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estimated"), verbose = TRUE) {
+  sel <- match.arg(sel)
   if (is.character(rep)) rep <- readRDS(rep)
   notes <- character(0); note <- function(...) notes <<- c(notes, paste0(...))
   years <- rep$startyr:rep$endyr; ny <- length(years)
@@ -107,16 +113,24 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, fix_sel = FALSE, verbose = TRU
     if (!nrow(d)) return(NULL)
     as.numeric(d[which.max(d$Yr), acols])
   }
-  sel_fun <- c(); sel_ss3 <- list(); sel_rmse <- c()
+  sel_fun <- c(); sel_ss3 <- list(); sel_rmse <- c(); sel_fix <- list(); sel_src <- c()
   Ls <- as.numeric(names(ss)[lcols])
   linf_ref <- max(rep$Growth_Parameters$Linf)
+  binw <- stats::median(diff(rep$lbinspop))
   for (g in gears) {
-    f <- match(g, fnames); sc <- selcurve(f)
-    fitc <- ss3_sel_match(Ls, sc / max(sc), linf_ref)
-    if (!is.null(selcurve(f, keep = FALSE)) && max(abs(selcurve(f, keep = FALSE) - sc)) > 0.05)
-      note("fleet ", g, ": retention in SS3; selectivity matched to the retained catch, dead discards not removed")
-    sel_fun[g] <- fitc$sel_fun; sel_ss3[[g]] <- fitc$pars; sel_rmse[g] <- fitc$rmse
-    if (fitc$rmse > 0.05) note("fleet ", g, ": SS3 length selectivity matched by ", fitc$sel_fun, " with RMSE ", round(fitc$rmse, 3))
+    f <- match(g, fnames); sc <- selcurve(f); sl <- selcurve(f, keep = FALSE)
+    retained <- !is.null(sl) && max(abs(sl - sc)) > 0.05
+    dm <- if (!retained) ss3_sel_direct(rep$parameters, g, f, max(Ls), binw) else NULL
+    if (!is.null(dm)) {
+      sel_fun[g] <- dm$sel_fun; sel_ss3[[g]] <- dm$pars; sel_fix[[g]] <- dm$pars[dm$fixed]; sel_src[g] <- "SS3 parameters"
+      sel_rmse[g] <- sqrt(mean((sel_flacc(Ls, dm$sel_fun, dm$pars) - sc / max(sc))^2))
+      for (n in dm$notes) note("fleet ", g, ": ", n)
+    } else {
+      if (retained) note("fleet ", g, ": retention in SS3; selectivity matched to the retained catch, dead discards not removed")
+      fitc <- ss3_sel_match(Ls, sc / max(sc), linf_ref)
+      sel_fun[g] <- fitc$sel_fun; sel_ss3[[g]] <- fitc$pars; sel_rmse[g] <- fitc$rmse; sel_src[g] <- "matched curve"
+      if (fitc$rmse > 0.05) note("fleet ", g, ": SS3 length selectivity matched by ", fitc$sel_fun, " with RMSE ", round(fitc$rmse, 3))
+    }
     ac <- agecurve(f)
     if (!is.null(ac) && min(ac[-1]) < 0.99) note("fleet ", g, ": age-based selectivity in SS3 not represented")
   }
@@ -227,7 +241,10 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, fix_sel = FALSE, verbose = TRU
                      years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
                      age_bins = if (!is.null(alk) || !is.null(caa)) agebin else NULL)
   if (verbose && length(notes)) { cat("ss3rep_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
-  structure(list(data = data, settings = st, sel_fixed = if (fix_sel) sel_ss3 else NULL, sel_ss3 = sel_ss3, sel_rmse = sel_rmse, notes = unique(notes), catch = catch,
+  sfx <- switch(sel, ss3 = sel_fix[lengths(sel_fix) > 0], fixed = sel_ss3, estimated = NULL)
+  if (!length(sfx)) sfx <- NULL
+  structure(list(data = data, settings = st, sel_fixed = sfx, sel_init = sel_ss3, sel_ss3 = sel_ss3, sel_rmse = sel_rmse,
+                 sel_source = sel_src, sel_ss3_fixed = sel_fix, notes = unique(notes), catch = catch,
                  lfd = FLCore::FLQuants(lfd), indices = indices, lhpar = lhpar, at_age = aa, ss3 = ss3,
                  sel_fun = sel_fun),
             class = "flacc_ss3")
@@ -250,7 +267,9 @@ ss3_sel_match <- function(L, y, linf) {
   m <- L[which.max(y)]
   starts <- list(
     logistic = { l50 <- L[which(y >= 0.5)[1]]; l95 <- L[which(y >= 0.95)[1]]; list(SL50 = l50, SL95 = max(l95, l50 + 2)) },
+    hnormal = list(mode = m, lsd = 0.2 * m),
     dsnormal = list(mode = m, lsd = 0.2 * m, rsd = 0.3 * m),
+    dsnormalf = list(mode = m, lsd = 0.2 * m, rsd = 0.3 * m, final = max(min(utils::tail(y, 1), 0.9), 0.01)),
     bidsnormal = list(mode1 = m, sd1 = 0.2 * m, mode2 = m + 0.3 * linf, lsd2 = 0.2 * m, rsd2 = 0.5 * linf, h = 0.3))
   res <- lapply(names(starts), function(fn) tryCatch({
     p0 <- sel_pack(fn, starts[[fn]], linf)
@@ -261,6 +280,40 @@ ss3_sel_match <- function(L, y, linf) {
     list(sel_fun = fn, pars = sel_unpack(fn, o$par, linf), rmse = sqrt(o$value / length(L)))
   }, error = function(e) list(sel_fun = fn, pars = NULL, rmse = Inf)))
   names(res) <- names(starts)
-  for (fn in c("logistic", "dsnormal")) if (res[[fn]]$rmse < 0.03) return(res[[fn]])
+  for (fn in c("logistic", "hnormal", "dsnormal", "dsnormalf")) if (res[[fn]]$rmse < 0.03) return(res[[fn]])
   res[[which.min(vapply(res, `[[`, 1, "rmse"))]]
+}
+
+# SS3 size selectivity parameters of one fleet -> FLacc function, parameters and which are fixed.
+# Pattern 24 (double normal) with the plateau off (top logit <= -5): dsnormal (start/end -999 or
+# negligible end), hnormal (descending width fixed very wide), dsnormalf (end estimated or fixed > 0).
+# Pattern 1: logistic (inflection, 95% width). NULL when neither applies.
+ss3_sel_direct <- function(p, g, f, Lmax, binw) {
+  tag <- paste0("_", g, "(", f, ")")
+  get <- function(nm) { r <- match(paste0(nm, tag), p$Label); if (is.na(r)) NULL else p[r, c("Value", "Phase")] }
+  pk <- get("Size_DblN_peak")
+  if (!is.null(pk)) {
+    top <- get("Size_DblN_top_logit"); asc <- get("Size_DblN_ascend_se"); dsc <- get("Size_DblN_descend_se")
+    st <- get("Size_DblN_start_logit"); en <- get("Size_DblN_end_logit")
+    notes <- character(0)
+    if (top$Value > -5) return(NULL)
+    if (st$Value > -900 && st$Value > -5) notes <- c(notes, paste0("double-normal start (logit ", round(st$Value, 2), ") not represented"))
+    lsd <- sqrt(exp(asc$Value) / 2); rsd <- sqrt(exp(dsc$Value) / 2)
+    fixed_ss3 <- c(mode = pk$Phase < 0, lsd = asc$Phase < 0, rsd = dsc$Phase < 0, final = en$Phase < 0)
+    if (rsd > 3 * Lmax) {
+      return(list(sel_fun = "hnormal", pars = list(mode = pk$Value, lsd = lsd),
+                  fixed = names(which(fixed_ss3[c("mode", "lsd")])),
+                  notes = c(notes, "SS3 double normal with a fixed wide descending limb: hnormal")))
+    }
+    fin <- if (en$Value < -900) 0 else stats::plogis(en$Value)
+    if (fin < 1e-3) return(list(sel_fun = "dsnormal", pars = list(mode = pk$Value, lsd = lsd, rsd = rsd),
+                               fixed = names(which(fixed_ss3[c("mode", "lsd", "rsd")])), notes = notes))
+    return(list(sel_fun = "dsnormalf", pars = list(mode = pk$Value, lsd = lsd, rsd = rsd, final = fin),
+                fixed = names(which(fixed_ss3)), notes = notes))
+  }
+  infl <- get("Size_inflection"); w95 <- get("Size_95%width")
+  if (!is.null(infl) && !is.null(w95))
+    return(list(sel_fun = "logistic", pars = list(SL50 = infl$Value, SL95 = infl$Value + w95$Value),
+                fixed = c(if (infl$Phase < 0) "SL50", if (w95$Phase < 0) "SL95"), notes = character(0)))
+  NULL
 }

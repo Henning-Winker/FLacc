@@ -470,6 +470,8 @@ flacc_objective <- function(data, settings, s) {
 #'
 #' @param data [flacc_data()].
 #' @param settings [flacc_settings()] or a list of settings to change.
+#' @param sel_init named list by gear of start values of selectivity parameters on the length
+#'   scale (all parameters of the gear's function), e.g. from [ss3rep_to_flacc()].
 #' @param sel_fixed named list by gear of selectivity parameters on the length scale to fix
 #'   (as FLicc `sel_fixed`, e.g. `list(Linefish = list(SL95 = 55))`).
 #' @param start optional list of start values (see [flacc_start()]).
@@ -481,7 +483,7 @@ flacc_objective <- function(data, settings, s) {
 #' @param silent passed to [RTMB::MakeADFun()].
 #' @return an object of class `flacc_fit`.
 #' @export
-fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start = NULL, map = NULL,
+fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
                       control = list(iter.max = 3000, eval.max = 6000), newton = 1, newton_tol = 1e-3,
                       se = TRUE, silent = TRUE) {
   t0 <- Sys.time()
@@ -490,11 +492,16 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, start
   settings <- do.call(flacc_settings, settings)
   s <- flacc_setup(data, settings)
   par <- utils::modifyList(flacc_start(data, settings), start %||% list())
+  if (is.null(start$Sm)) for (g in intersect(names(sel_init), data$gears)) {
+    j <- match(g, data$gears); idx <- s$sel_start[j] + seq_len(s$sel_n[j])
+    cur <- sel_unpack(data$sel_fun[[j]], par$Sm[idx], s$Linf)
+    par$Sm[idx] <- sel_pack(data$sel_fun[[j]], utils::modifyList(cur, as.list(sel_init[[g]])), s$Linf)
+  }
   # random-effect deviations: warm start from the penalised fit (same model, sigR fixed at its start),
   # so the Laplace fit starts near the optimum of the fixed effects and the conditional modes
   if (settings$rec_devs == "random" && is.null(start)) {
     pen <- settings; pen$rec_devs <- "penalised"; pen$est_sigR <- FALSE
-    f0 <- tryCatch(fit_flacc(data, pen, sel_fixed = sel_fixed, map = map, control = control, newton = 0, se = FALSE,
+    f0 <- tryCatch(fit_flacc(data, pen, sel_fixed = sel_fixed, sel_init = sel_init, map = map, control = control, newton = 0, se = FALSE,
                              silent = silent), error = function(e) { warning("warm start failed: ", conditionMessage(e), call. = FALSE); NULL })
     if (!is.null(f0)) {
       pl <- f0$obj$env$parList(f0$opt$par)
