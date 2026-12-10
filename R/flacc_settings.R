@@ -17,18 +17,63 @@
 #' * `sigmaF`: `NULL` (default) = F free in each year and fleet (catch conditioning, as RCM and
 #'   JABBA3 `frw = "gaps"`); a number = random walk penalty on log F with that SD (FLicc).
 #' * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
-#' * `sigR`: SD of log recruitment deviations (default from `lhpar`).
+#' * `sigR`: SD of log recruitment deviations (default from `lhpar`); the start value when estimated.
+#'
+#' **Recruitment deviations (Stock Synthesis options)**
+#' * `rec_devs`: `"penalised"` (default; deviations are fixed effects with a N(0, sigR) penalty, sigR
+#'   fixed), `"random"` (random effects integrated out by the Laplace approximation, so sigR can be
+#'   estimated; Thorson et al. 2019 style, recommended when sigR is unknown) or `"none"`
+#'   (deterministic recruitment from the stock-recruitment curve).
+#' * `est_sigR` (FALSE): estimate sigR (use with `rec_devs = "random"`; with penalised deviations the
+#'   estimate collapses towards 0). `sigR.prior`: optional lognormal prior `c(median, log.sd)`.
+#' * `rec_years`: first and last year of the main deviations (default: second to last model year).
+#'   Years without information on recruitment (before the first length data of the recruited ages,
+#'   or the last years) are better left out or kept short.
+#' * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
+#'   deviations), for a first year that is not in equilibrium.
+#' * `bias_adj`: SS3 bias-adjustment ramp `c(last_early_yr_nobias_adj, first_yr_fullbias_adj,
+#'   last_yr_fullbias_adj, first_recent_yr_nobias_adj, max_bias_adj)` (Methot and Taylor 2011): the
+#'   lognormal correction exp(dev - b_y sigR^2 / 2) uses b_y from the ramp; default `NULL` = full
+#'   correction in all years. See [flacc_biasramp()] for a ramp suggested by a fit.
+#' * `rho_R` (0): AR(1) autocorrelation of the deviations (fixed).
+#'
+#' **Variance adjustments (Stock Synthesis `var_adj`)**
+#' * `var_adj`: list with named vectors `index` (added to the input SE of each log index), `lfd`
+#'   (multiplier of the input sample size of each gear's lengths) and `alk` (multiplier of the
+#'   age-length likelihood of each gear). [tune_flacc()] sets `lfd` by Francis (2011) weighting.
 #'
 #' **Indices (JABBA3)**
 #' * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`).
 #' * `sdi.est` (TRUE): estimate the additional SD by variance group (or one logical per group);
-#'   `sdi.bound` (1): soft upper bound.
+#'   `sdi.bound` (1): soft upper bound. `sdi.prior` (`c(0.001, 0.001)`): JABBA's gamma prior on
+#'   1/sdi^2, which keeps sdi from drifting to 0 (a flat direction that slows convergence) without
+#'   affecting estimates otherwise; `NULL` = none.
 #' * `se.min`: minimum observation SD (NULL = JABBA default: 0.1 without SEs, 0.001 with SEs);
 #'   `se.na` (0.3): SE where an index has SEs but a year has none.
 #' * `sets.q`, `sets.var`: catchability and variance groups, one entry per index (default one each).
 #' * `q`: catchability prior, `NULL` = flat on log q; or a matrix/vector with one row
 #'   `c(median, log.sd, on)` per q group.
 #' * `lambda`: index likelihood weights (default 1).
+#'
+#' **Sexes, growth and age-length keys**
+#' * `CVL_m`: CV of length at age of males (default `CVL`). `CVL` default: the life history's
+#'   `cvl` if given, else 0.1.
+#' * `est_growth`: growth parameters to estimate, any of `"linf"`, `"k"`, `"t0"`, `"cvl"`
+#'   (default none: growth fixed and length keys precomputed, which is fastest). Estimated by sex
+#'   for two sexes; needs informative data (age-length keys, or sexed lengths for male Linf).
+#' * `linf.sd`, `k.sd`, `cvl.sd` (log scale), `t0.sd` (years): prior SDs around the input values
+#'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
+#' * `lambda.alk` (1): weight of the age-length likelihood.
+#'
+#' **Seasons**
+#' * `nseason` (1): number of seasons of equal length with explicit seasonal dynamics (F, catch and
+#'   survival by season; ageing and recruitment at the start of the year), for fast-growing species
+#'   and small pelagics. Length and age samples, indices and age-length samples are predicted at
+#'   their within-year timing from the numbers of their season; fleet samples taken through the
+#'   year are weighted by the season's F. Catch by season (an `FLQuant` with seasons) is fitted by
+#'   season with F estimated by season; with annual catch, the fleets' F is split by `season_F`.
+#' * `season_F`: shares of each fleet's annual F by season (matrix seasons x fleets, or a vector
+#'   used for all fleets); default equal.
 #'
 #' **Other**
 #' * `spr_ref` (40): SPR reference (%), as FLicc.
@@ -38,20 +83,31 @@
 #' @return a list.
 #' @export
 flacc_settings <- function(...) {
-  d <- list(ngtg = 13, maxsd = 3, CVL = 0.1, cv_res = NULL,
+  d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
+            est_growth = character(0), linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
+            lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", sigR = NULL,
-            obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, se.min = NULL, se.na = 0.3,
+            rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
+            bias_adj = NULL, rho_R = 0, var_adj = NULL,
+            obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
+            nseason = 1, season_F = NULL,
             spr_ref = 40, znodes = 12)
   u <- list(...)
   if (length(u) == 1 && is.list(u[[1]]) && is.null(names(u))) u <- u[[1]]
   bad <- setdiff(names(u), names(d))
   if (length(bad)) stop("unknown setting(s): ", paste(bad, collapse = ", "))
-  s <- utils::modifyList(d, u)
+  s <- d
+  for (n in names(u)) s[n] <- list(u[[n]])     # keeps NULL settings (modifyList would drop them)
   s$obs_model <- match.arg(s$obs_model, c("mn", "dm"))
   s$dm_theta <- match.arg(s$dm_theta, c("saturating", "linear"))
   s$init <- match.arg(s$init, c("unfished", "F"))
+  s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
+  if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
+    warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
+  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl"))
+  if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
   s
 }

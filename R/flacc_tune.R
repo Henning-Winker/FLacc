@@ -1,0 +1,156 @@
+# Data weighting, bias-adjustment ramp, model checks and Bayesian sampling.
+
+#' Francis (2011) weights for length compositions
+#'
+#' Method TA1.8 of Francis (2011): for each gear, the standardised residuals of the mean length
+#' per year, (observed - expected) / SD, with the SD of the mean under the model's input sample
+#' size; the weight is 1 / var(residuals), the multiplier of the input sample sizes that makes the
+#' mean lengths fit as well as the input sample sizes say they should.
+#' @param fit a `flacc_fit`.
+#' @return named numeric: multiplier by gear (with lengths in at least 3 years).
+#' @export
+flacc_francis <- function(fit) {
+  d <- fit$data; r <- fit$report; L <- d$Lmid
+  va <- fit$setup$va_lfd %||% stats::setNames(rep(1, length(d$gears)), d$gears)
+  w <- vapply(seq_along(d$gears), function(j) {
+    cp <- d$comps[[j]]; yy <- which(cp$ess > 0)
+    if (length(yy) < 3) return(NA_real_)
+    z <- vapply(yy, function(y) {
+      o <- cp$obs[y, ] / sum(cp$obs[y, ]); p <- r$Lpred[[j]][y, ]
+      mo <- sum(o * L); me <- sum(p * L); v <- (sum(p * L^2) - me^2) / (cp$ess[y] * va[j])
+      (mo - me) / sqrt(v)
+    }, 1)
+    1 / stats::var(z)
+  }, 1)
+  stats::setNames(w, d$gears)
+}
+
+#' Iterative reweighting of length compositions
+#'
+#' Refits with the input sample sizes multiplied by [flacc_francis()] weights (SS3 `var_adj` for
+#' length compositions), `iter` times, multiplying the weights of each iteration (as in r4ss
+#' `tune_comps()`); weights above 1 are capped at 1 by default (input sample sizes are not raised).
+#' @param data,settings as [fit_flacc()].
+#' @param iter number of reweighting iterations.
+#' @param cap upper limit of the multipliers.
+#' @param ... passed to [fit_flacc()].
+#' @return the last fit, with `tuning` (multipliers by iteration).
+#' @export
+tune_flacc <- function(data, settings = flacc_settings(), iter = 2, cap = 1, ...) {
+  settings <- do.call(flacc_settings, settings)
+  fit <- fit_flacc(data, settings, ...)
+  hist <- list()
+  for (i in seq_len(iter)) {
+    w <- flacc_francis(fit)
+    cur <- fit$setup$va_lfd
+    new <- pmin(cur * ifelse(is.finite(w), w, 1), cap)
+    hist[[i]] <- new
+    va <- settings$var_adj %||% list(); va$lfd <- new; settings$var_adj <- va
+    fit <- fit_flacc(data, settings, ...)
+  }
+  fit$tuning <- do.call(rbind, hist)
+  fit
+}
+
+#' Bias-adjustment ramp suggested by a fit
+#'
+#' Methot and Taylor (2011): the bias adjustment of year y is b_y = 1 - SE(dev_y)^2 / sigR^2, so
+#' years with uninformed deviations (SE near sigR) get no lognormal correction. Returns b_y and a
+#' ramp in SS3 form for `flacc_settings(bias_adj = )`: the years where b_y first reaches and last
+#' stays above 90% of its maximum, the years where it leaves zero, and the maximum.
+#' @param fit a `flacc_fit` with `sdrep` (standard errors of the deviations).
+#' @return list with `b` (data frame year, b) and `ramp` (5 numbers).
+#' @export
+flacc_biasramp <- function(fit) {
+  if (is.null(fit$sdrep)) stop("the fit has no sdreport")
+  yrs <- fit$data$years; on <- fit$setup$rec_on
+  sigR <- fit$report$sigR %||% fit$setup$sigR
+  nm <- names(fit$sdrep$par.fixed)
+  se <- if (!is.null(fit$sdrep$diag.cov.random) && length(fit$sdrep$diag.cov.random))
+    sqrt(fit$sdrep$diag.cov.random[names(fit$sdrep$par.random) == "rdev"]) else
+    sqrt(diag(fit$sdrep$cov.fixed))[nm == "rdev"]
+  b <- rep(0, length(yrs)); b[on] <- pmax(0, 1 - se^2 / sigR^2)
+  mx <- max(b); hi <- which(b >= 0.9 * mx); nz <- which(b > 0.05 * mx)
+  ramp <- c(yrs[max(1, min(nz) - 1)], yrs[min(hi)], yrs[max(hi)], yrs[min(length(yrs), max(nz) + 1)], round(mx, 2))
+  list(b = data.frame(year = yrs, b = round(b, 3)), ramp = ramp)
+}
+
+#' Checks of a FLacc fit in plain language
+#'
+#' Convergence and parameters that the data do not inform, after Monnahan et al. (2019): poorly
+#' informed parameters (large standard errors, parameters at a flat limit), strong correlations
+#' between parameters (e.g. adjacent recruitment deviations or selectivity parameters) and a
+#' Hessian that is not positive definite make estimates unstable and Bayesian sampling slow. Each
+#' finding comes with a suggestion (fix the parameter, add a prior, use a simpler selectivity).
+#' @param fit a `flacc_fit`.
+#' @param se_max standard error (log-scale parameters) above which a parameter is flagged.
+#' @param cor_max absolute correlation above which a pair is flagged.
+#' @return invisibly, a data frame of findings (`type`, `what`, `value`, `advice`).
+#' @export
+flacc_check <- function(fit, se_max = 2, cor_max = 0.95) {
+  out <- list()
+  add <- function(type, what, value, advice) out[[length(out) + 1]] <<- data.frame(type = type, what = what,
+                                                                                    value = value, advice = advice)
+  if (fit$opt$convergence != 0) add("convergence", "nlminb", fit$opt$convergence, "optimiser did not report convergence; try other start values")
+  if (fit$maxgrad > 1e-3) add("convergence", "max gradient", signif(fit$maxgrad, 3), "gradient not near 0; refit with more Newton steps")
+  sd <- fit$sdrep
+  if (is.null(sd)) {
+    add("hessian", "sdreport", NA, "standard errors not available")
+  } else {
+    if (!isTRUE(sd$pdHess)) add("hessian", "not positive definite", NA,
+                                "some parameters are not estimable: fix them, add priors or simplify")
+    V <- sd$cov.fixed; nm <- names(sd$par.fixed)
+    se <- sqrt(pmax(diag(V), 0))
+    lab <- make.unique(nm)
+    big <- which(!is.finite(se) | se > se_max)
+    for (i in big) add("weak parameter", lab[i], signif(se[i], 3),
+                       if (grepl("^Sm", nm[i])) "selectivity parameter not informed: fix it (sel_fixed) or use a simpler curve (e.g. logistic for an asymptotic dome)"
+                       else if (grepl("rdev", nm[i])) "recruitment deviation not informed: shorten rec_years"
+                       else "fix it or give it a prior")
+    if (all(is.finite(se)) && all(se > 0)) {
+      C <- stats::cov2cor(V); C[lower.tri(C, diag = TRUE)] <- 0
+      hi <- which(abs(C) > cor_max, arr.ind = TRUE)
+      for (k in seq_len(nrow(hi))) add("correlation", paste(lab[hi[k, 1]], lab[hi[k, 2]], sep = " ~ "),
+                                       round(C[hi[k, 1], hi[k, 2]], 3), "strongly confounded: fix one or add a prior")
+    }
+  }
+  res <- if (length(out)) do.call(rbind, out) else data.frame(type = character(0), what = character(0),
+                                                              value = numeric(0), advice = character(0))
+  if (!nrow(res)) cat("FLacc checks: no problems found\n") else {
+    cat("FLacc checks:", nrow(res), "finding(s)\n")
+    for (i in seq_len(nrow(res))) cat(" -", res$type[i], ":", res$what[i], if (!is.na(res$value[i])) paste0("(", res$value[i], ")"),
+                                      "->", res$advice[i], "\n")
+  }
+  invisible(res)
+}
+
+#' Bayesian sampling of a FLacc fit with NUTS
+#'
+#' Samples the posterior of the fitted model with the no-U-turn sampler of Stan through `tmbstan`
+#' (as JABBA3 `engine = "nuts"`), started from the posterior mode, with the inverse Hessian as
+#' the metric. Parameters without priors have flat priors on their internal (log) scale, so run
+#' [flacc_check()] first and fix or regularise poorly informed parameters (Monnahan et al. 2019).
+#' Random effects are sampled with the other parameters (`laplace = FALSE`).
+#' @param fit a `flacc_fit`.
+#' @param chains,iter,warmup,cores,seed passed to `tmbstan::tmbstan()`.
+#' @param control passed to Stan (default `adapt_delta = 0.9`).
+#' @param ndraws number of draws for which derived quantities (SSB, SSB/SSB0, F) are computed.
+#' @return list with `stan` (the stanfit), `draws` (data frame of derived quantities by draw and year).
+#' @export
+flacc_nuts <- function(fit, chains = 3, iter = 2000, warmup = floor(iter / 2), cores = 1, seed = 1,
+                       control = list(adapt_delta = 0.9), ndraws = 500) {
+  if (!requireNamespace("tmbstan", quietly = TRUE)) stop("install tmbstan (and rstan) for NUTS")
+  obj <- fit$obj
+  init <- lapply(seq_len(chains), function(i) obj$env$last.par.best)
+  st <- tmbstan::tmbstan(obj, chains = chains, iter = iter, warmup = warmup, cores = cores, seed = seed,
+                         init = init, control = control, laplace = FALSE, silent = TRUE)
+  pm <- as.matrix(st)
+  pm <- pm[, colnames(pm) != "lp__", drop = FALSE]
+  take <- unique(round(seq(1, nrow(pm), length.out = min(ndraws, nrow(pm)))))
+  yrs <- fit$data$years
+  dr <- do.call(rbind, lapply(take, function(i) {
+    r <- obj$report(pm[i, ])
+    data.frame(draw = i, year = yrs, SSB = r$SSB, SSB_SSB0 = r$SSB / r$SSB0, F = r$Ftot, R = r$R)
+  }))
+  list(stan = st, draws = dr)
+}
