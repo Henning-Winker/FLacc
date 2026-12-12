@@ -67,6 +67,13 @@
 #'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
+#' **Selectivity priors**
+#' * `sel_prior`: named list by gear of priors on selectivity parameters, each `c(mean, sd)` with
+#'   the mean on the length (natural) scale and the sd on the packed scale: log for lengths, widths
+#'   and `CVdesc` (sd ~ CV), logit for `Smin` and `final`. E.g.
+#'   `list(Trawl = list(Smin = c(0.3, 0.5), SLdesc = c(70, 0.1)))`. Not available for `SL95` of the
+#'   logistic forms (packed as SL95 - SL50).
+#'
 #' **Seasons**
 #' * `nseason` (1): number of seasons of equal length with explicit seasonal dynamics (F, catch and
 #'   survival by season; ageing and recruitment at the start of the year), for fast-growing species
@@ -94,7 +101,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL,
+            nseason = 1, season_F = NULL, sel_prior = NULL,
             spr_ref = 40, znodes = 12)
   u <- list(...)
   if (length(u) == 1 && is.list(u[[1]]) && is.null(names(u))) u <- u[[1]]

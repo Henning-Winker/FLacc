@@ -15,22 +15,31 @@
 #'   `final` (0-1) at the largest length, as SS3 does when the `end` parameter is used
 #'   (`final` = 1 / (1 + exp(-end))); a dome with a non-zero right tail.
 #'
+#' * `jabba5` (SL50, SL95, SLdesc, CVdesc, Smin): the JABBA-Select five-parameter selectivity
+#'   (JABBA3 `jb3_sel5()`): logistic ascending limb (`SL50`, `SL95`), multiplied above `SLdesc` by a
+#'   normal descending limb with SD = `SLdesc` x `CVdesc` that declines from 1 towards the floor
+#'   `Smin`. `Smin` = 1 (or a large `SLdesc`) gives the logistic. Each parameter has a direct
+#'   meaning, so the dome can be anchored by fixing `SLdesc`, `CVdesc` or `Smin`, or by priors
+#'   (`flacc_settings(sel_prior = )`). The multiplicative join keeps the curve continuous at
+#'   `SLdesc`; it equals `jb3_sel5()` where the logistic is near 1 at `SLdesc`.
+#'
 #' `dsnormal` itself is pattern 24 with `top` fixed low and `start`, `end` = -999 (SS3's
 #' `ascend_se` and `descend_se` are log(2 sd^2)).
 #' @export
 sel_functions <- function() {
   data.frame(
-    sel_fun = c("logistic", "dsnormal", "normal", "binormal", "bidsnormal", "hnormal", "dsnormalf"),
-    npar = c(2L, 3L, 2L, 5L, 6L, 2L, 4L),
+    sel_fun = c("logistic", "dsnormal", "normal", "binormal", "bidsnormal", "hnormal", "dsnormalf", "jabba5"),
+    npar = c(2L, 3L, 2L, 5L, 6L, 2L, 4L, 5L),
     pars = c("SL50, SL95", "mode, lsd, rsd", "mode, sd", "mode1, sd1, mode2, sd2, h",
-             "mode1, sd1, mode2, lsd2, rsd2, h", "mode, lsd", "mode, lsd, rsd, final"),
+             "mode1, sd1, mode2, lsd2, rsd2, h", "mode, lsd", "mode, lsd, rsd, final",
+             "SL50, SL95, SLdesc, CVdesc, Smin"),
     stringsAsFactors = FALSE)
 }
 
 sel_npar <- function(sel_fun) {
-  n <- c(logistic = 2L, dsnormal = 3L, normal = 2L, binormal = 5L, bidsnormal = 6L, hnormal = 2L, dsnormalf = 4L)[sel_fun]
+  n <- c(logistic = 2L, dsnormal = 3L, normal = 2L, binormal = 5L, bidsnormal = 6L, hnormal = 2L, dsnormalf = 4L, jabba5 = 5L)[sel_fun]
   if (anyNA(n)) stop("unknown sel_fun: ", paste(sel_fun[is.na(n)], collapse = ", "),
-                     "; use logistic, dsnormal, normal, binormal, bidsnormal, hnormal or dsnormalf")
+                     "; use logistic, dsnormal, normal, binormal, bidsnormal, hnormal, dsnormalf or jabba5")
   unname(n)
 }
 
@@ -95,6 +104,13 @@ sel_packed <- function(L, sel_fun, p, Linf) {
       b <- 1 + (fin - 1) * (exp(-(d * d) / (2 * rsd * rsd)) - 1) / (exp(-(dm * dm) / (2 * rsd * rsd)) - 1)
       a + (b - a) * ad_step(d)
     },
+    jabba5 = {
+      SL50 <- exp(p[1]) * Linf; dSL <- exp(p[2]) * Linf; SLd <- exp(p[3]) * Linf
+      sdd <- SLd * exp(p[4]); smin <- 1 / (1 + exp(-p[5]))
+      up <- 1 / (1 + exp(-log(19) * (L - SL50) / dSL))
+      d <- L - SLd; dn <- smin + (1 - smin) * exp(-(d * d) / (2 * sdd * sdd))
+      up * (1 + (dn - 1) * ad_step(d))
+    },
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -116,6 +132,8 @@ sel_flacc <- function(L, sel_fun, pars) {
     binormal = { s <- exp(-(L - p$mode1)^2 / (2 * p$sd1^2)) + p$h * exp(-(L - p$mode2)^2 / (2 * p$sd2^2))
                  s / max(s) },
     hnormal = { d <- L - p$mode; ifelse(d < 0, exp(-d^2 / (2 * p$lsd^2)), 1) },
+    jabba5 = { up <- 1 / (1 + exp(-log(19) * (L - p$SL50) / (p$SL95 - p$SL50)))
+               up * ifelse(L > p$SLdesc, p$Smin + (1 - p$Smin) * exp(-(L - p$SLdesc)^2 / (2 * (p$SLdesc * p$CVdesc)^2)), 1) },
     dsnormalf = { d <- L - p$mode; dm <- max(L) - p$mode
                   ifelse(d < 0, exp(-d^2 / (2 * p$lsd^2)),
                          1 + (p$final - 1) * (exp(-d^2 / (2 * p$rsd^2)) - 1) / (exp(-dm^2 / (2 * p$rsd^2)) - 1)) },
@@ -143,6 +161,7 @@ sel_pack <- function(sel_fun, pars, Linf) {
     bidsnormal = c(log(c(p$mode1, p$sd1, p$mode2 - p$mode1, p$lsd2, p$rsd2) / Linf), log(p$h)),
     hnormal = log(c(p$mode, p$lsd) / Linf),
     dsnormalf = c(log(c(p$mode, p$lsd, p$rsd) / Linf), stats::qlogis(min(max(p$final, 1e-6), 1 - 1e-6))),
+    jabba5 = c(log(c(p$SL50, p$SL95 - p$SL50, p$SLdesc) / Linf), log(p$CVdesc), stats::qlogis(min(max(p$Smin, 1e-6), 1 - 1e-6))),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -162,6 +181,7 @@ sel_unpack <- function(sel_fun, p, Linf) {
                       lsd2 = e[4] * Linf, rsd2 = e[5] * Linf, h = e[6]),
     hnormal = list(mode = e[1] * Linf, lsd = e[2] * Linf),
     dsnormalf = list(mode = e[1] * Linf, lsd = e[2] * Linf, rsd = e[3] * Linf, final = stats::plogis(p[4])),
+    jabba5 = list(SL50 = e[1] * Linf, SL95 = (e[1] + e[2]) * Linf, SLdesc = e[3] * Linf, CVdesc = e[4], Smin = stats::plogis(p[5])),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -175,5 +195,26 @@ sel_start <- function(sel_fun, mode_rel) {
     binormal = c(log(c(0.8 * mode_rel, 0.08, 0.3, 0.1)), log(0.5)),
     bidsnormal = c(log(c(0.8 * mode_rel, 0.08, 0.3, 0.1, 0.3)), log(0.5)),
     hnormal = log(c(mode_rel, 0.1)),
-    dsnormalf = c(log(c(mode_rel, 0.1, 0.2)), stats::qlogis(0.2)))
+    dsnormalf = c(log(c(mode_rel, 0.1, 0.2)), stats::qlogis(0.2)),
+    jabba5 = c(log(c(0.8 * mode_rel, 0.1, 1.3 * mode_rel)), log(0.2), stats::qlogis(0.3)))
+}
+
+# Packed scale of each selectivity parameter, for priors: the transform from the length (natural)
+# scale to the packed element, or NULL where the packed element is not a single parameter
+# (SL95 of the logistic forms is packed as SL95 - SL50).
+sel_par_transform <- function(sel_fun, par, Linf) {
+  lg <- function(x) log(x / Linf)
+  tr <- switch(sel_fun,
+    logistic = list(SL50 = lg),
+    dsnormal = list(mode = lg, lsd = lg, rsd = lg),
+    normal = list(mode = lg, sd = lg),
+    hnormal = list(mode = lg, lsd = lg),
+    dsnormalf = list(mode = lg, lsd = lg, rsd = lg, final = stats::qlogis),
+    jabba5 = list(SL50 = lg, SLdesc = lg, CVdesc = log, Smin = stats::qlogis),
+    list())
+  pos <- switch(sel_fun, logistic = c(SL50 = 1), dsnormal = c(mode = 1, lsd = 2, rsd = 3), normal = c(mode = 1, sd = 2),
+                hnormal = c(mode = 1, lsd = 2), dsnormalf = c(mode = 1, lsd = 2, rsd = 3, final = 4),
+                jabba5 = c(SL50 = 1, SLdesc = 3, CVdesc = 4, Smin = 5), integer(0))
+  if (!par %in% names(tr)) return(NULL)
+  list(f = tr[[par]], pos = pos[[par]])
 }

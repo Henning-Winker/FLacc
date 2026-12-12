@@ -130,7 +130,14 @@ flacc_setup <- function(data, settings) {
   fsh <- settings$season_F %||% matrix(1 / nse, nse, nfl)
   fsh <- matrix(fsh, nse, nfl); fsh <- sweep(fsh, 2, colSums(fsh), "/")
   Cs <- data$C_season
-  list(nse = nse, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+  # selectivity priors: normal on the packed (log or logit) scale of named parameters
+  ss0 <- cumsum(c(0, np[-length(np)])); sp <- settings$sel_prior; spri <- NULL
+  for (g in intersect(names(sp), data$gears)) for (pn in names(sp[[g]])) {
+    j <- match(g, data$gears); tr <- sel_par_transform(data$sel_fun[[j]], pn, b$linf)
+    if (is.null(tr)) stop("sel_prior: no prior on ", pn, " of ", data$sel_fun[[j]], " (", g, ")")
+    spri <- rbind(spri, c(idx = ss0[j] + tr$pos, mu = tr$f(sp[[g]][[pn]][1]), sd = sp[[g]][[pn]][2]))
+  }
+  list(nse = nse, spri = spri, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
@@ -451,14 +458,16 @@ flacc_objective <- function(data, settings, s) {
     if (s$n_init > 0) nll_r <- nll_r - sum(RTMB::dnorm(rdev_init[seq_len(s$n_init)], 0, sigR, TRUE))
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
-    nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r
+    nll_s <- 0 * R0
+    if (!is.null(s$spri)) nll_s <- -sum(RTMB::dnorm(Sm[s$spri[, "idx"]], s$spri[, "mu"], s$spri[, "sd"], TRUE))
+    nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r + nll_s
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM)
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl)
-    RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
+    RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR)
     log_SSB <- log(SSB); log_dep <- log(SSB / SSB0); log_R <- log(R); log_F <- log(Ftot)
     RTMB::ADREPORT(log_SSB); RTMB::ADREPORT(log_dep); RTMB::ADREPORT(log_R); RTMB::ADREPORT(log_F)
