@@ -137,7 +137,10 @@ flacc_setup <- function(data, settings) {
     if (is.null(tr)) stop("sel_prior: no prior on ", pn, " of ", data$sel_fun[[j]], " (", g, ")")
     spri <- rbind(spri, c(idx = ss0[j] + tr$pos, mu = tr$f(sp[[g]][[pn]][1]), sd = sp[[g]][[pn]][2]))
   }
-  list(nse = nse, spri = spri, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+  # recruitment regimes: index of the regime of each year (1 = baseline)
+  rr <- settings$rec_regimes
+  reg_y <- if (is.null(rr)) rep(1L, length(data$years)) else 1L + findInterval(data$years, sort(rr))
+  list(nse = nse, spri = spri, reg_y = reg_y, nreg = max(reg_y), zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
@@ -169,6 +172,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        log_F = matrix(log(0.2), s$ny * (if (is.null(s$Cseason)) 1 else s$nse), s$nf),
        rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(settings$Finit %||% 0.1),
+       log_rmult = rep(0, max(1, length(settings$rec_regimes))),
        log_dm = rep(log(50), length(data$gears)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")))
@@ -216,6 +220,8 @@ flacc_objective <- function(data, settings, s) {
     "[<-" <- RTMB::ADoverload("[<-"); "c" <- RTMB::ADoverload("c")
     RTMB::getAll(par)
     R0 <- exp(log_R0); h <- b$h; sigR <- exp(log_sigR)
+    rmult <- if (s$nreg > 1) exp(c(0 * log_R0, log_rmult[seq_len(s$nreg - 1)])) else exp(0 * log_R0)
+    rtype <- settings$rec_regime_type
     linf <- exp(log_linf); k <- exp(log_k); cvl <- exp(log_cvl)
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
@@ -267,7 +273,9 @@ flacc_objective <- function(data, settings, s) {
     for (y in seq_len(ny)) {
       if (y > 1) {
         SSBy <- sum(N * wt_v * mat_v)
-        Ry <- 4 * h * R0 * SSBy / (SSB0 * (1 - h) + SSBy * (5 * h - 1)) *
+        mR <- rmult[s$reg_y[y]]
+        Ry <- (if (rtype == "R0") 4 * h * R0 * mR * SSBy / (mR * SSB0 * (1 - h) + SSBy * (5 * h - 1))
+               else mR * 4 * h * R0 * SSBy / (SSB0 * (1 - h) + SSBy * (5 * h - 1))) *
           (if (s$rec_on[y]) exp(rdev[y] - 0.5 * s$badj[y] * sigR^2) else 1)
         N[s$age0] <- Ry * s$wb
       }
@@ -454,13 +462,18 @@ flacc_objective <- function(data, settings, s) {
       if (rho == 0) nll_r <- nll_r - sum(RTMB::dnorm(e, 0, sigR, TRUE))
       else nll_r <- nll_r - RTMB::dnorm(e[1], 0, sigR, TRUE) -
         sum(RTMB::dnorm(e[-1], rho * e[-length(e)], sigR * sqrt(1 - rho^2), TRUE))
+      # soft sum-to-zero of the main deviations (SS3 do_recdev = 1): mean deviation ~ N(0, sd)
+      if (!is.null(settings$rec_sum0)) nll_r <- nll_r - RTMB::dnorm(sum(e) / length(e), 0, settings$rec_sum0, TRUE)
     }
     if (s$n_init > 0) nll_r <- nll_r - sum(RTMB::dnorm(rdev_init[seq_len(s$n_init)], 0, sigR, TRUE))
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
     nll_s <- 0 * R0
+    if (s$nreg > 1 && !is.null(settings$rec_regime.sd))
+      nll_s <- nll_s - sum(RTMB::dnorm(log_rmult[seq_len(s$nreg - 1)], 0, settings$rec_regime.sd, TRUE))
     if (!is.null(s$spri)) nll_s <- -sum(RTMB::dnorm(Sm[s$spri[, "idx"]], s$spri[, "mu"], s$spri[, "sd"], TRUE))
     nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r + nll_s
+    rmult_y <- rmult[s$reg_y]; RTMB::REPORT(rmult); RTMB::REPORT(rmult_y)
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM)
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
@@ -528,6 +541,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (!length(random)) random <- NULL
   }
   if (settings$init == "unfished" || !is.null(settings$Finit)) map$log_Finit <- factor(NA)
+  if (s$nreg == 1) map$log_rmult <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
   for (gp in c("linf", "k", "t0", "cvl")) {
     nm <- if (gp == "t0") "t0" else paste0("log_", gp)

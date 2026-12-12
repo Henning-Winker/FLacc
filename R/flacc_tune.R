@@ -154,3 +154,34 @@ flacc_nuts <- function(fit, chains = 3, iter = 2000, warmup = floor(iter / 2), c
   }))
   list(stan = st, draws = dr)
 }
+
+#' Check recruitment deviations for trends, regimes and a non-zero mean
+#'
+#' Tests the fitted main recruitment deviations for patterns that indicate they are absorbing a
+#' change in productivity (or a misfit) rather than random variation around one stock-recruit
+#' curve: the mean (t-test), a linear trend (slope per decade), lag-1 autocorrelation, and a
+#' Wald-Wolfowitz runs test on their signs (as the JABBA/ss3diags runs test). Long runs of
+#' same-signed deviations suggest recruitment regimes (see `flacc_settings(rec_regimes = )`).
+#'
+#' @param fit a `flacc_fit`.
+#' @param alpha significance level for the flags.
+#' @return a one-row data frame with the statistics and flags (printed).
+#' @export
+flacc_recdev_check <- function(fit, alpha = 0.05) {
+  s <- fit$setup %||% flacc_setup(fit$data, do.call(flacc_settings, fit$settings %||% list()))
+  dev <- fit$obj$env$parList(fit$obj$env$last.par.best)$rdev[s$rec_on]
+  yr <- fit$data$years[s$rec_on]; n <- length(dev)
+  if (n < 5) stop("fewer than 5 active deviations")
+  tt <- stats::t.test(dev); lm1 <- summary(stats::lm(dev ~ yr))$coefficients
+  sg <- sign(dev); sg <- sg[sg != 0]; n1 <- sum(sg > 0); n2 <- sum(sg < 0); runs <- length(rle(sg)$lengths)
+  mu <- 2 * n1 * n2 / (n1 + n2) + 1; v <- 2 * n1 * n2 * (2 * n1 * n2 - n1 - n2) / ((n1 + n2)^2 * (n1 + n2 - 1))
+  p_runs <- stats::pnorm((runs - mu) / sqrt(v))   # one-sided: too few runs
+  out <- data.frame(years = paste(range(yr), collapse = "-"), n = n, mean = round(mean(dev), 3), p_mean = signif(tt$p.value, 2),
+                    slope_decade = round(10 * lm1[2, 1], 3), p_slope = signif(lm1[2, 4], 2),
+                    acf1 = round(stats::acf(dev, plot = FALSE)$acf[2], 2), runs = runs, longest_run = max(rle(sg)$lengths),
+                    p_runs = signif(p_runs, 2))
+  out$flags <- paste(c(if (out$p_mean < alpha) "non-zero mean", if (out$p_slope < alpha) "trend",
+                       if (out$p_runs < alpha) "too few runs (regimes?)"), collapse = "; ")
+  if (!nzchar(out$flags)) out$flags <- "none"
+  out
+}

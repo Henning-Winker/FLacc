@@ -38,6 +38,18 @@
 #'   lognormal correction exp(dev - b_y sigR^2 / 2) uses b_y from the ramp; default `NULL` = full
 #'   correction in all years. See [flacc_biasramp()] for a ramp suggested by a fit.
 #' * `rho_R` (0): AR(1) autocorrelation of the deviations (fixed).
+#' * `rec_sum0` (NULL): soft sum-to-zero constraint on the main deviations, the SD of a normal
+#'   penalty on their mean (e.g. 0.001, close to SS3's `do_recdev = 1`; 0.05 a looser version).
+#'   NULL: only the N(0, sigR) penalty, so the mean deviation is free (as SS3 `do_recdev = 2`).
+#' * `rec_regimes` (NULL): first years of recruitment regimes after the baseline, e.g.
+#'   `c(1993, 2010)` for three regimes. Each later regime has an estimated multiplier on recruitment
+#'   (log scale, `log_rmult`), an explicit alternative to runs of same-signed deviations. The
+#'   deviations then vary around the regime's curve. `rec_regime_type`: `"R0"` (default; unfished
+#'   recruitment and SSB0 scale together, steepness and the slope at the origin unchanged:
+#'   R = m BH(SSB / m)) or `"alpha"` (the whole curve scales: R = m BH(SSB)).
+#'   `rec_regime.sd` (NULL): optional N(0, sd) penalty on the log multipliers (shrinks towards no
+#'   shift). Reference points and SSB0 refer to the baseline regime; the report gives `rmult` and
+#'   `rmult_y` (multiplier by year), so SSB0 of the current regime is SSB0 x `rmult_y` (type "R0").
 #'
 #' **Variance adjustments (Stock Synthesis `var_adj`)**
 #' * `var_adj`: list with named vectors `index` (added to the input SE of each log index), `lfd`
@@ -98,7 +110,7 @@ flacc_settings <- function(...) {
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
-            bias_adj = NULL, rho_R = 0, var_adj = NULL,
+            bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
             nseason = 1, season_F = NULL, sel_prior = NULL,
@@ -113,6 +125,7 @@ flacc_settings <- function(...) {
   s$dm_theta <- match.arg(s$dm_theta, c("saturating", "linear"))
   s$init <- match.arg(s$init, c("unfished", "F"))
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
+  s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
