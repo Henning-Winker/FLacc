@@ -33,7 +33,7 @@ flacc_drop_obs <- function(data, years) {
 #'   `peel_years`.
 #' @export
 flacc_retro <- function(fit, peels = 0:5, ...) {
-  yrs <- fit$data$years; ey <- max(yrs); start <- fit$obj$env$parList(fit$opt$par)
+  yrs <- fit$data$years; ey <- max(yrs); start <- fit$par %||% fit$obj$env$parList(fit$opt$par)
   out <- lapply(peels, function(p) {
     if (p == 0) { fit$peel_years <- NULL; return(fit) }
     T <- ey - p; py <- yrs[yrs > T]
@@ -83,7 +83,7 @@ flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1) {
 #' @return data frame by value with `nll`, the components and SSB/SSB0 in the last year.
 #' @export
 flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values) {
-  what <- match.arg(what); ny <- length(fit$data$years); p0 <- fit$obj$env$parList(fit$opt$par)
+  what <- match.arg(what); ny <- length(fit$data$years); p0 <- fit$par %||% fit$obj$env$parList(fit$opt$par)
   a <- fit$args[c("sel_fixed", "sel_init", "control", "newton")]
   res <- lapply(values, function(v) {
     st <- fit$settings; dat <- fit$data; start <- p0; map <- fit$args$map %||% list()

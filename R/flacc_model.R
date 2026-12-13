@@ -556,7 +556,7 @@ flacc_objective <- function(data, settings, s) {
 #' @return an object of class `flacc_fit`.
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
-                      control = list(iter.max = 3000, eval.max = 6000), newton = 1, newton_tol = 1e-3,
+                      control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
                       se = TRUE, silent = TRUE) {
   t0 <- Sys.time()
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
@@ -634,6 +634,23 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   lo <- rep(-Inf, length(p0)); hi <- rep(Inf, length(p0)); pn <- names(p0)
   lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
+  # dome modes bounded at 1e-4 x Linf (else a mode of a curve that only descends over the bins runs off to log 0,
+  # a flat direction the optimiser crawls along) and below 1.5 x the largest bin; SDs at least half a bin
+  iS <- which(pn == "Sm")
+  if (length(iS)) {
+    fm <- map$Sm; nS <- sum(s$sel_n)
+    free <- if (is.null(fm)) seq_len(nS) else as.integer(fm)       # full Sm position -> free index (NA = fixed)
+    bw <- min(diff(data$Lmid))
+    for (j in seq_along(data$gears)) {
+      sf <- data$sel_fun[[j]]; k0 <- s$sel_start[j]
+      bnd <- switch(sf, dsnormal = , dsnormalf = , normal = , hnormal = , binormal = , bidsnormal =
+                      list(mode = 1, sd = if (sf %in% c("normal", "binormal", "bidsnormal")) 2 else 2:(if (sf == "hnormal") 2 else 3)),
+                    NULL)
+      if (is.null(bnd)) next
+      fi <- free[k0 + bnd$mode]; if (!is.na(fi)) { lo[iS[fi]] <- log(1e-4); hi[iS[fi]] <- log(1.5 * max(data$Lmid) / s$Linf) }
+      for (q in bnd$sd) { fi <- free[k0 + q]; if (!is.na(fi)) lo[iS[fi]] <- log(bw / 2 / s$Linf) }
+    }
+  }
   p0 <- pmin(pmax(p0, lo), hi)
   opt <- stats::nlminb(p0, obj$fn, obj$gr, control = control, lower = lo, upper = hi)
   # Newton steps only while the gradient is above newton_tol; the last Hessian is reused by sdreport
@@ -656,6 +673,14 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
   fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user, control = control, newton = newton, se = se)
+  fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)
+  # parameters held at a bound with the gradient pointing out of the box are at a constrained optimum
+  gr <- as.numeric(obj$gr(opt$par)); ab <- (opt$par <= lo + 1e-8 & gr > 0) | (opt$par >= hi - 1e-8 & gr < 0)
+  fit$at_bound <- names(opt$par)[ab]; fit$maxgrad_free <- if (any(!ab)) max(abs(gr[!ab])) else 0
+  if (length(fit$at_bound)) message("fit_flacc: at bounds: ", paste(unique(fit$at_bound), collapse = ", "))
+  if (opt$convergence != 0 || !is.finite(fit$maxgrad_free) || fit$maxgrad_free > 0.1)
+    warning("fit_flacc: not converged (", opt$message, "; max gradient ", signif(fit$maxgrad_free, 3),
+            "). Refit with start = fit$par, or more iterations in control.", call. = FALSE)
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
   fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
   if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr(fit), error = function(e) {
