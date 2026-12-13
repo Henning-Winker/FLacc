@@ -123,7 +123,7 @@ flacc_setup <- function(data, settings) {
   alk <- lapply(data$alks, function(x) {
     lc <- which(colSums(x$N) > 0)
     S <- matrix(0, nl, length(lc)); S[cbind(lc, seq_along(lc))] <- 1
-    list(y = x$y, sex = x$sex, gear = x$gear, timing = x$timing, N = x$N[, lc, drop = FALSE], nl_obs = colSums(x$N)[lc], S = S)
+    list(y = x$y, sex = x$sex, gear = x$gear, timing = x$timing, N = x$N[, lc, drop = FALSE], nl_obs = colSums(x$N)[lc], S = S, lc = lc)
   })
   # recruitment deviations: active years, bias-adjustment ramp (SS3, Methot & Taylor 2011), early (initial) devs
   yrs <- data$years
@@ -378,7 +378,7 @@ flacc_objective <- function(data, settings, s) {
     for (j in seq_along(data$gears)) {
       cp <- data$comps[[j]]; tm <- cp$timing
       Lp <- matrix(0, ny, s$nl) * R0; LpF <- LpM <- Lp
-      for (y in which(cp$ess > 0)) {
+      for (y in which(cp$ess > 0 | cp$ghost %||% FALSE)) {  # ghost: peeled years, predicted but not fitted
         es <- vector("list", ns)
         for (i in seq_len(ns)) {
           e <- 0
@@ -414,7 +414,7 @@ flacc_objective <- function(data, settings, s) {
     }
     # age-length samples: P(read age | length, sex) of the population at the sample's timing (selectivity
     # at length cancels); multinomial over ages within each length class (as FLicc alk_flicc)
-    nll_a <- 0 * R0
+    nll_a <- 0 * R0; Ealk <- list()
     for (al in s$alk) {
       y <- al$y; tm <- al$timing; E <- 0
       for (kk in seq_along(tm$tau)) {
@@ -423,11 +423,12 @@ flacc_objective <- function(data, settings, s) {
       }
       if (!is.null(tAE)) E <- tAE %*% E
       cs <- matrix(1, 1, nrow(E)) %*% E
+      Ealk[[length(Ealk) + 1]] <- E
       wa <- settings$lambda.alk * s$va_alk[[al$gear]]
       nll_a <- nll_a - wa * (sum(al$N * log(E + 1e-12)) - sum(al$nl_obs * log(cs + nrow(E) * 1e-12)))
     }
     # marginal age compositions: catch at read age through the gear's selectivity, at its timing
-    nll_aa <- 0 * R0
+    nll_aa <- 0 * R0; Ecaa <- list()
     for (ca in data$caas) {
       y <- ca$y; tm <- ca$timing; j <- match(ca$gear, data$gears)
       ea <- list()
@@ -442,6 +443,7 @@ flacc_objective <- function(data, settings, s) {
         if (!is.null(tAE)) e <- tAE %*% e
         ea[[code]] <- as.vector(e)
       }
+      Ecaa[[length(Ecaa) + 1]] <- ea
       wa <- s$va_alk[[ca$gear]] %||% 1
       if (sum(ca$obs[, "U"]) > 0) {
         o <- ca$obs[, "U"] / sum(ca$obs[, "U"]) * ca$ess * wa
@@ -522,7 +524,7 @@ flacc_objective <- function(data, settings, s) {
     nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r + nll_s
     rmult_y <- rmult[s$reg_y]; RTMB::REPORT(rmult); RTMB::REPORT(rmult_y)
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
-    RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM)
+    RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM); RTMB::REPORT(Ealk); RTMB::REPORT(Ecaa)
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
@@ -578,7 +580,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
       par <- utils::modifyList(par, pl[setdiff(names(pl), "log_sigR")])
     }
   }
-  map <- map %||% list()
+  map_user <- map; map <- map %||% list()
   mr <- rep(NA_integer_, s$ny); mr[s$rec_on] <- seq_len(sum(s$rec_on)); par$rdev[!s$rec_on] <- 0
   map$rdev <- factor(mr)
   if (s$n_init == 0) map$rdev_init <- factor(NA)
@@ -653,6 +655,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         sdrep = sd, maxgrad = max(abs(obj$gr(opt$par))),
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
+  fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user, control = control, newton = newton, se = se)
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
   fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
   if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr(fit), error = function(e) {
