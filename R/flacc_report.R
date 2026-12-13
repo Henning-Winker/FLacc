@@ -21,9 +21,10 @@ eq_npr_num <- function(Z, na, nb, wb) {
 #' @param fit a `flacc_fit`.
 #' @param nyears years over which fleet F shares are averaged.
 #' @param Fseq F values.
+#' @param fbar also return the total and partial Fbar (by fleet) at the first F of `Fseq`.
 #' @return list with `Fseq`, `YPR`, `SBPR`, `spr0` (as FLicc `prbrp_flicc()`; plain numbers).
 #' @export
-flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01)) {
+flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01), fbar = FALSE) {
   s <- fit$setup; b <- fit$data$biol; r <- fit$report
   ny <- s$ny; yy <- (ny - nyears + 1):ny
   Fm <- if (!is.null(r$Fyear)) r$Fyear else exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, ny, s$nf))
@@ -34,34 +35,14 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01)) {
     Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg)
     c(YPR = sum(F * vz / Z * n * (1 - exp(-Z)) * cwt_v), SBPR = sum(n * wt_v * mat_v))
   }, numeric(2)))
-  list(Fseq = Fseq, YPR = pr[, "YPR"], SBPR = pr[, "SBPR"], spr0 = pr[1, "SBPR"], vz = vz, shares = sh)
-}
-
-#' Reference points of a FLacc fit
-#'
-#' Beverton-Holt equilibrium with steepness `h` (FLicc `rr0_bh()`: R/R0 = (4 h SPR - (1 - h)) /
-#' ((5 h - 1) SPR)), yield = YPR x R; Fmsy maximises yield; Fspr at `settings$spr_ref`.
-#' @param fit a `flacc_fit`.
-#' @param prbrp optional output of [flacc_prbrp()].
-#' @return named numeric: Fmsy, MSY, SSBmsy, SSB0, Fspr, B0 (= SSB0), SPRmsy.
-#' @export
-flacc_refpts <- function(fit, prbrp = fit$prbrp %||% flacc_prbrp(fit)) {
-  h <- fit$report$h %||% fit$data$biol$h; R0 <- fit$report$R0
-  spr <- prbrp$SBPR / prbrp$spr0
-  rr0 <- pmax((4 * h * spr - (1 - h)) / ((5 * h - 1) * spr), 0)
-  Y <- prbrp$YPR * rr0 * R0
-  i <- which.max(Y)
-  f <- stats::splinefun(prbrp$Fseq, -Y)
-  lo <- prbrp$Fseq[max(1, i - 1)]; hi <- prbrp$Fseq[min(length(Y), i + 1)]
-  o <- if (hi > lo) stats::optimize(f, c(lo, hi)) else list(minimum = prbrp$Fseq[i], objective = -Y[i])
-  Fmsy <- o$minimum
-  sf <- stats::splinefun(prbrp$Fseq, spr)
-  sprmsy <- sf(Fmsy)
-  ssbmsy <- R0 * pmax((4 * h * sprmsy - (1 - h)) / ((5 * h - 1) * sprmsy), 0) * sprmsy * prbrp$spr0
-  ref <- fit$settings$spr_ref / 100
-  Fspr <- if (min(spr) < ref) stats::uniroot(function(x) sf(x) - ref, range(prbrp$Fseq))$root else NA
-  c(Fmsy = unname(Fmsy), MSY = unname(-o$objective), SSBmsy = unname(ssbmsy), SSB0 = unname(fit$report$SSB0),
-    Fspr = unname(Fspr), SPRmsy = unname(sprmsy))
+  out <- list(Fseq = Fseq, YPR = pr[, "YPR"], SBPR = pr[, "SBPR"], spr0 = pr[1, "SBPR"], vz = vz, shares = sh)
+  if (fbar) {   # total and partial Fbar at the (first) F, numbers-weighted at that F's equilibrium
+    F <- Fseq[1]; Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg)
+    ages <- fit$data$biol$ages; ra <- row_ages(fit); fr <- flacc_fbar_ages(fit); ia <- ages >= fr[1] & ages <= fr[2]
+    part <- vapply(seq_along(r$vz), function(f) mean(f_at_age(F * sh[f] * r$vz[[f]], n, ra, ages)[ia]), 0)
+    out$fbar <- c(sum(part), part)
+  }
+  out
 }
 
 #' FLR outputs of a FLacc fit
@@ -120,7 +101,7 @@ flacc_flr <- function(fit) {
   FLCore::landings.n(stk) <- FLCore::catch.n(stk); FLCore::discards.n(stk)[] <- 0
   FLCore::catch(stk) <- FLCore::computeCatch(stk); FLCore::landings(stk) <- FLCore::computeLandings(stk)
   FLCore::discards(stk) <- FLCore::computeDiscards(stk); FLCore::stock(stk) <- FLCore::computeStock(stk)
-  FLCore::range(stk, c("minfbar", "maxfbar")) <- range(ages[ages >= 1 & ages <= max(ages) - 1])
+  FLCore::range(stk, c("minfbar", "maxfbar")) <- flacc_fbar_ages(fit)
   out$stock <- stk
   if (!is.null(fit$refpts)) out$refpts <- FLCore::FLPar(fit$refpts)
   out

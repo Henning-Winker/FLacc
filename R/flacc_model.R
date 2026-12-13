@@ -166,7 +166,11 @@ flacc_setup <- function(data, settings) {
   hp <- settings$h.prior
   h_logitsd <- if (!is.null(settings$h.logitsd)) settings$h.logitsd else if (length(hp) >= 2 && is.finite(hp[2]))
     h_cv_to_logitsd(hp[1], hp[2], settings$h.bounds) else 1.4
-  list(nse = nse, spri = spri, reg_y = reg_y, nreg = max(reg_y), h_logitsd = h_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+  # hockey-stick breakpoint (fraction of SSB0): prior mean from hs.prior, else 0.2 / h (h of h.prior or life history)
+  hsp <- settings$hs.prior; h0 <- (settings$h.prior %||% data$biol$h)[1]
+  bp0 <- if (length(hsp) >= 1) hsp[1] else min(0.2 / h0, 0.95 * settings$hs.bounds[2])
+  bp_logitsd <- if (length(hsp) >= 2 && is.finite(hsp[2])) h_cv_to_logitsd(bp0, hsp[2], settings$hs.bounds) else 1.4
+  list(nse = nse, spri = spri, reg_y = reg_y, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
@@ -199,7 +203,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(settings$Finit %||% 0.1),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
-       logit_h = h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
+       logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
        log_dm = rep(log(50), length(data$gears)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")))
@@ -248,7 +252,9 @@ flacc_objective <- function(data, settings, s) {
     RTMB::getAll(par)
     R0 <- exp(log_R0); sigR <- exp(log_sigR)
     # steepness: fixed, or estimated on a bounded logit (FLSRTMB) with a normal prior on that scale
-    h <- if (isTRUE(settings$est_h)) h_from_logit(logit_h, settings$h.bounds) else b$h
+    hs <- settings$sr == "hockey"
+    h <- if (isTRUE(settings$est_h) && !hs) h_from_logit(logit_h, settings$h.bounds) else b$h
+    bp <- if (hs) { if (isTRUE(settings$est_h)) h_from_logit(logit_h, settings$hs.bounds) else s$bp0 } else 0 * R0
     rmult <- if (s$nreg > 1) exp(c(0 * log_R0, log_rmult[seq_len(s$nreg - 1)])) else exp(0 * log_R0)
     rtype <- settings$rec_regime_type
     linf <- exp(log_linf); k <- exp(log_k); cvl <- exp(log_cvl)
@@ -273,6 +279,15 @@ flacc_objective <- function(data, settings, s) {
     })
     n0 <- eq_npr(M_v, s$na, s$nb, s$wb)
     spr0 <- sum(n0 * wt_v * mat_v); SSB0 <- R0 * spr0
+    # stock-recruitment: Beverton-Holt (steepness h) or smoothed hockey stick (Mesnil & Rochet 2010) with the
+    # breakpoint at bp x SSB0, scaled so that R(SSB0) = R0
+    srf <- if (settings$sr == "hockey") {
+      function(S, R0x, S0x) {
+        Sb <- bp * S0x; gm2 <- (settings$hs.gamma * Sb)^2 / 4
+        g <- function(x) x + sqrt(Sb * Sb + gm2) - sqrt((x - Sb) * (x - Sb) + gm2)
+        R0x * g(S) / g(S0x)
+      }
+    } else function(S, R0x, S0x) 4 * h * R0x * S / (S0x * (1 - h) + S * (5 * h - 1))
     Z1 <- M_v
     if (settings$init == "F") Z1 <- M_v + exp(log_Finit) * vz[[1]]
     N <- R0 * eq_npr(Z1, s$na, s$nb, s$wb)
@@ -303,8 +318,7 @@ flacc_objective <- function(data, settings, s) {
       if (y > 1) {
         SSBy <- sum(N * wt_v * mat_v)
         mR <- rmult[s$reg_y[y]]
-        Ry <- (if (rtype == "R0") 4 * h * R0 * mR * SSBy / (mR * SSB0 * (1 - h) + SSBy * (5 * h - 1))
-               else mR * 4 * h * R0 * SSBy / (SSB0 * (1 - h) + SSBy * (5 * h - 1))) *
+        Ry <- (if (rtype == "R0") srf(SSBy, R0 * mR, SSB0 * mR) else mR * srf(SSBy, R0, SSB0)) *
           (if (s$rec_on[y]) exp(rdev[y] - 0.5 * s$badj[y] * sigR^2) else 1)
         N[s$age0] <- Ry * s$wb
       }
@@ -499,8 +513,8 @@ flacc_objective <- function(data, settings, s) {
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
     nll_s <- 0 * R0
     if (isTRUE(settings$est_h)) {
-      hp <- settings$h.prior %||% c(b$h, NA)
-      nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(hp[1], settings$h.bounds), s$h_logitsd, TRUE)
+      if (hs) nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(s$bp0, settings$hs.bounds), s$bp_logitsd, TRUE)
+      else nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit((settings$h.prior %||% b$h)[1], settings$h.bounds), s$h_logitsd, TRUE)
     }
     if (s$nreg > 1 && !is.null(settings$rec_regime.sd))
       nll_s <- nll_s - sum(RTMB::dnorm(log_rmult[seq_len(s$nreg - 1)], 0, settings$rec_regime.sd, TRUE))
@@ -514,7 +528,8 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
-    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h)
+    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
+    h_eq <- srf(0.2 * SSB0, R0, SSB0) / R0; RTMB::REPORT(h_eq)
     log_SSB <- log(SSB); log_dep <- log(SSB / SSB0); log_R <- log(R); log_F <- log(Ftot)
     RTMB::ADREPORT(log_SSB); RTMB::ADREPORT(log_dep); RTMB::ADREPORT(log_R); RTMB::ADREPORT(log_F)
     nll
@@ -639,7 +654,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
-  fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) NULL)
+  fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
   if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr(fit), error = function(e) {
     warning("FLR output failed: ", conditionMessage(e)); NULL })
   fit

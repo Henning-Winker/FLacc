@@ -79,6 +79,17 @@
 #'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
+#' **Stock-recruitment**
+#' * `sr` ("bevholt"): "bevholt" (steepness h) or "hockey", a smoothed hockey stick (Mesnil &
+#'   Rochet 2010) with the breakpoint at `bp` x SSB0, scaled so that R(SSB0) = R0; `hs.gamma` (0.1)
+#'   sets the smoothing as a fraction of the breakpoint. Its equivalent steepness R(0.2 SSB0)/R0
+#'   = min(1, 0.2 / bp) is reported as `h_eq`.
+#' * With `est_h = TRUE` the breakpoint is estimated on a bounded logit within `hs.bounds`
+#'   (default c(0.01, 0.5), soft bounds as FLSRTMB's `lplim`/`uplim`; the upper bound 0.5 allows an
+#'   equivalent steepness down to 0.4) with prior `hs.prior` = c(mean, CV) on the breakpoint
+#'   scale. Default mean 0.2 / h, from `h.prior` or the life-history h, so one steepness prior
+#'   serves both curves; without a CV the logit SD is 1.4.
+#'
 #' **Steepness**
 #' * `est_h` (FALSE): estimate Beverton-Holt steepness. As in FLSRTMB (`srrTMB(s.est = TRUE)`), h is
 #'   estimated on a bounded logit, h = lo + (hi - lo) plogis(theta), which keeps it inside
@@ -96,6 +107,12 @@
 #'   and `CVdesc` (sd ~ CV), logit for `Smin` and `final`. E.g.
 #'   `list(Trawl = list(Smin = c(0.3, 0.5), SLdesc = c(70, 0.1)))`. Not available for `SL95` of the
 #'   logistic forms (packed as SL95 - SL50).
+#'
+#' **F reporting and reference points**
+#' * `fbar_range` (NULL): ages of Fbar; NULL takes the ages where the combined F at age is at least
+#'   half its maximum ([flacc_fbar_ages()]).
+#' * `spr_x` (20, 30, 35, 40), `sb_x` (20, 30, 40): percentages for F_SPR_x and F_SB_x.
+#' * `blim` (c(SSB0 = 0.2, SSBmsy = 0.5)): Blim as fractions of SSB0 and SSBmsy (with Flim).
 #'
 #' **Seasons**
 #' * `nseason` (1): number of seasons of equal length with explicit seasonal dynamics (F, catch and
@@ -125,6 +142,8 @@ flacc_settings <- function(...) {
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
             nseason = 1, season_F = NULL, sel_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
+            fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12)
   u <- list(...)
   if (length(u) == 1 && is.list(u[[1]]) && is.null(names(u))) u <- u[[1]]
@@ -137,6 +156,7 @@ flacc_settings <- function(...) {
   s$init <- match.arg(s$init, c("unfished", "F"))
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
+  s$sr <- match.arg(s$sr, c("bevholt", "hockey"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
