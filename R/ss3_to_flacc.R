@@ -27,7 +27,8 @@
 #' **What is not.** Areas (pooled), seasons in the dynamics (catch summed; FLacc is annual),
 #' discards, tagging, environmental links, time blocks and time-varying parameters, age-based
 #' selectivity other than "all ages", growth other than von Bertalanffy, CV by age (the mean CV
-#' is used), estimated steepness (fixed at its initial value). Each is reported in `notes`.
+#' is used). Each is reported in `notes`. Steepness estimated in SS3 is estimated (`est_h`), with SS3's
+#' bounds and prior (mean and CV).
 #'
 #' @param dir folder with the SS3 input files (or a list from `r4ss::SS_read()`).
 #' @param ess cap on input sample sizes of compositions (default none: SS3's `Nsamp`).
@@ -197,7 +198,8 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   srp <- ctl$SR_parms; sr <- function(pat) { r <- grep(pat, rownames(srp)); if (length(r)) srp[r[1], ] else NULL }
   hrow <- sr("steep"); sigrow <- sr("sigmaR")
   if (!ctl$SR_function %in% c(3, 6)) note("stock-recruitment function ", ctl$SR_function, ": read as Beverton-Holt")
-  if (!is.null(hrow) && hrow$PHASE > 0) note("steepness estimated in SS3 (phase ", hrow$PHASE, "): fixed at its initial value ", round(hrow$INIT, 3))
+  h_est <- !is.null(hrow) && hrow$PHASE > 0
+  if (h_est) note("steepness estimated in SS3 (phase ", hrow$PHASE, "): estimated (est_h), bounds and prior from SS3")
   tmax <- dat$Nages
   lhF <- c(fem, L50 = L50, L95 = L95, s = hrow$INIT %||% 0.8, sigR = sigrow$INIT %||% 0.6, tmax = tmax)
   lhpar <- if (nsex == 2) {
@@ -252,6 +254,17 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   st <- list(sigR = sigrow$INIT %||% 0.6, catch.sd = if (is.finite(catch_se)) catch_se else 0.05,
              obs_model = "mn", ngtg = max(1, ctl$N_platoon %||% 1))
   if ((ctl$N_platoon %||% 1) > 1) note("platoons: ngtg = ", ctl$N_platoon)
+  if (h_est) {
+    st$est_h <- TRUE; st$h.bounds <- c(max(0.2, hrow$LO), min(1, hrow$HI))
+    pt <- hrow$PR_type %||% 0
+    # SS3 type 1 (symmetric beta) uses PR_SD as a shape scaler, not an SD: no CV can be taken from it
+    if (pt %in% c(2, 3, 6) && is.finite(hrow$PRIOR) && is.finite(hrow$PR_SD) && hrow$PR_SD > 0) {
+      pm <- if (pt == 3) exp(hrow$PRIOR) else hrow$PRIOR
+      st$h.prior <- c(pm, if (pt == 3) hrow$PR_SD else hrow$PR_SD / pm)
+      note("steepness prior (SS3 type ", pt, "): mean ", round(pm, 3), ", CV ", round(st$h.prior[2], 3), " on the bounded-logit scale")
+    } else note("steepness prior: ", if (pt == 1) "SS3 symmetric beta (not converted)" else "none in SS3",
+                "; FLacc's flat bounded-logit prior (SD 1.4)")
+  }
   if (!is.null(sigrow) && sigrow$PHASE > 0) { st$rec_devs <- "random"; st$est_sigR <- TRUE; note("sigmaR estimated in SS3: random-effect deviations with estimated sigR") }
   if ((ctl$do_recdev %||% 1) == 0) st$rec_devs <- "none" else {
     st$rec_years <- c(max(ctl$MainRdevYrFirst, years[2]), min(ctl$MainRdevYrLast, max(years)))
