@@ -16,7 +16,9 @@
 #' biomass is female, recruits are split by `sex_ratio` (proportion female). Steepness and
 #' `sigR` are taken from the females. Biology at age by sex: `at_age = list(F = , M = )`.
 #'
-#' @param lhpar life-history parameters (FLicc names), for one sex or by sex.
+#' @param lhpar life-history parameters (FLicc names), for one sex or by sex; or an FLicc `FLStockLen`
+#'   (`stocklen()`, or `stocklen_sex()` for two sexes): its `lhpar` attribute, and M at length when
+#'   `m_model` is not constant.
 #' @param at_age optional list with `M`, `wt`, `mat`, `cwt` at age 0:tmax (by sex for two sexes).
 #'   Without it, weight (a L^b; catch weight at mid-year) and maturity (logistic in length, L50,
 #'   L95) are computed by growth group from each group's length at age, so fast growers are
@@ -28,6 +30,10 @@
 #'   `bs`, a list by sex.
 #' @export
 flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL, sex_ratio = 0.5) {
+  # FLicc FLStockLen (stocklen()) or list(F, M) of them (stocklen_sex()): parameters from attr "lhpar",
+  # M at length kept (a length-dependent M becomes M at age by each sex's mean length at age)
+  stk <- stklen_by_sex(lhpar)
+  if (!is.null(stk)) lhpar <- if (length(stk) == 2) lapply(stk, function(x) attr(x, "lhpar")) else attr(stk[[1]], "lhpar")
   ps <- lhpar_by_sex(lhpar)
   sexes <- names(ps)
   if (length(sexes) == 2 && !is.null(at_age) && !all(c("F", "M") %in% names(at_age)))
@@ -47,6 +53,10 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL,
       M_a <- aa$M; wt_a <- aa$wt; mat_a <- aa$mat; cwt_a <- aa$cwt %||% aa$wt
     } else {
       M_a <- rep(M, length(ages)); wt_a <- num(p, "a") * la^num(p, "b")
+      sk <- if (is.null(stk)) NULL else stk[[if (length(stk) == 2) sx else 1]]
+      if (!is.null(sk) && !identical(attr(sk, "m_model"), "constant")) {
+        ml <- stklen_m(sk); M_a <- stats::approx(ml$L, ml$m, xout = pmax(la, min(ml$L)), rule = 2)$y
+      }
       mat_a <- 1 / (1 + exp(-log(19) * (la - L50) / (L95 - L50))); mat_a[1] <- 0
       cwt_a <- wt_a
     }
@@ -63,6 +73,33 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL,
               list(sexes = sexes, nsex = length(sexes), bs = bs,
                    sex_ratio = if (length(sexes) == 2) c(sex_ratio, 1 - sex_ratio) else 1)),
             class = "flacc_biol")
+}
+
+# FLicc FLStockLen input: list of FLStockLen (one, or F and M), NULL otherwise
+stklen_by_sex <- function(x) {
+  isl <- function(z) methods::is(z, "FLStockLen") && !is.null(attr(z, "lhpar"))
+  if (isl(x)) return(list(U = x))
+  if (is.list(x) && all(c("F", "M") %in% names(x)) && isl(x$F) && isl(x$M)) return(list(F = x$F, M = x$M))
+  NULL
+}
+
+# add or replace life-history parameters of an FLicc FLStockLen (or stocklen_sex() list): FLicc stocklen() keeps
+# only linf, k, M, Mk, L50, L95, a, b and sets s = 0.7, so t0, s, sigR, cvl, tmax can be given here
+stklen_update <- function(stklen, lhpar) {
+  sk <- stklen_by_sex(stklen); if (is.null(sk)) stop("stklen must be an FLicc FLStockLen or a stocklen_sex() list")
+  up <- lhpar_by_sex(lhpar)
+  for (sx in names(sk)) {
+    u <- up[[if (sx %in% names(up)) sx else 1]]; old <- lhpar_by_sex(attr(sk[[sx]], "lhpar"))[[1]]
+    old[names(u)] <- u
+    attr(sk[[sx]], "lhpar") <- do.call(FLCore::FLPar, as.list(old))
+  }
+  if (length(sk) == 1) sk[[1]] else sk
+}
+
+# natural mortality at length (bin mid-points) of an FLicc FLStockLen
+stklen_m <- function(x) {
+  lens <- as.numeric(dimnames(x@m)$len); step <- c(diff(lens), utils::tail(diff(lens), 1))
+  list(L = lens + step / 2, m = as.numeric(x@m[, 1, 1, 1, 1, 1]))
 }
 
 # life history by sex as a list of named numeric vectors (one element "U" for one sex)
@@ -227,7 +264,11 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   list of matrices [len, year]; lengths are lower class limits.
 #' @param indices abundance indices: `FLIndices` (as JABBA3 `jb3_data()`; `index.var()` holds the
 #'   SE of the log index) or named list of data frames `year, value[, se]`.
-#' @param lhpar life history: [flacc_biol()], or an FLicc `lhpar` (then `at_age` may be given).
+#' @param lhpar life history: [flacc_biol()], an FLicc `lhpar` (`FLPar`; then `at_age` may be given), or an FLicc
+#'   `FLStockLen` from `stocklen()` (or `stocklen_sex()` for two sexes), as in `fiticc(lfd, stklen, ...)`.
+#' @param stklen same as `lhpar`, by FLicc's name. With both, `stklen` is the life history and `lhpar` adds or
+#'   replaces parameters (by sex as `list(F = , M = )`): FLicc `stocklen()` keeps only linf, k, M, Mk, L50, L95,
+#'   a, b and sets s = 0.7, so give t0, s, sigR, cvl or tmax this way, e.g. `lhpar = list(t0 = -0.5, s = 0.75)`.
 #' @param at_age optional biology at age (see [flacc_biol()]).
 #' @param sel_fun named character: FLicc selectivity function of each gear with lengths.
 #' @param surveys gears without catch (selectivity only, no F); default: gears not in `catch`
@@ -264,9 +305,12 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #' history all samples are pooled.
 #' @return an object of class `flacc_data`.
 #' @export
-flacc_data <- function(catch, lfd, indices = NULL, lhpar, at_age = NULL, sel_fun, surveys = NULL,
+flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, sel_fun, surveys = NULL,
                        timing = NULL, index.sel = NULL, index.units = NULL, index.time = NULL,
-                       ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5, caa = NULL, age_bins = NULL) {
+                       ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5, caa = NULL, age_bins = NULL,
+                       stklen = NULL) {
+  if (!is.null(stklen) && !is.null(lhpar)) { lhpar <- stklen_update(stklen, lhpar) } else lhpar <- lhpar %||% stklen
+  if (is.null(lhpar)) stop("give the life history: lhpar (FLPar) or stklen (FLicc stocklen() / stocklen_sex())")
   biol <- if (inherits(lhpar, "flacc_biol")) lhpar else flacc_biol(lhpar, at_age, sex_ratio = sex_ratio)
   two <- biol$nsex == 2
   isflq <- methods::is(catch, "FLQuants") || (is.list(catch) && methods::is(catch[[1]], "FLQuant"))
