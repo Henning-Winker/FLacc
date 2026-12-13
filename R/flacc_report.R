@@ -46,7 +46,7 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01)) {
 #' @return named numeric: Fmsy, MSY, SSBmsy, SSB0, Fspr, B0 (= SSB0), SPRmsy.
 #' @export
 flacc_refpts <- function(fit, prbrp = fit$prbrp %||% flacc_prbrp(fit)) {
-  h <- fit$data$biol$h; R0 <- fit$report$R0
+  h <- fit$report$h %||% fit$data$biol$h; R0 <- fit$report$R0
   spr <- prbrp$SBPR / prbrp$spr0
   rr0 <- pmax((4 * h * spr - (1 - h)) / ((5 * h - 1) * spr), 0)
   Y <- prbrp$YPR * rr0 * R0

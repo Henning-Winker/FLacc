@@ -51,9 +51,9 @@ flacc2flr <- function(fit, nsim = 1, seed = 1) {
     FLCore::stock(stk) <- FLCore::computeStock(stk)
   }
   yrs <- fit$data$years; b <- fit$data$biol; s <- fit$setup
-  h <- b$h
+  h <- fit$report$h %||% b$h
   ab <- t(vapply(sims, function(z) {
-    R0 <- z$report$R0; S0 <- z$report$SSB0
+    R0 <- z$report$R0; S0 <- z$report$SSB0; h <- z$report$h %||% h
     c(a = 4 * h * R0 / (5 * h - 1), b = S0 * (1 - h) / (5 * h - 1))
   }, numeric(2)))
   sr <- FLCore::FLSR(model = "bevholt")

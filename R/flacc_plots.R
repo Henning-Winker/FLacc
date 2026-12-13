@@ -465,7 +465,7 @@ plot_kobe_flacc <- function(fit, year = max(fit$data$years), npoints = 2000, con
 #' @param fit a `flacc_fit`.
 #' @export
 plot_eq_flacc <- function(fit) {
-  pb <- fit$prbrp; rp <- fit$refpts; h <- fit$data$biol$h; R0 <- fit$report$R0
+  pb <- fit$prbrp; rp <- fit$refpts; h <- fit$report$h %||% fit$data$biol$h; R0 <- fit$report$R0
   spr <- pb$SBPR / pb$spr0
   rr0 <- pmax((4 * h * spr - (1 - h)) / ((5 * h - 1) * spr), 0)
   df <- rbind(data.frame(F = pb$Fseq, value = pb$YPR * rr0 * R0, quant = "Equilibrium yield"),

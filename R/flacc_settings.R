@@ -79,6 +79,17 @@
 #'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
+#' **Steepness**
+#' * `est_h` (FALSE): estimate Beverton-Holt steepness. As in FLSRTMB (`srrTMB(s.est = TRUE)`), h is
+#'   estimated on a bounded logit, h = lo + (hi - lo) plogis(theta), which keeps it inside
+#'   `h.bounds` (default c(0.2, 1)) as soft bounds, with a normal prior on theta.
+#' * `h.prior` (NULL): c(mean, CV), both on the h scale (default mean: the life-history h). The CV is
+#'   converted to the SD on the bounded-logit scale that gives that CV of h (Gauss-Hermite moments),
+#'   e.g. h 0.7 with CV 0.1, 0.2 or 0.3. Without a CV the logit SD is 1.4 (close to flat on h within
+#'   the bounds, as FLSRTMB's flat setting). `h.logitsd` sets the logit-scale SD directly (as
+#'   FLSRTMB `s.logitsd`) and overrides the CV.
+#'   Reference points, `flacc2flr()` and the stock-recruit curve use the estimated h (report `h`).
+#'
 #' **Selectivity priors**
 #' * `sel_prior`: named list by gear of priors on selectivity parameters, each `c(mean, sd)` with
 #'   the mean on the length (natural) scale and the sd on the packed scale: log for lengths, widths
@@ -113,7 +124,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, sel_prior = NULL,
+            nseason = 1, season_F = NULL, sel_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             spr_ref = 40, znodes = 12)
   u <- list(...)
   if (length(u) == 1 && is.list(u[[1]]) && is.null(names(u))) u <- u[[1]]

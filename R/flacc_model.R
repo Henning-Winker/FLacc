@@ -12,6 +12,29 @@
 # selectivity and JABBA3 index observation models.
 
 # smooth floor (AD-safe, no overflow): ~x above lo, ~lo below
+# steepness on a bounded logit, as FLSRTMB (from_logits/to_logits): h = lo + (hi - lo) plogis(theta); exact inverses
+h_from_logit <- function(theta, bounds = c(0.2, 1)) bounds[1] + (bounds[2] - bounds[1]) / (1 + exp(-theta))
+h_to_logit <- function(h, bounds = c(0.2, 1)) {
+  u <- min(max((h - bounds[1]) / (bounds[2] - bounds[1]), 1e-6), 1 - 1e-6); log(u / (1 - u))
+}
+
+# logit-scale SD for a prior on h given as a CV on the h scale: the SD of theta for which the bounded-logit-normal
+# prior, centred at h_to_logit(h), has the requested CV of h (Gauss-Hermite moments; delta-method start). Very large
+# CVs that the bounds cannot give return the largest reachable value with a warning.
+h_cv_to_logitsd <- function(h, cv, bounds = c(0.2, 1)) {
+  gh <- list(x = c(-3.4361591, -2.5327317, -1.7566836, -1.0366108, -0.3429013, 0.3429013, 1.0366108, 1.7566836, 2.5327317, 3.4361591),
+             w = c(7.640433e-06, 1.343646e-03, 3.387439e-02, 2.401386e-01, 6.108626e-01, 6.108626e-01, 2.401386e-01, 3.387439e-02,
+                   1.343646e-03, 7.640433e-06))
+  m0 <- h_to_logit(h, bounds)
+  cv_of <- function(sd) {
+    v <- h_from_logit(m0 + sqrt(2) * sd * gh$x, bounds); w <- gh$w / sqrt(pi)
+    mu <- sum(w * v); sqrt(sum(w * (v - mu)^2)) / mu
+  }
+  cmax <- cv_of(20)
+  if (cv >= cmax) { warning("h prior CV ", cv, " not reachable within h.bounds; using ", signif(cmax, 2)); return(20) }
+  stats::uniroot(function(sd) cv_of(sd) - cv, c(1e-6, 20))$root
+}
+
 softfloor <- function(x, lo = 1e-3, eps = 1e-3) lo + 0.5 * ((x - lo) + sqrt((x - lo)^2 + eps^2))
 
 # precompute everything that does not depend on parameters
@@ -140,7 +163,10 @@ flacc_setup <- function(data, settings) {
   # recruitment regimes: index of the regime of each year (1 = baseline)
   rr <- settings$rec_regimes
   reg_y <- if (is.null(rr)) rep(1L, length(data$years)) else 1L + findInterval(data$years, sort(rr))
-  list(nse = nse, spri = spri, reg_y = reg_y, nreg = max(reg_y), zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+  hp <- settings$h.prior
+  h_logitsd <- if (!is.null(settings$h.logitsd)) settings$h.logitsd else if (length(hp) >= 2 && is.finite(hp[2]))
+    h_cv_to_logitsd(hp[1], hp[2], settings$h.bounds) else 1.4
+  list(nse = nse, spri = spri, reg_y = reg_y, nreg = max(reg_y), h_logitsd = h_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
@@ -173,6 +199,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(settings$Finit %||% 0.1),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
+       logit_h = h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
        log_dm = rep(log(50), length(data$gears)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")))
@@ -219,7 +246,9 @@ flacc_objective <- function(data, settings, s) {
   function(par) {
     "[<-" <- RTMB::ADoverload("[<-"); "c" <- RTMB::ADoverload("c")
     RTMB::getAll(par)
-    R0 <- exp(log_R0); h <- b$h; sigR <- exp(log_sigR)
+    R0 <- exp(log_R0); sigR <- exp(log_sigR)
+    # steepness: fixed, or estimated on a bounded logit (FLSRTMB) with a normal prior on that scale
+    h <- if (isTRUE(settings$est_h)) h_from_logit(logit_h, settings$h.bounds) else b$h
     rmult <- if (s$nreg > 1) exp(c(0 * log_R0, log_rmult[seq_len(s$nreg - 1)])) else exp(0 * log_R0)
     rtype <- settings$rec_regime_type
     linf <- exp(log_linf); k <- exp(log_k); cvl <- exp(log_cvl)
@@ -469,6 +498,10 @@ flacc_objective <- function(data, settings, s) {
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
     nll_s <- 0 * R0
+    if (isTRUE(settings$est_h)) {
+      hp <- settings$h.prior %||% c(b$h, NA)
+      nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(hp[1], settings$h.bounds), s$h_logitsd, TRUE)
+    }
     if (s$nreg > 1 && !is.null(settings$rec_regime.sd))
       nll_s <- nll_s - sum(RTMB::dnorm(log_rmult[seq_len(s$nreg - 1)], 0, settings$rec_regime.sd, TRUE))
     if (!is.null(s$spri)) nll_s <- -sum(RTMB::dnorm(Sm[s$spri[, "idx"]], s$spri[, "mu"], s$spri[, "sd"], TRUE))
@@ -481,7 +514,7 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
-    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR)
+    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h)
     log_SSB <- log(SSB); log_dep <- log(SSB / SSB0); log_R <- log(R); log_F <- log(Ftot)
     RTMB::ADREPORT(log_SSB); RTMB::ADREPORT(log_dep); RTMB::ADREPORT(log_R); RTMB::ADREPORT(log_F)
     nll
@@ -542,6 +575,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   if (settings$init == "unfished" || !is.null(settings$Finit)) map$log_Finit <- factor(NA)
   if (s$nreg == 1) map$log_rmult <- factor(NA)
+  if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
   for (gp in c("linf", "k", "t0", "cvl")) {
     nm <- if (gp == "t0") "t0" else paste0("log_", gp)
