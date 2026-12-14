@@ -227,7 +227,12 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   st <- list(sigR = sigR, catch.sd = if (is.finite(catch_se)) catch_se else 0.05, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE)
   if (nse > 1) st$nseason <- nse
-  if (!is.null(cv_ages)) { st$cvl_ages <- cv_ages; note("CV young / old from SS3 (CVmin / CVmax) at ages ", cv_ages[1], " / ", cv_ages[2]) }
+  if (!is.null(cv_ages)) {
+    st$cvl_ages <- cv_ages
+    st$cvl_pattern <- if (grepl("F\\(A\\)|f\\(A\\)", rep$growthCVtype %||% "")) "age" else "length"
+    note("CV young / old from SS3 (CVmin / CVmax) at ages ", cv_ages[1], " / ", cv_ages[2], ", interpolated in ", st$cvl_pattern,
+         " (SS3 ", rep$growthCVtype %||% "CV pattern not reported", ")")
+  }
   mainy <- as.numeric(sub("Main_RecrDev_", "", grep("^Main_RecrDev_", p$Label, value = TRUE)))
   if (length(mainy)) st$rec_years <- c(max(min(mainy), years[2]), min(max(mainy), max(years)))
   ne <- length(grep("^Early_InitAge_", p$Label))
