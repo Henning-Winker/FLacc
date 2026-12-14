@@ -398,12 +398,14 @@ plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE, truth = NUL
         subtitle = if (!is.null(truth)) "estimated (colour), true (dashed)") + theme_flacc() +
       ggplot2::theme(legend.position = "none")
   } else {
-    n0 <- eq_npr_num(s$M_v, s$na, s$ng, s$wg)
-    sumg <- function(v) rowSums(matrix(v, s$na, s$ng))
+    nb <- s$nb %||% s$ng
+    n0 <- eq_npr_num(s$M_v, s$na, nb, s$wb %||% s$wg)
+    sumg <- function(v) rowSums(matrix(v, s$na, nb))
+    fem <- if (is.null(s$ind)) 1 else s$ind[[1]]
     df <- do.call(rbind, lapply(seq_along(d$fleets), function(f)
       data.frame(fleet = d$fleets[f], age = d$biol$ages, sel = sumg(r$vz[[f]] * n0) / sumg(n0))))
     df$sel <- stats::ave(df$sel, df$fleet, FUN = function(x) x / max(x))
-    mat <- data.frame(age = d$biol$ages, mat = sumg(s$mat_v * n0) / sumg(n0))
+    mat <- data.frame(age = d$biol$ages, mat = sumg((r$mat_v %||% s$mat_v) * n0 * fem) / sumg(n0 * fem))
     ggplot2::ggplot(df, ggplot2::aes(.data$age, .data$sel, colour = .data$fleet)) + ggplot2::geom_line(linewidth = 0.8) +
       ggplot2::geom_line(data = mat, ggplot2::aes(.data$age, .data$mat), colour = "black", linetype = 2, inherit.aes = FALSE) +
       ggplot2::scale_colour_manual(values = flacc_cols(max(2, length(d$fleets)))[seq_along(d$fleets)]) +
@@ -463,7 +465,7 @@ plot_kobe_flacc <- function(fit, year = max(fit$data$years), npoints = 2000, con
 #' @param fit a `flacc_fit`.
 #' @export
 plot_eq_flacc <- function(fit) {
-  pb <- fit$prbrp; rp <- fit$refpts; h <- fit$data$biol$h; R0 <- fit$report$R0
+  pb <- fit$prbrp; rp <- fit$refpts; h <- fit$report$h %||% fit$data$biol$h; R0 <- fit$report$R0
   spr <- pb$SBPR / pb$spr0
   rr0 <- pmax((4 * h * spr - (1 - h)) / ((5 * h - 1) * spr), 0)
   df <- rbind(data.frame(F = pb$Fseq, value = pb$YPR * rr0 * R0, quant = "Equilibrium yield"),
