@@ -169,7 +169,7 @@ flacc_nuts <- function(fit, chains = 3, iter = 2000, warmup = floor(iter / 2), c
 #' @export
 flacc_recdev_check <- function(fit, alpha = 0.05) {
   s <- fit$setup %||% flacc_setup(fit$data, do.call(flacc_settings, fit$settings %||% list()))
-  dev <- fit$obj$env$parList(fit$obj$env$last.par.best)$rdev[s$rec_on]
+  dev <- (fit$par %||% fit$obj$env$parList(fit$obj$env$last.par.best))$rdev[s$rec_on]
   yr <- fit$data$years[s$rec_on]; n <- length(dev)
   if (n < 5) stop("fewer than 5 active deviations")
   tt <- stats::t.test(dev); lm1 <- summary(stats::lm(dev ~ yr))$coefficients

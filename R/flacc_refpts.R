@@ -10,7 +10,7 @@ f_at_age <- function(v, n, ra, ages) vapply(ages, function(a) { i <- ra == a; su
 # fleet F per year (apical, selectivity scaled to a maximum of 1)
 fleet_F <- function(fit) {
   r <- fit$report; s <- fit$setup
-  if (!is.null(r$Fyear)) r$Fyear else exp(matrix(fit$obj$env$parList(fit$opt$par)$log_F, s$ny, s$nf))
+  if (!is.null(r$Fyear)) r$Fyear else exp(matrix((fit$par %||% fit$obj$env$parList(fit$opt$par))$log_F, s$ny, s$nf))
 }
 
 #' Age range of Fbar

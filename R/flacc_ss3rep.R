@@ -182,7 +182,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
                Wt_Beg = bs$wt_a, Wt_Mid = bs$cwt_a %||% bs$wt_a, Len_Mat = 1, Age_Mat = bs$mat_a, `Mat*Fecund` = bs$mat_a * bs$wt_a,
                check.names = FALSE)
   }))
-  pl <- fit$obj$env$parList(fit$obj$env$last.par.best); sdp <- if (!is.null(fit$sdrep)) summary(fit$sdrep, "fixed") else NULL
+  pl <- fit$par %||% fit$obj$env$parList(fit$obj$env$last.par.best); sdp <- if (!is.null(fit$sdrep)) summary(fit$sdrep, "fixed") else NULL
   est <- fit$opt$par
   pars <- data.frame(Label = make.unique(names(est)), Value = as.numeric(est),
                      Parm_StDev = if (!is.null(sdp) && nrow(sdp) == length(est)) sdp[, 2] else NA_real_, Phase = 1,
