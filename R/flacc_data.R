@@ -5,7 +5,8 @@
 #' Life history for FLacc (FLicc `lhpar` names)
 #'
 #' Takes an FLicc-style `lhpar` (`FLPar` or named list/vector with `linf`, `k`, `t0`, `M` or
-#' `Mk`, `L50`, `L95`, `a`, `b`, `s` = steepness, `sigR`, `tmax`, optional `cvl`), as returned by
+#' `Mk`, `L50`, `L95`, `a`, `b`, `s` = steepness, `sigR`, `tmax`, optional `cvl` and `cvl_old` (CV of length at
+#' age young and old, see `cvl_ages` in [flacc_settings()])), as returned by
 #' `FLicc::lhpar_flicc()` or FLOSS `as_flr()$lhpar`, and optional biology at age (e.g. from an
 #' FLStock with [flacc_biol_stock()]), which then replaces weight and maturity from the length
 #' parameters.
@@ -63,7 +64,7 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL,
     stopifnot(length(M_a) == length(ages), length(wt_a) == length(ages), length(mat_a) == length(ages))
     list(linf = linf, k = k, t0 = t0, M_a = as.numeric(M_a), wt_a = as.numeric(wt_a),
          mat_a = as.numeric(mat_a), cwt_a = as.numeric(cwt_a), L50 = L50, L95 = L95,
-         a = num(p, "a"), b = num(p, "b"), cvl = num(p, "cvl", num(p, "CVL")), gtg_bio = gtg_bio)
+         a = num(p, "a"), b = num(p, "b"), cvl = num(p, "cvl", num(p, "CVL")), cvl_old = num(p, "cvl_old", NA), gtg_bio = gtg_bio)
   })
   names(bs) <- sexes
   f <- bs[[1]]; p1 <- ps[[1]]

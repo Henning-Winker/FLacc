@@ -55,3 +55,27 @@ Checks:
   beta): h 0.598 (SS3 initial value 0.614), SSB/SSB0 0.104, objective 27154.95. That is 1.24 above the
   fixed-h fit, the normalising constant of the logit-h prior (1.26), so the data part improved
   slightly. 90 s.
+
+## CV young / old (14 Dec 2026)
+
+HW: "implement cvl A1 spread". SS3's CV young / old, as an option (default stays one CV):
+- `CVL = c(young, old)` (and `CVL_m`), or `cvl`, `cvl_old` in the life history; `cvl_ages = c(A1, A2)`
+  (default 1 and the oldest age); `cvl_pattern = "length"` (linear in mean length at age between
+  L(A1) and L(A2), SS3 CV_Growth_Pattern 0, default) or `"age"` (pattern 1); constant outside
+  A1–A2 (smooth clamp, so it also works with estimated growth).
+- With growth groups, the between/within split keeps its proportions at every age.
+- `est_growth` takes `"cvl_old"` as well as `"cvl"`; `cvl.sd` is the prior SD of both (log scale).
+- SS3 readers: input files (CV_young / CV_old, Growth_Age_for_L1 / L2; patterns 2 and 3, SD at A1 /
+  A2, converted to CV by L(A1), L(A2)), reports (Growth_Parameters CVmin / CVmax, A1 / A2,
+  `growthCVtype`); A2 = 999 → oldest age.
+- ss3diags2 adapter: `Growth_Parameters` and the SD at age in `endgrowth` from the fitted CVs.
+
+Checks:
+- Regressions unchanged: snapper 14194.614193; sexed hake + ALK 38450.151433.
+- Snapper with CV 0.15 / 0.08 at ages 1 / 10: CV at ages 0, 1, 3, 5, 10, 15 = 0.15, 0.15, 0.134,
+  0.119, 0.08, 0.08 (age pattern) and 0.15, 0.15, 0.122, 0.103, 0.08, 0.08 (length pattern).
+- Sexed FLOSS hake with ALK, growth and both CVs estimated (true CV 0.1): females 0.102 / 0.097,
+  males 0.100 / 0.110; Linf 101.7 / 71.3 (true 100 / 70).
+- ICES reports (`flacc_ss3_cv_young_old.csv`): anf 0.20 / 0.10, ank 0.244 / 0.10, rapa 0.25 / 0.125,
+  hke 0.15 / 0.15 (constant), bss SD 2.3 / 10.8 cm → CV 0.153 / 0.123. For SD patterns the SD is
+  linear in length in SS3 but FLacc interpolates the CV, so the CV between A1 and A2 is approximate.

@@ -40,10 +40,20 @@ softfloor <- function(x, lo = 1e-3, eps = 1e-3) lo + 0.5 * ((x - lo) + sqrt((x -
 # precompute everything that does not depend on parameters
 flacc_setup <- function(data, settings) {
   b <- data$biol; bs <- b$bs %||% list(U = b); ns <- length(bs)
-  cvl <- vapply(seq_len(ns), function(i) {
+  # CV of length at age by sex: one value (constant), or c(young, old) at ages cvl_ages (SS3 CV young / old);
+  # from settings CVL (CVL_m for males) or the life history's cvl (and cvl_old)
+  cv2 <- lapply(seq_len(ns), function(i) {
     v <- if (i == 1) settings$CVL else (settings$CVL_m %||% settings$CVL)
-    v %||% (if (is.finite(bs[[i]]$cvl %||% NA)) bs[[i]]$cvl else 0.1)
-  }, 1)
+    if (is.null(v)) {
+      c1 <- if (is.finite(bs[[i]]$cvl %||% NA)) bs[[i]]$cvl else 0.1
+      v <- c(c1, if (is.finite(bs[[i]]$cvl_old %||% NA)) bs[[i]]$cvl_old else c1)
+    }
+    rep_len(v, 2)
+  })
+  cvl <- vapply(cv2, `[`, 1, 1); cvl_old <- vapply(cv2, `[`, 1, 2)
+  two_cv <- any(abs(cvl - cvl_old) > 1e-12) || "cvl_old" %in% settings$est_growth
+  cvp <- if (two_cv) list(A = settings$cvl_ages %||% c(min(1, max(b$ages)), max(b$ages)),
+                          pattern = settings$cvl_pattern %||% "length") else NULL
   gtgs <- lapply(seq_len(ns), function(i)
     flacc_gtg(settings$ngtg, settings$maxsd, cvl[i], if (is.null(settings$cv_res)) NULL else settings$cv_res * cvl[i] / cvl[1]))
   gtg <- gtgs[[1]]; rho <- gtg$cv_res / gtg$cv
@@ -55,11 +65,11 @@ flacc_setup <- function(data, settings) {
                    unlist(lapply(data$indices, function(x) x$tau)),
                    unlist(lapply(data$alks, function(x) x$timing$tau)),
                    unlist(lapply(data$caas, function(x) x$timing$tau))))
-  growth0 <- lapply(seq_len(ns), function(i) c(linf = bs[[i]]$linf, k = bs[[i]]$k, t0 = bs[[i]]$t0, cv = cvl[i]))
+  growth0 <- lapply(seq_len(ns), function(i) c(linf = bs[[i]]$linf, k = bs[[i]]$k, t0 = bs[[i]]$t0, cv = cvl[i], cv2 = cvl_old[i]))
   est_growth <- length(settings$est_growth) > 0
   P <- tP <- NULL
   if (!est_growth) {
-    P <- stats::setNames(lapply(taus, function(t) pla_sex(data$LB, ages, gtgs, growth0, t)), key(taus))
+    P <- stats::setNames(lapply(taus, function(t) pla_sex(data$LB, ages, gtgs, growth0, t, cvp)), key(taus))
     tP <- lapply(P, t)
   }
   np <- sel_npar(data$sel_fun)
@@ -106,7 +116,7 @@ flacc_setup <- function(data, settings) {
          cwt = as.vector((P5 * Wl) %*% ones) * use_len + cwt_a,
          mat = as.vector((P0 * Ml) %*% ones) * use_len * not0 + mat_a)
   }
-  P0n <- pla_sex(data$LB, ages, gtgs, growth0, 0); P5n <- pla_sex(data$LB, ages, gtgs, growth0, 0.5)
+  P0n <- pla_sex(data$LB, ages, gtgs, growth0, 0, cvp); P5n <- pla_sex(data$LB, ages, gtgs, growth0, 0.5, cvp)
   bio0 <- bio_rows(P0n, P5n)
   M_v <- unlist(lapply(seq_len(ns), function(i) rep(bs[[i]]$M_a, ng)))
   # index groups and SEs (JABBA3 conventions)
@@ -145,7 +155,7 @@ flacc_setup <- function(data, settings) {
   nse <- as.integer(settings$nseason %||% 1)
   if (nse > 1) {
     taus <- unique(c(taus, (seq_len(nse) - 0.5) / nse))
-    P <- if (!est_growth) stats::setNames(lapply(taus, function(t) pla_sex(data$LB, ages, gtgs, growth0, t)), key(taus)) else NULL
+    P <- if (!est_growth) stats::setNames(lapply(taus, function(t) pla_sex(data$LB, ages, gtgs, growth0, t, cvp)), key(taus)) else NULL
     tP <- if (!est_growth) lapply(P, t) else NULL
   }
   zseas <- pmin(nse, floor(zn$tau * nse) + 1)
@@ -175,7 +185,7 @@ flacc_setup <- function(data, settings) {
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
-       rho = rho, zn = zn, key = key, taus = taus, growth0 = growth0, est_growth = est_growth,
+       rho = rho, zn = zn, key = key, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp,
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age,
@@ -206,7 +216,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
        log_dm = rep(log(50), length(data$gears)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
-       log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")))
+       log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
 
 # equilibrium numbers per recruit by row for total mortality Z (vector over rows; nb blocks of na ages)
@@ -238,7 +248,7 @@ flacc_objective <- function(data, settings, s) {
   qpr <- if (is.null(settings$q)) NULL else matrix(settings$q, ncol = 3, byrow = !is.matrix(settings$q))
   ns <- s$ns; two <- ns == 2
   gv <- function(x) vapply(s$growth0, function(g) g[[x]], 1)
-  g0 <- list(linf = gv("linf"), k = gv("k"), t0 = gv("t0"), cv = gv("cv"))
+  g0 <- list(linf = gv("linf"), k = gv("k"), t0 = gv("t0"), cv = gv("cv"), cv2 = gv("cv2"))
   # ageing error and read-age bins as one matrix (read bins x true ages)
   AEB <- if (is.null(s$AE)) diag(s$na) else s$AE
   if (!is.null(data$age_bins)) {
@@ -257,11 +267,11 @@ flacc_objective <- function(data, settings, s) {
     bp <- if (hs) { if (isTRUE(settings$est_h)) h_from_logit(logit_h, settings$hs.bounds) else s$bp0 } else 0 * R0
     rmult <- if (s$nreg > 1) exp(c(0 * log_R0, log_rmult[seq_len(s$nreg - 1)])) else exp(0 * log_R0)
     rtype <- settings$rec_regime_type
-    linf <- exp(log_linf); k <- exp(log_k); cvl <- exp(log_cvl)
+    linf <- exp(log_linf); k <- exp(log_k); cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
       PL <- stats::setNames(lapply(s$taus, function(t)
-        pla_ad(data$LB, b$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t)), s$key(s$taus))
+        pla_ad(data$LB, b$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp)), s$key(s$taus))
       tPL <- lapply(PL, t)
       bio <- s$bio_rows(PL[[s$key(0)]], PL[[s$key(0.5)]])
       wt_v <- bio$wt; cwt_v <- bio$cwt; mat_v <- bio$mat
@@ -499,6 +509,7 @@ flacc_objective <- function(data, settings, s) {
     if ("k" %in% settings$est_growth) nll_g <- nll_g + pen(log_k, log(g0$k), settings$k.sd)
     if ("t0" %in% settings$est_growth) nll_g <- nll_g + pen(t0, g0$t0, settings$t0.sd)
     if ("cvl" %in% settings$est_growth) nll_g <- nll_g + pen(log_cvl, log(g0$cv), settings$cvl.sd)
+    if ("cvl_old" %in% settings$est_growth) nll_g <- nll_g + pen(log_cvl2, log(g0$cv2), settings$cvl.sd)
     # recruitment deviations: N(0, sigR) or AR1 (rho_R) over the active years; early devs N(0, sigR)
     nll_r <- 0 * R0
     act <- which(s$rec_on)
@@ -528,7 +539,7 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
-    RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl)
+    RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl); RTMB::REPORT(cvl2)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
     h_eq <- srf(0.2 * SSB0, R0, SSB0) / R0; RTMB::REPORT(h_eq)
@@ -594,9 +605,9 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$nreg == 1) map$log_rmult <- factor(NA)
   if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
-  for (gp in c("linf", "k", "t0", "cvl")) {
-    nm <- if (gp == "t0") "t0" else paste0("log_", gp)
-    if (!gp %in% settings$est_growth) map[[nm]] <- factor(rep(NA, s$ns))
+  for (gp in c("linf", "k", "t0", "cvl", "cvl_old")) {
+    nm <- switch(gp, t0 = "t0", cvl_old = "log_cvl2", paste0("log_", gp))
+    if (!gp %in% settings$est_growth || (gp == "cvl_old" && !s$two_cv)) map[[nm]] <- factor(rep(NA, s$ns))
   }
   if (s$nv > 0) {
     est <- rep_len(settings$sdi.est, s$nv)
@@ -701,7 +712,8 @@ print.flacc_fit <- function(x, ...) {
   if (length(x$settings$est_growth)) {
     sx <- x$setup$sexes
     cat("growth:", paste0(sx, ": Linf ", round(r$linf, 1), ", k ", signif(r$k, 3), ", t0 ", round(r$t0, 2),
-                          ", CV ", round(r$cvl, 3), collapse = " | "), "\n")
+                          ", CV ", round(r$cvl, 3), if (isTRUE(x$setup$two_cv)) paste0(" (young) ", round(r$cvl2, 3), " (old)"),
+                          collapse = " | "), "\n")
   }
   if (isTRUE(x$settings$est_sigR)) cat("sigR:", round(r$sigR, 3), "\n")
   invisible(x)

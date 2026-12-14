@@ -16,7 +16,7 @@
 #' age compositions (marginal) and conditional age-at-length (with SS3 read-age bins and the most
 #' used ageing error definition); von Bertalanffy growth (L at A1 and A2, K) by sex, with SS3's
 #' offset approaches; natural mortality (constant); weight-length; length-logistic maturity;
-#' female fraction; Beverton-Holt steepness and sigmaR; recruitment deviation years, early
+#' female fraction; CV young / old (SS3 CV patterns 0 and 1); Beverton-Holt steepness and sigmaR; recruitment deviation years, early
 #' deviations and the bias-adjustment ramp; size selectivity patterns 1 (logistic), 24 (double
 #' normal with the plateau off, as `dsnormal`, `hnormal` or `dsnormalf`, see [sel_functions()]),
 #' 0 (all sizes), 5 and 15 (mirrors); parameters with negative phase are fixed and the others start
@@ -188,13 +188,24 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   lh_from <- function(v) {
     linf <- v[["L1"]] + (v[["L2"]] - v[["L1"]]) / (1 - exp(-v[["K"]] * (A2 - A1)))
     t0 <- A1 + log(1 - v[["L1"]] / linf) / v[["K"]]
-    c(linf = linf, k = v[["K"]], t0 = t0, M = v[["M"]], a = v[["a"]], b = v[["b"]], cvl = mean(c(v[["cv1"]], v[["cv2"]])))
+    c(linf = linf, k = v[["K"]], t0 = t0, M = v[["M"]], a = v[["a"]], b = v[["b"]], cvl = v[["cv1"]], cvl_old = v[["cv2"]])
   }
   L50 <- gp("^Mat50%_Fem"); slope <- gp("^Mat_slope_Fem")
   if (!is.null(ctl$maturity_option) && !ctl$maturity_option %in% c(1, 2)) note("maturity option ", ctl$maturity_option, ": read as length-logistic")
   L95 <- L50 - log(19) / slope
   fem <- lh_from(vF)
-  if (abs(vF[["cv1"]] - vF[["cv2"]]) > 1e-6) note("CV of length at age differs by age in SS3; the mean CV is used")
+  cvpat <- ctl$CV_Growth_Pattern %||% 0
+  if (cvpat %in% c(2, 3)) {                       # SD (cm) at A1 / A2: to CV
+    sd2cv <- function(v) { v[["cv1"]] <- v[["cv1"]] / v[["L1"]]; v[["cv2"]] <- v[["cv2"]] / v[["L2"]]; v }
+    vFsd <- vF; vF <- sd2cv(vF); fem <- lh_from(vF)
+    note("SS3 CV_Growth_Pattern ", cvpat, " (SD of length at A1 / A2): converted to CV ", signif(vF[["cv1"]], 3), " / ", signif(vF[["cv2"]], 3))
+  }
+  cv_two <- abs(vF[["cv1"]] - vF[["cv2"]]) > 1e-6
+  if (cv_two) {
+    if (cvpat %in% c(0, 1)) note("CV young ", signif(vF[["cv1"]], 3), " / old ", signif(vF[["cv2"]], 3), " at ages ", A1, " / ",
+                                 min(A2, dat$Nages), " (", if (cvpat == 0) "in length at age" else "in age", ")")
+    else if (!cvpat %in% c(2, 3)) note("SS3 CV_Growth_Pattern ", cvpat, ": read as CV young / old in length at age")
+  }
   srp <- ctl$SR_parms; sr <- function(pat) { r <- grep(pat, rownames(srp)); if (length(r)) srp[r[1], ] else NULL }
   hrow <- sr("steep"); sigrow <- sr("sigmaR")
   if (!ctl$SR_function %in% c(3, 6)) note("stock-recruitment function ", ctl$SR_function, ": read as Beverton-Holt")
@@ -204,10 +215,12 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   lhF <- c(fem, L50 = L50, L95 = L95, s = hrow$INIT %||% 0.8, sigR = sigrow$INIT %||% 0.6, tmax = tmax)
   lhpar <- if (nsex == 2) {
     vM <- sexp("M")
-    if (off == 2) { for (p in c("M", "L1", "L2", "K", "cv1", "cv2")) vM[[p]] <- vF[[p]] * exp(vM[[p]]) }
+    vFo <- if (cvpat %in% c(2, 3)) vFsd else vF          # offsets apply to SS3's own (SD) values
+    if (off == 2) { for (p in c("M", "L1", "L2", "K", "cv1", "cv2")) vM[[p]] <- vFo[[p]] * exp(vM[[p]]) }
     else if (off == 3) { vM[["M"]] <- vF[["M"]] * exp(vM[["M"]]); for (p in c("L1", "L2", "K")) vM[[p]] <- vF[[p]] * exp(vM[[p]]) }
     else { if (vM[["L1"]] == 0) { vM[["L1"]] <- vF[["L1"]]; note("male L_at_Amin = 0: set to the female value (SS3 convention)") } }
     for (p in c("a", "b")) if (!is.finite(vM[[p]])) vM[[p]] <- vF[[p]]
+    if (cvpat %in% c(2, 3)) vM <- sd2cv(vM)
     list(F = lhF, M = c(lh_from(vM), L50 = L50, L95 = L95))
   } else lhF
   ffem <- gp("^FracFemale"); if (!is.finite(ffem)) ffem <- 0.5
@@ -254,6 +267,7 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   st <- list(sigR = sigrow$INIT %||% 0.6, catch.sd = if (is.finite(catch_se)) catch_se else 0.05,
              obs_model = "mn", ngtg = max(1, ctl$N_platoon %||% 1))
   if ((ctl$N_platoon %||% 1) > 1) note("platoons: ngtg = ", ctl$N_platoon)
+  if (cv_two) { st$cvl_ages <- c(A1, min(A2, dat$Nages)); st$cvl_pattern <- if (cvpat %in% c(1, 3)) "age" else "length" }
   if (h_est) {
     st$est_h <- TRUE; st$h.bounds <- c(max(0.2, hrow$LO), min(1, hrow$HI))
     pt <- hrow$PR_type %||% 0

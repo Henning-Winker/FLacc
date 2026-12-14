@@ -165,12 +165,20 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
           data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[1], Sex = 1, Label = paste0(yrs[1], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE))
   }))
   sexes <- if (ns == 2) 1:2 else 1
+  # growth by sex as fitted (estimated or input), CV young / old
+  grw <- function(sx) {
+    g0 <- fit$setup$growth0[[sx]]; rv <- function(nm, d) { v <- r[[nm]]; if (length(v) >= sx) as.numeric(v[sx]) else d }
+    list(linf = rv("linf", g0[["linf"]]), k = rv("k", g0[["k"]]), t0 = rv("t0", g0[["t0"]]), cv1 = rv("cvl", g0[["cv"]]),
+         cv2 = rv("cvl2", if ("cv2" %in% names(g0)) g0[["cv2"]] else g0[["cv"]]))
+  }
   endgrowth <- do.call(rbind, lapply(sexes, function(sx) {
-    bs <- if (ns == 2) b$bs[[sx]] else b
-    La <- bs$linf * (1 - exp(-bs$k * (b$ages + 0.5 - bs$t0)))
+    bs <- if (ns == 2) b$bs[[sx]] else b; G <- grw(sx)
+    La <- G$linf * (1 - exp(-G$k * (b$ages + 0.5 - G$t0))); Lb <- G$linf * (1 - exp(-G$k * (b$ages - G$t0)))
+    cvb <- cv_at_age(b$ages, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp)
+    cvm <- cv_at_age(b$ages + 0.5, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp)
     data.frame(Seas = 1, Morph = sx, Sex = sx, int_Age = b$ages, Real_Age = b$ages + 0.5, Age_Beg = b$ages, Age_Mid = b$ages + 0.5,
-               M = bs$M_a %||% rep(b$M %||% NA, length(b$ages)), Len_Beg = bs$linf * (1 - exp(-bs$k * (b$ages - bs$t0))), Len_Mid = La,
-               SD_Beg = La * (bs$cvl %||% fit$settings$CVL %||% 0.1), SD_Mid = La * (bs$cvl %||% fit$settings$CVL %||% 0.1),
+               M = bs$M_a %||% rep(b$M %||% NA, length(b$ages)), Len_Beg = Lb, Len_Mid = La,
+               SD_Beg = Lb * cvb, SD_Mid = La * cvm,
                Wt_Beg = bs$wt_a, Wt_Mid = bs$cwt_a %||% bs$wt_a, Len_Mat = 1, Age_Mat = bs$mat_a, `Mat*Fecund` = bs$mat_a * bs$wt_a,
                check.names = FALSE)
   }))
@@ -199,10 +207,10 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
                         SPR = pb$SBPR / pb$spr0, SSB = Req * pb$SBPR, Tot_Catch = Req * pb$YPR, Recruits = Req)
   }
   gp <- do.call(rbind, lapply(sexes, function(sx) {
-    bs <- if (ns == 2) b$bs[[sx]] else b
-    data.frame(Count = 1, Yr = yrs[ny], Sex = sx, Platoon = 1, A1 = 0, A2 = max(b$ages), L_a_A1 = bs$linf * (1 - exp(bs$k * bs$t0)),
-               L_a_A2 = bs$linf * (1 - exp(-bs$k * (max(b$ages) - bs$t0))), K = bs$k, A_a_L0 = bs$t0, Linf = bs$linf,
-               CVmin = bs$cvl %||% fit$settings$CVL %||% 0.1, CVmax = bs$cvl %||% fit$settings$CVL %||% 0.1,
+    bs <- if (ns == 2) b$bs[[sx]] else b; G <- grw(sx); A <- fit$setup$cvp$A %||% c(0, max(b$ages))
+    data.frame(Count = 1, Yr = yrs[ny], Sex = sx, Platoon = 1, A1 = A[1], A2 = A[2], L_a_A1 = G$linf * (1 - exp(-G$k * (A[1] - G$t0))),
+               L_a_A2 = G$linf * (1 - exp(-G$k * (A[2] - G$t0))), K = G$k, A_a_L0 = G$t0, Linf = G$linf,
+               CVmin = G$cv1, CVmax = G$cv2,
                natM_amin = NA, natM_max = NA, M_age0 = NA, M_nages = NA, WtLen1 = bs$a %||% NA, WtLen2 = bs$b %||% NA,
                Mat1 = bs$L50 %||% NA, Mat2 = if (!is.null(bs$L50) && !is.null(bs$L95)) -log(19) / (bs$L95 - bs$L50) else NA)
   }))

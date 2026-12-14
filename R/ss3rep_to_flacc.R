@@ -159,7 +159,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   gpar <- rep$Growth_Parameters
   sexes <- if (nsex == 2) c(F = 1, M = 2) else c(U = 1)
   tmax <- rep$accuage
-  at_age <- list(); lh <- list()
+  at_age <- list(); lh <- list(); cv_ages <- NULL
   for (sx in names(sexes)) {
     e <- eg[eg$Sex == sexes[[sx]], ]; e <- e[e$Morph == min(e$Morph), ]; e <- e[order(e$int_Age), ]
     g <- gpar[gpar$Sex == sexes[[sx]], ][1, ]
@@ -172,9 +172,18 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     }
     mat <- if (sx == "M") rep(0, nrow(e)) else e[["Mat*Fecund"]] / pmax(e$Wt_Beg, 1e-12)
     at_age[[sx]] <- list(M = e$M, wt = e$Wt_Beg, mat = pmin(pmax(mat, 0), 1), cwt = e$Wt_Mid)
-    cvl <- mean((e$SD_Mid / e$Len_Mid)[e$int_Age >= 1])
+    # CV young / old at A1 / A2 (Growth_Parameters CVmin, CVmax), else the mean CV at age
+    cv1 <- g$CVmin %||% NA; cv2 <- g$CVmax %||% NA
+    # SS3 CV_Growth_Pattern 2 and 3 give the SD (cm) at A1 / A2, not the CV
+    cvtype <- rep$growthCVtype %||% ""
+    if (is.finite(cv1) && is.finite(cv2) && (grepl("SD", cvtype) || max(cv1, cv2) > 1)) {
+      cv1 <- cv1 / g$L_a_A1; cv2 <- cv2 / g$L_a_A2
+      note("SS3 gives the SD of length at A1 / A2 (", cvtype, "): converted to CV ", signif(cv1, 3), " / ", signif(cv2, 3))
+    }
+    if (!is.finite(cv1) || !is.finite(cv2)) cv1 <- cv2 <- mean((e$SD_Mid / e$Len_Mid)[e$int_Age >= 1])
+    if (abs(cv1 - cv2) > 1e-6) cv_ages <- c(g$A1 %||% 1, min(g$A2 %||% max(e$int_Age), max(e$int_Age)))
     lh[[sx]] <- c(linf = g$Linf, k = g$K, t0 = g$A_a_L0, M = mean(e$M[e$int_Age >= 1]), a = g$WtLen1, b = g$WtLen2,
-                  cvl = cvl, L50 = gpar$Mat1[1], L95 = gpar$Mat1[1] - log(19) / gpar$Mat2[1])
+                  cvl = cv1, cvl_old = cv2, L50 = gpar$Mat1[1], L95 = gpar$Mat1[1] - log(19) / gpar$Mat2[1])
   }
   if (length(unique(round(at_age[[1]]$M[-1], 4))) > 1) note("M varies with age in SS3: M at age used")
   p <- rep$parameters; pv <- function(lab, d = NA) { r <- match(lab, p$Label); if (is.na(r)) d else p$Value[r] }
@@ -218,6 +227,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   st <- list(sigR = sigR, catch.sd = if (is.finite(catch_se)) catch_se else 0.05, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE)
   if (nse > 1) st$nseason <- nse
+  if (!is.null(cv_ages)) { st$cvl_ages <- cv_ages; note("CV young / old from SS3 (CVmin / CVmax) at ages ", cv_ages[1], " / ", cv_ages[2]) }
   mainy <- as.numeric(sub("Main_RecrDev_", "", grep("^Main_RecrDev_", p$Label, value = TRUE)))
   if (length(mainy)) st$rec_years <- c(max(min(mainy), years[2]), min(max(mainy), max(years)))
   ne <- length(grep("^Early_InitAge_", p$Label))

@@ -72,7 +72,13 @@
 #' **Sexes, growth and age-length keys**
 #' * `CVL_m`: CV of length at age of males (default `CVL`). `CVL` default: the life history's
 #'   `cvl` if given, else 0.1.
-#' * `est_growth`: growth parameters to estimate, any of `"linf"`, `"k"`, `"t0"`, `"cvl"`
+#' * CV young / old (SS3 `CV_young`, `CV_old`): `CVL = c(young, old)` (and `CVL_m`), or `cvl` and
+#'   `cvl_old` in the life history. The CV is `young` up to age `cvl_ages[1]` (SS3 A1), `old` from
+#'   `cvl_ages[2]` (SS3 A2), linear in between: in mean length at age (`cvl_pattern = "length"`,
+#'   SS3 CV pattern 0, default) or in age (`"age"`, pattern 1). Default `cvl_ages` = c(1, oldest age).
+#'   The split between and within growth groups keeps its proportions at every age.
+#' * `est_growth`: growth parameters to estimate, any of `"linf"`, `"k"`, `"t0"`, `"cvl"` (CV, or CV young),
+#'   `"cvl_old"`
 #'   (default none: growth fixed and length keys precomputed, which is fastest). Estimated by sex
 #'   for two sexes; needs informative data (age-length keys, or sexed lengths for male Linf).
 #' * `linf.sd`, `k.sd`, `cvl.sd` (log scale), `t0.sd` (years): prior SDs around the input values
@@ -133,7 +139,7 @@
 #' @export
 flacc_settings <- function(...) {
   d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
-            est_growth = character(0), linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
+            est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
@@ -157,10 +163,11 @@ flacc_settings <- function(...) {
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
   s$sr <- match.arg(s$sr, c("bevholt", "hockey"))
+  s$cvl_pattern <- match.arg(s$cvl_pattern, c("length", "age"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
-  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl"))
+  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl", "cvl_old"))
   if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
   s
 }
