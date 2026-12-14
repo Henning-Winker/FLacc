@@ -62,7 +62,12 @@ flacc_retro <- function(fit, peels = 0:5, ...) {
 flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1) {
   set.seed(seed); ny <- length(fit$data$years); pf <- fit$opt$par
   do.call(rbind, lapply(seq_len(n), function(i) {
-    st <- fit$obj$env$parList(pf + stats::rnorm(length(pf), 0, sd))  # jitter the estimated parameters only
+    st <- if (is.function(fit$obj$env$parList)) fit$obj$env$parList(pf + stats::rnorm(length(pf), 0, sd)) else {
+      # saved fit without the RTMB object: jitter the parameters that are estimated in full (none of their elements mapped)
+      p <- fit$par; nf <- table(names(pf))
+      for (k in names(p)) if (k %in% names(nf) && nf[[k]] == length(p[[k]])) p[[k]] <- p[[k]] + stats::rnorm(length(p[[k]]), 0, sd)
+      p
+    }  # jitter the estimated parameters only
     f <- tryCatch(do.call(fit_flacc, c(list(data = fit$data, settings = fit$settings, start = st, se = FALSE),
                                        fit$args[c("sel_fixed", "sel_init", "map", "control", "newton")])), error = function(e) NULL)
     if (is.null(f)) return(data.frame(run = i, nll = NA, maxgrad = NA, conv = NA, dep = NA, dnll = NA))
