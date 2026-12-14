@@ -130,6 +130,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
                    Value = c(r$SSB0, r$SSB, r$R, fb$Fbar, r$SSB / r$SSB0), StdDev = NA_real_, stringsAsFactors = FALSE)
   cov_tab <- NULL
   if (!is.null(fit$sdrep)) {
+    loadNamespace("RTMB")    # registers summary.sdreport: a saved fit read in a new session would fall back to summary.default
     sm <- summary(fit$sdrep, "report"); nm <- rownames(sm)
     pick <- function(lab) which(nm == lab)
     iS <- pick("log_SSB"); iR <- pick("log_R"); iD <- pick("log_dep"); iF <- pick("log_F")
