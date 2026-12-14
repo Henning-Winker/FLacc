@@ -27,7 +27,7 @@ flacc_fbar_ages <- function(fit, nyears = 3, min_sel = 0.5) {
   if (!is.null(fit$settings$fbar_range)) return(stats::setNames(as.numeric(fit$settings$fbar_range), c("minfbar", "maxfbar")))
   r <- fit$report; s <- fit$setup; ages <- fit$data$biol$ages; ra <- row_ages(fit); Fm <- fleet_F(fit)
   yy <- max(1, s$ny - nyears + 1):s$ny
-  fa <- rowMeans(vapply(yy, function(y) f_at_age(Reduce(`+`, Map(`*`, r$vz, Fm[y, ])), r$Nall[[y]], ra, ages), numeric(length(ages))))
+  fa <- rowMeans(vapply(yy, function(y) f_at_age(Reduce(`+`, lapply(seq_len(s$nf), function(f) vz_at(r, f, y) * Fm[y, f])), r$Nall[[y]], ra, ages), numeric(length(ages))))
   ok <- ages[fa >= min_sel * max(fa)]
   stats::setNames(c(min(ok), max(ok)), c("minfbar", "maxfbar"))
 }
@@ -48,8 +48,8 @@ flacc_fbar <- function(fit) {
   wt <- r$wt_v %||% s$wt_v; cw <- r$cwt_v %||% s$cwt_v
   out <- t(vapply(seq_len(s$ny), function(y) {
     n <- r$Nall[[y]]; z <- r$Zall[[y]]
-    part <- vapply(seq_len(s$nf), function(f) mean(f_at_age(r$vz[[f]] * Fm[y, f], n, ra, ages)[ia]), 0)
-    Ftot_row <- Reduce(`+`, Map(`*`, r$vz, Fm[y, ]))
+    part <- vapply(seq_len(s$nf), function(f) mean(f_at_age(vz_at(r, f, y) * Fm[y, f], n, ra, ages)[ia]), 0)
+    Ftot_row <- Reduce(`+`, lapply(seq_len(s$nf), function(f) vz_at(r, f, y) * Fm[y, f]))
     cn <- Ftot_row / z * (1 - exp(-z)) * n
     c(sum(part), part, sum(Fm[y, ]), sum(r$Cpred[y, ]) / sum(n * wt), sum(cn) / sum(n))
   }, numeric(s$nf + 4)))

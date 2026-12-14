@@ -35,6 +35,10 @@ h_cv_to_logitsd <- function(h, cv, bounds = c(0.2, 1)) {
   stats::uniroot(function(sd) cv_of(sd) - cv, c(1e-6, 20))$root
 }
 
+# selectivity at age of fleet f in year y from a report (by year for time-varying gears, else constant)
+vz_at <- function(r, f, y) if (!is.null(r$vz_y) && length(r$vz_y) >= f && !is.null(r$vz_y[[f]])) r$vz_y[[f]][[y]] else r$vz[[f]]
+sel_at <- function(r, j, y) if (!is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]])) r$sel_y[[j]][[y]] else r$sel[[j]]
+
 softfloor <- function(x, lo = 1e-3, eps = 1e-3) lo + 0.5 * ((x - lo) + sqrt((x - lo)^2 + eps^2))
 
 # precompute everything that does not depend on parameters
@@ -180,7 +184,20 @@ flacc_setup <- function(data, settings) {
   hsp <- settings$hs.prior; h0 <- (settings$h.prior %||% data$biol$h)[1]
   bp0 <- if (length(hsp) >= 1) hsp[1] else min(0.2 / h0, 0.95 * settings$hs.bounds[2])
   bp_logitsd <- if (length(hsp) >= 2 && is.finite(hsp[2])) h_cv_to_logitsd(bp0, hsp[2], settings$hs.bounds) else 1.4
-  list(nse = nse, spri = spri, reg_y = reg_y, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+  # time-varying selectivity (SS3 parameter deviations, random walk): one deviation per gear and year in range
+  tv <- list(); ntv <- 0
+  for (g in names(settings$sel_tv)) {
+    x <- settings$sel_tv[[g]]; j <- match(g, data$gears)
+    if (is.na(j)) stop("sel_tv: unknown gear ", g)
+    yr <- x$years %||% range(data$years); yi <- which(data$years >= yr[1] & data$years <= yr[2])
+    if (!length(yi)) stop("sel_tv (", g, "): no years in range")
+    k <- x$par %||% 1
+    if (k < 1 || k > np[j]) stop("sel_tv (", g, "): par must be 1..", np[j])
+    tv[[g]] <- list(j = j, k = k, yi = yi, di = ntv + seq_along(yi), se = x$se %||% x$sd %||% 1,
+                    keep_last = (x$link %||% 23) > 20, scale = x$scale %||% (if (k == 1) "natural" else "packed"))
+    ntv <- ntv + length(yi)
+  }
+  list(nse = nse, spri = spri, reg_y = reg_y, tv = tv, ntv = ntv, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
@@ -214,7 +231,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(settings$Finit %||% 0.1),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
        logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
-       log_dm = rep(log(50), length(data$gears)),
+       log_dm = rep(log(50), length(data$gears)), sel_dev = rep(0, max(1, s$ntv)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
@@ -282,11 +299,29 @@ flacc_objective <- function(data, settings, s) {
     # a floor of 1e-6 keeps predicted catch and indices positive when a curve moves off the data
     sel <- lapply(seq_along(data$gears), function(j)
       1e-6 + (1 - 1e-6) * sel_packed(data$Lmid, data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$Linf))
-    vz <- lapply(s$fleet_gear, function(j) {
+    # time-varying selectivity: random walk of one parameter (SS3 dev_link 3 / 23); sel_y[[j]][[y]] by year
+    sel_y <- vector("list", length(data$gears))
+    for (tv in s$tv) {
+      j <- tv$j; p <- Sm[s$sel_start[j] + seq_len(s$sel_n[j])]; base <- p[tv$k]
+      d <- sel_dev[tv$di] * tv$se; cur <- 0 * base; out <- vector("list", s$ny)
+      for (y in seq_len(s$ny)) {
+        m <- match(y, tv$yi)
+        if (!is.na(m)) cur <- cur + d[m] else if (y > max(tv$yi) && !tv$keep_last) cur <- 0 * base
+        pk <- if (tv$scale == "natural") log(softfloor(exp(base) * s$Linf + cur, 1e-3 * s$Linf, 1e-3 * s$Linf) / s$Linf) else base + cur
+        py <- c(p[seq_len(tv$k - 1)], pk, p[-seq_len(tv$k)])
+        out[[y]] <- 1e-6 + (1 - 1e-6) * sel_packed(data$Lmid, data$sel_fun[[j]], py, s$Linf)
+      }
+      sel_y[[j]] <- out
+    }
+    selj <- function(j, y) if (is.null(sel_y[[j]])) sel[[j]] else sel_y[[j]][[y]]
+    mkvz <- function(sv) {
       v <- 0
-      for (kk in seq_along(ztau)) v <- v + zw[kk] * (PL[[s$key(ztau[kk])]] %*% sel[[j]])
+      for (kk in seq_along(ztau)) v <- v + zw[kk] * (PL[[s$key(ztau[kk])]] %*% sv)
       as.vector(v)
-    })
+    }
+    vz <- lapply(s$fleet_gear, function(j) mkvz(sel[[j]]))
+    vz_y <- lapply(s$fleet_gear, function(j) if (is.null(sel_y[[j]])) NULL else lapply(sel_y[[j]], mkvz))
+    vzf <- function(f, y) if (is.null(vz_y[[f]])) vz[[f]] else vz_y[[f]][[y]]
     n0 <- eq_npr(M_v, s$na, s$nb, s$wb)
     spr0 <- sum(n0 * wt_v * mat_v); SSB0 <- R0 * spr0
     # stock-recruitment: Beverton-Holt (steepness h) or smoothed hockey stick (Mesnil & Rochet 2010) with the
@@ -299,7 +334,7 @@ flacc_objective <- function(data, settings, s) {
       }
     } else function(S, R0x, S0x) 4 * h * R0x * S / (S0x * (1 - h) + S * (5 * h - 1))
     Z1 <- M_v
-    if (settings$init == "F") Z1 <- M_v + exp(log_Finit) * vz[[1]]
+    if (settings$init == "F") Z1 <- M_v + exp(log_Finit) * vzf(1, 1)
     N <- R0 * eq_npr(Z1, s$na, s$nb, s$wb)
     if (s$n_init > 0) {        # early deviations: initial numbers at ages 1..n_init (SS3 early devs)
       mult <- rep(1, s$na) * R0 / R0
@@ -313,17 +348,21 @@ flacc_objective <- function(data, settings, s) {
     Nse <- Zse <- Fse <- vector("list", ny)     # by year: lists over seasons (N at season start, Z and F rates)
     if (nse > 1) {
       # selectivity at age by season (mean over the season's znodes) and catch weight at mid-season
-      vzs <- lapply(seq_len(nse), function(q) lapply(s$fleet_gear, function(j) {
+      mkvzs <- function(q, sv) {
         kk <- which(s$zseas == q); v <- 0
-        for (k2 in kk) v <- v + (PL[[s$key(ztau[k2])]] %*% sel[[j]]) / length(kk)
+        for (k2 in kk) v <- v + (PL[[s$key(ztau[k2])]] %*% sv) / length(kk)
         as.vector(v)
-      }))
+      }
+      vzs <- lapply(seq_len(nse), function(q) lapply(s$fleet_gear, function(j) mkvzs(q, sel[[j]])))
+      vzs_y <- lapply(seq_len(nse), function(q) lapply(s$fleet_gear, function(j)
+        if (is.null(sel_y[[j]])) NULL else lapply(sel_y[[j]], function(sv) mkvzs(q, sv))))
       cwts <- lapply(seq_len(nse), function(q) {
         Pm <- PL[[s$key((q - 0.5) / nse)]]
         s$bio_rows(PL[[s$key(0)]], Pm)$cwt
       })
       Cps <- array(0, c(ny, nse, nf)) * R0
     }
+    vzsf <- function(q, f, y) if (is.null(vzs_y[[q]][[f]])) vzs[[q]][[f]] else vzs_y[[q]][[f]][[y]]
     for (y in seq_len(ny)) {
       if (y > 1) {
         SSBy <- sum(N * wt_v * mat_v)
@@ -336,10 +375,10 @@ flacc_objective <- function(data, settings, s) {
       if (nse == 1) {
         Fy <- exp(log_F[y, ]); Ftot[y] <- sum(Fy)
         Z <- M_v
-        for (f in seq_len(nf)) Z <- Z + Fy[f] * vz[[f]]
+        for (f in seq_len(nf)) Z <- Z + Fy[f] * vzf(f, y)
         Nall[[y]] <- N; Zall[[y]] <- Z
         Nse[[y]] <- list(N); Zse[[y]] <- list(Z); Fse[[y]] <- list(Fy); Fyear[y, ] <- Fy
-        for (f in seq_len(nf)) Cpred[y, f] <- sum(Fy[f] * vz[[f]] / Z * N * (1 - exp(-Z)) * cwt_v)
+        for (f in seq_len(nf)) Cpred[y, f] <- sum(Fy[f] * vzf(f, y) / Z * N * (1 - exp(-Z)) * cwt_v)
         surv <- N * exp(-Z)
       } else {
         # explicit seasons: F rates by season (annual F x season share x nseason, or estimated by season)
@@ -348,10 +387,10 @@ flacc_objective <- function(data, settings, s) {
         for (q in seq_len(nse)) {
           Fq <- if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] * nse else exp(log_F[(y - 1) * nse + q, ])
           Z <- M_v
-          for (f in seq_len(nf)) Z <- Z + Fq[f] * vzs[[q]][[f]]
+          for (f in seq_len(nf)) Z <- Z + Fq[f] * vzsf(q, f, y)
           Nse[[y]][[q]] <- N; Zse[[y]][[q]] <- Z; Fse[[y]][[q]] <- Fq
           for (f in seq_len(nf)) {
-            cq <- sum(Fq[f] * vzs[[q]][[f]] / Z * N * (1 - exp(-Z * dur)) * cwts[[q]])
+            cq <- sum(Fq[f] * vzsf(q, f, y) / Z * N * (1 - exp(-Z * dur)) * cwts[[q]])
             Cps[y, q, f] <- cq; Cpred[y, f] <- Cpred[y, f] + cq
           }
           N <- N * exp(-Z * dur); Zsum <- Zsum + Z * dur; Fsum <- Fsum + Fq * dur
@@ -396,7 +435,7 @@ flacc_objective <- function(data, settings, s) {
             fw <- if (nse > 1 && !cp$survey) F_at(y, tm$tau[kk], match(data$gears[j], data$fleets)) else 1
             e <- e + tm$w[kk] * fw * (tPL[[s$key(tm$tau[kk])]] %*% (N_at(y, tm$tau[kk]) * s$ind[[i]]))
           }
-          es[[i]] <- as.vector(e) * sel[[j]]
+          es[[i]] <- as.vector(e) * selj(j, y)
         }
         eT <- es[[1]]; if (two) eT <- eT + es[[2]]
         Lp[y, ] <- eT / sum(eT)
@@ -448,7 +487,7 @@ flacc_objective <- function(data, settings, s) {
         for (kk in seq_along(tm$tau)) {
           nn <- N_at(y, tm$tau[kk])
           fw <- if (nse > 1 && ca$gear %in% data$fleets) F_at(y, tm$tau[kk], match(ca$gear, data$fleets)) else 1
-          e <- e + tm$w[kk] * fw * (s$Asex[[code]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% sel[[j]]))
+          e <- e + tm$w[kk] * fw * (s$Asex[[code]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% selj(j, y)))
         }
         if (!is.null(tAE)) e <- tAE %*% e
         ea[[code]] <- as.vector(e)
@@ -480,7 +519,7 @@ flacc_objective <- function(data, settings, s) {
         else if (ix$sel == "R") Ip[y] <- sum(nn[s$age0])
         else if (ix$sel == "B") Ip[y] <- sum(nn * wt_v)
         else {
-          v <- as.vector(PL[[s$key(tau)]] %*% sel[[j]])
+          v <- as.vector(PL[[s$key(tau)]] %*% selj(j, y))
           Ip[y] <- if (ix$units == "numbers") sum(nn * v) else sum(nn * v * wt_v)
         }
       }
@@ -531,11 +570,17 @@ flacc_objective <- function(data, settings, s) {
     }
     if (s$nreg > 1 && !is.null(settings$rec_regime.sd))
       nll_s <- nll_s - sum(RTMB::dnorm(log_rmult[seq_len(s$nreg - 1)], 0, settings$rec_regime.sd, TRUE))
-    if (!is.null(s$spri)) nll_s <- -sum(RTMB::dnorm(Sm[s$spri[, "idx"]], s$spri[, "mu"], s$spri[, "sd"], TRUE))
+    if (!is.null(s$spri)) nll_s <- nll_s - sum(RTMB::dnorm(Sm[s$spri[, "idx"]], s$spri[, "mu"], s$spri[, "sd"], TRUE))
+    nll_seldev <- 0 * R0
+    if (s$ntv > 0) nll_seldev <- -sum(RTMB::dnorm(sel_dev[seq_len(s$ntv)], 0, 1, TRUE))
+    nll_s <- nll_s + nll_seldev
     nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r + nll_s
     rmult_y <- rmult[s$reg_y]; RTMB::REPORT(rmult); RTMB::REPORT(rmult_y)
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM); RTMB::REPORT(Ealk); RTMB::REPORT(Ecaa)
+    # selectivity reported at the end year (reference points, forecasts); by year for time-varying gears
+    sel <- lapply(seq_along(data$gears), function(j) selj(j, ny)); vz <- lapply(seq_len(nf), function(f) vzf(f, ny))
+    RTMB::REPORT(sel_y); RTMB::REPORT(vz_y); RTMB::REPORT(nll_seldev)
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
@@ -605,6 +650,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$nreg == 1) map$log_rmult <- factor(NA)
   if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
+  if (s$ntv == 0) map$sel_dev <- factor(NA)
   for (gp in c("linf", "k", "t0", "cvl", "cvl_old")) {
     nm <- switch(gp, t0 = "t0", cvl_old = "log_cvl2", paste0("log_", gp))
     if (!gp %in% settings$est_growth || (gp == "cvl_old" && !s$two_cv)) map[[nm]] <- factor(rep(NA, s$ns))
@@ -645,6 +691,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   lo <- rep(-Inf, length(p0)); hi <- rep(Inf, length(p0)); pn <- names(p0)
   lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
+  lo[pn == "sel_dev"] <- -10; hi[pn == "sel_dev"] <- 10
   # dome modes bounded at 1e-4 x Linf (else a mode of a curve that only descends over the bins runs off to log 0,
   # a flat direction the optimiser crawls along) and below 1.5 x the largest bin; SDs at least half a bin
   iS <- which(pn == "Sm")

@@ -66,7 +66,7 @@ flacc_flr <- function(fit) {
   arr <- function(f) { a <- array(0, c(na, ny, ns)); for (y in seq_len(ny)) a[, y, ] <- f(y); a }
   Naa <- arr(function(y) sumg(r$Nall[[y]]))
   Faa <- arr(function(y) {
-    Fv <- Reduce(`+`, Map(function(v, f) v * f, r$vz, Fm[y, ])); w <- r$Nall[[y]]
+    Fv <- Reduce(`+`, lapply(seq_len(s$nf), function(f) vz_at(r, f, y) * Fm[y, f])); w <- r$Nall[[y]]
     sumg(Fv * w) / pmax(sumg(w), 1e-30)
   })
   nw <- function(v) arr(function(y) { n <- r$Nall[[y]]; sumg(v * n) / pmax(sumg(n), 1e-30) })

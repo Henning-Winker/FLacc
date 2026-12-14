@@ -108,7 +108,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   # catch and M at age by fleet, year and sex (summed over growth groups), as SS3 catage / M_at_age
   sexrow <- rep(seq_len(ns), each = length(ra) / ns); ages <- b$ages
   catage <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(ny), function(y) {
-    n <- r$Nall[[y]]; z <- r$Zall[[y]]; cn <- r$vz[[f]] * Fm[y, f] / z * (1 - exp(-z)) * n
+    n <- r$Nall[[y]]; z <- r$Zall[[y]]; cn <- vz_at(r, f, y) * Fm[y, f] / z * (1 - exp(-z)) * n
     do.call(rbind, lapply(seq_len(ns), function(sx) {
       v <- vapply(ages, function(a) sum(cn[ra == a & sexrow == sx]), 0)
       data.frame(Area = 1, Fleet = fid(d$fleets[f]), Sex = sx, Type = "dead", Yr = yrs[y], Seas = 1, Era = "TIME",
@@ -161,9 +161,11 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   # selectivity at length (end year), growth and biology at age, parameters, recruitment deviations
   lmid <- d$Lmid
   sizeselex <- do.call(rbind, lapply(seq_along(d$gears), function(j) {
-    v <- as.numeric(r$sel[[j]]); m <- matrix(v, 1, dimnames = list(NULL, format(lmid, trim = TRUE)))
-    rbind(data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[ny], Sex = 1, Label = paste0(yrs[ny], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE),
-          data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[1], Sex = 1, Label = paste0(yrs[1], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE))
+    yy <- if (!is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]])) seq_len(ny) else c(1, ny)
+    do.call(rbind, lapply(rev(yy), function(y) {
+      m <- matrix(as.numeric(sel_at(r, j, y)), 1, dimnames = list(NULL, format(lmid, trim = TRUE)))
+      data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[y], Sex = 1, Label = paste0(yrs[y], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE)
+    }))
   }))
   sexes <- if (ns == 2) 1:2 else 1
   # growth by sex as fitted (estimated or input), CV young / old

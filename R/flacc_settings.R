@@ -113,6 +113,17 @@
 #'   and `CVdesc` (sd ~ CV), logit for `Smin` and `final`. E.g.
 #'   `list(Trawl = list(Smin = c(0.3, 0.5), SLdesc = c(70, 0.1)))`. Not available for `SL95` of the
 #'   logistic forms (packed as SL95 - SL50).
+#' * `sel_tv` (NULL): time-varying selectivity, as SS3 parameter deviations. Named list by gear, each
+#'   `list(par = 1, years = c(first, last), se = 1.5, link = 23)`:
+#'   - `par`: selectivity parameter that varies (1 = the location: peak / mode / SL50 of every form);
+#'   - `years`: first and last year with a deviation (default: all years);
+#'   - `se`: SD of the deviations; on the length scale (cm) for the location (`scale = "natural"`, as
+#'     SS3's peak), else on the packed scale;
+#'   - `link`: SS3 dev_link. 3 = random walk, P(y) = P(y - 1) + dev(y) se from the first year;
+#'     23 = the same, keeping the last value after the last year (SS3 21-25). Deviations are N(0, 1)
+#'     (SS3 dev_PH > 0, dev_autocorr 0). Only the random walk is implemented.
+#'   E.g. the SS3 hake OTB peak: `list(OTB = list(par = 1, years = c(2002, 2024), se = 1.5, link = 23))`.
+#'   Reference points, forecasts and the SS3-style report use the end-year selectivity.
 #'
 #' **F reporting and reference points**
 #' * `fbar_range` (NULL): ages of Fbar; NULL takes the ages where the combined F at age is at least
@@ -147,7 +158,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, sel_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12)
@@ -167,6 +178,10 @@ flacc_settings <- function(...) {
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
+  for (g in names(s$sel_tv)) {
+    lk <- s$sel_tv[[g]]$link %||% 23
+    if (!lk %in% c(3, 23)) stop("sel_tv (", g, "): only the random walk (link 3 or 23) is implemented")
+  }
   bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl", "cvl_old"))
   if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
   s
