@@ -28,18 +28,20 @@ flacc_drop_obs <- function(data, years) {
 #'
 #' @param fit a `flacc_fit`.
 #' @param peels years removed (0 = the full fit).
-#' @param ... passed to [fit_flacc()] (default: the arguments of the full fit).
+#' @param ... passed to [fit_flacc()] (default: the arguments of the full fit), e.g. `newton = 0` for faster refits.
+#' @param se compute standard errors for the peels (not needed for Mohn's rho or hindcasts; the full fit keeps its own).
+#' @param cores refit the peels in parallel on this many cores (forked processes; not on Windows).
 #' @return a list of `flacc_fit` (class `flacc_retro`), named by the peel's last data year; each has
 #'   `peel_years`.
 #' @export
-flacc_retro <- function(fit, peels = 0:5, ...) {
+flacc_retro <- function(fit, peels = 0:5, ..., se = FALSE, cores = 1) {
   yrs <- fit$data$years; ey <- max(yrs); start <- fit$par %||% fit$obj$env$parList(fit$opt$par)
-  out <- lapply(peels, function(p) {
+  out <- flacc_lapply(peels, cores, function(p) {
     if (p == 0) { fit$peel_years <- NULL; return(fit) }
     T <- ey - p; py <- yrs[yrs > T]
     st <- fit$settings; ry <- st$rec_years %||% c(yrs[2], ey); st$rec_years <- c(ry[1], min(ry[2], T))
     a <- utils::modifyList(fit$args[c("sel_fixed", "sel_init", "map", "control", "newton")], list(...))
-    f <- tryCatch(do.call(fit_flacc, c(list(data = flacc_drop_obs(fit$data, py), settings = st, start = start, se = TRUE), a)),
+    f <- tryCatch(do.call(fit_flacc, c(list(data = flacc_drop_obs(fit$data, py), settings = st, start = start, se = se), a)),
                   error = function(e) { warning("peel ", p, ": ", conditionMessage(e)); NULL })
     if (!is.null(f)) { f$peel_years <- py; f$data_obs <- fit$data }  # full data: observed values of the peeled years
     f
@@ -56,20 +58,25 @@ flacc_retro <- function(fit, peels = 0:5, ...) {
 #' @param n number of jittered starts.
 #' @param sd SD of the perturbation.
 #' @param seed random seed.
+#' @param ... passed to [fit_flacc()], e.g. `newton = 0`.
+#' @param cores refit in parallel on this many cores (forked processes; not on Windows).
 #' @return data frame by run: objective, max gradient, convergence, SSB/SSB0 in the last year,
 #'   and the difference in objective to the original fit.
 #' @export
-flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1) {
+flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1) {
   set.seed(seed); ny <- length(fit$data$years); pf <- fit$opt$par
-  do.call(rbind, lapply(seq_len(n), function(i) {
+  a <- utils::modifyList(fit$args[c("sel_fixed", "sel_init", "map", "control", "newton")], list(...))
+  starts <- lapply(seq_len(n), function(i) {
     st <- if (is.function(fit$obj$env$parList)) fit$obj$env$parList(pf + stats::rnorm(length(pf), 0, sd)) else {
       # saved fit without the RTMB object: jitter the parameters that are estimated in full (none of their elements mapped)
       p <- fit$par; nf <- table(names(pf))
       for (k in names(p)) if (k %in% names(nf) && nf[[k]] == length(p[[k]])) p[[k]] <- p[[k]] + stats::rnorm(length(p[[k]]), 0, sd)
       p
     }  # jitter the estimated parameters only
-    f <- tryCatch(do.call(fit_flacc, c(list(data = fit$data, settings = fit$settings, start = st, se = FALSE),
-                                       fit$args[c("sel_fixed", "sel_init", "map", "control", "newton")])), error = function(e) NULL)
+    st
+  })
+  do.call(rbind, flacc_lapply(seq_len(n), cores, function(i) {
+    f <- tryCatch(do.call(fit_flacc, c(list(data = fit$data, settings = fit$settings, start = starts[[i]], se = FALSE), a)), error = function(e) NULL)
     if (is.null(f)) return(data.frame(run = i, nll = NA, maxgrad = NA, conv = NA, dep = NA, dnll = NA))
     data.frame(run = i, nll = f$opt$objective, maxgrad = f$maxgrad, conv = f$opt$convergence,
                dep = f$report$SSB[ny] / f$report$SSB0, dnll = f$opt$objective - fit$opt$objective)
@@ -85,12 +92,14 @@ flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1) {
 #' @param fit a `flacc_fit`.
 #' @param what quantity profiled.
 #' @param values values (R0 on the natural scale).
+#' @param ... passed to [fit_flacc()], e.g. `newton = 0`.
+#' @param cores refit in parallel on this many cores (forked processes; not on Windows).
 #' @return data frame by value with `nll`, the components and SSB/SSB0 in the last year.
 #' @export
-flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values) {
+flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values, ..., cores = 1) {
   what <- match.arg(what); ny <- length(fit$data$years); p0 <- fit$par %||% fit$obj$env$parList(fit$opt$par)
-  a <- fit$args[c("sel_fixed", "sel_init", "control", "newton")]
-  res <- lapply(values, function(v) {
+  a <- utils::modifyList(fit$args[c("sel_fixed", "sel_init", "control", "newton")], list(...))
+  res <- flacc_lapply(values, cores, function(v) {
     st <- fit$settings; dat <- fit$data; start <- p0; map <- fit$args$map %||% list()
     if (what == "R0") { start$log_R0 <- log(v); map$log_R0 <- factor(NA) }
     if (what == "h") { st$est_h <- FALSE; dat$biol$h <- v }
@@ -105,4 +114,10 @@ flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values) {
   d <- do.call(rbind, res)
   for (k in c("nll", "catch", "lengths", "alk", "ages", "index", "recruitment", "priors")) d[[paste0("d_", k)]] <- d[[k]] - min(d[[k]])
   d
+}
+
+# lapply, or forked parallel::mclapply with cores > 1 (not on Windows) (internal)
+flacc_lapply <- function(X, cores, FUN) {
+  if (cores > 1 && .Platform$OS.type != "windows")
+    parallel::mclapply(X, FUN, mc.cores = cores, mc.preschedule = FALSE) else lapply(X, FUN)
 }
