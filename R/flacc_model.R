@@ -619,7 +619,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
   s <- flacc_setup(data, settings)
-  par <- utils::modifyList(flacc_start(data, settings), start %||% list())
+  par0 <- flacc_start(data, settings)
+  if (length(start)) {  # start values of a different length (e.g. sel_dev of a fit without time-varying selectivity) are not used
+    bad <- names(start)[names(start) %in% names(par0) & vapply(names(start), function(k) length(start[[k]]) != length(par0[[k]]), TRUE)]
+    start <- start[setdiff(names(start), bad)]
+  }
+  par <- utils::modifyList(par0, start %||% list())
   if (is.null(start$Sm)) for (g in intersect(names(sel_init), data$gears)) {
     j <- match(g, data$gears); idx <- s$sel_start[j] + seq_len(s$sel_n[j])
     cur <- sel_unpack(data$sel_fun[[j]], par$Sm[idx], s$Linf)

@@ -69,6 +69,11 @@ flacc_ss3d <- function(x) {
 #' @param x A `flacc_fit` or FLacc data.
 #' @param ... passed to the ss3diags2 function.
 #' @param lhpar `FLPar(linf, k, t0)` for cohort tracks (`plot_ridges_flacc()`).
+#' @param type `"len"` or `"year"` (`plot_sexratio_ss3d_flacc()`).
+#' @param smooth_df degrees of freedom of a smoothing spline through the observed proportion female, weighted by
+#'   numbers (dashed line; `NULL`: none) (`plot_sexratio_ss3d_flacc()`).
+#' @param obs_cells expected sex ratio summed only over the year and length cells with sexed observations, so it
+#'   is comparable with the observed (`plot_sexratio_ss3d_flacc()`).
 #' @return A ggplot.
 #' @name plot_data_flacc
 #' @export
@@ -94,8 +99,65 @@ plot_ridges_flacc <- function(x, lhpar = NULL, ...) {
 
 #' @rdname plot_data_flacc
 #' @export
-plot_sexratio_ss3d_flacc <- function(x, ...) {
-  o <- flacc_ss3d(x); ss3diags2::ss3plot_sexratio(o$lencomp, fit = o$lencomp_exp, ...)
+plot_sexratio_ss3d_flacc <- function(x, type = c("len", "year"), smooth_df = NULL, obs_cells = TRUE, ...) {
+  type <- match.arg(type); o <- flacc_ss3d(x); ex <- o$lencomp_exp
+  sexed <- names(o$lencomp)[vapply(o$lencomp, function(q) all(c("F", "M") %in% dimnames(q)$unit), TRUE)]
+  if (!is.null(ex) && obs_cells) for (g in intersect(sexed, names(ex))) {   # expected only where sexed fish were observed
+    ob <- o$lencomp[[g]]@.Data; tot <- ob[, , "F", 1, 1, 1] + ob[, , "M", 1, 1, 1]   # length x year
+    tot <- matrix(tot, nrow = dim(ob)[1], dimnames = dimnames(ob)[1:2])
+    eq <- ex[[g]]; dn <- dimnames(eq)
+    ri <- match(dn[[1]], rownames(tot)); ci <- match(dn[[2]], colnames(tot))
+    keep <- outer(ri, ci, function(r, k) !is.na(r) & !is.na(k)); keep[keep] <- tot[cbind(ri[row(keep)[keep]], ci[col(keep)[keep]])] > 0
+    keep[is.na(keep)] <- FALSE
+    for (u in intersect(c("F", "M"), dn[[3]])) for (s in seq_len(dim(eq)[4])) for (a in seq_len(dim(eq)[5])) for (i in seq_len(dim(eq)[6])) {
+      m <- eq@.Data[, , u, s, a, i]; m[!keep] <- NA; eq@.Data[, , u, s, a, i] <- m }
+    ex[[g]] <- eq
+  }
+  p <- ss3diags2::ss3plot_sexratio(o$lencomp, fit = ex, type = type, ...)
+  if (!is.null(smooth_df) && length(sexed)) {   # trend in the observed proportions: weighted smoothing spline
+    by <- if (type == "len") "len" else "year"
+    sm <- do.call(rbind, lapply(sexed, function(g) {
+      ob <- o$lencomp[[g]]@.Data; k <- if (by == "len") 1 else 2
+      sF <- apply(ob[, , "F", , , , drop = FALSE], k, sum, na.rm = TRUE); sM <- apply(ob[, , "M", , , , drop = FALSE], k, sum, na.rm = TRUE)
+      w <- data.frame(v = as.numeric(dimnames(ob)[[k]]), F = sF, n = sF + sM); w <- w[w$n > 0, ]; w <- w[order(w$v), ]
+      if (nrow(w) < 4) return(NULL)
+      ss <- stats::smooth.spline(w$v, w$F / w$n, w = w$n / mean(w$n), df = min(smooth_df, nrow(w) - 1))
+      xs <- seq(min(w$v), max(w$v), length.out = 200)
+      data.frame(name = g, x = xs, y = pmin(pmax(stats::predict(ss, xs)$y, 0), 1))
+    }))
+    if (!is.null(sm)) p <- p + ggplot2::geom_line(data = sm, ggplot2::aes(x, y), inherit.aes = FALSE, colour = "grey15",
+                                                  linetype = 2, linewidth = 0.6)
+  }
+  p
+}
+
+#' Compare stock trajectories of several models
+#'
+#' Draws SSB, F, recruitment and catch of FLacc fits and SS3 runs on one plot with
+#' `ss3diags2::ss3plot_trj()` (r4ss colours, confidence intervals, reference points). Each element
+#' is turned into an `FLStock` with `ss3diags2::ss3stk()`: an FLacc fit through [flacc2ss3rep()],
+#' an SS3 report (`r4ss::SS_output()` list, or an `.rds` of one) as it is.
+#' @param x named list of `flacc_fit`, SS3-style reports (lists with `derived_quants`), lists with an
+#'   element `rep` (as saved by retro runs), paths of `.rds` files holding any of these, or `FLStock`.
+#' @param type quantities, as `ss3plot_trj()`: `"SSB"`, `"F"`, `"Rec"`, `"Catch"`, `"B/Btgt"`, `"F/Ftgt"`.
+#' @param colours colours by model (default: r4ss colours).
+#' @param stk arguments passed to `ss3stk()`.
+#' @param ... passed to `ss3plot_trj()`.
+#' @return A ggplot.
+#' @export
+plot_compare_flacc <- function(x, type = c("B/Btgt", "F/Ftgt", "Rec", "Catch"), colours = NULL, stk = list(), ...) {
+  if (!requireNamespace("ss3diags2", quietly = TRUE)) stop("this plot needs ss3diags2 (github.com/Henning-Winker/ss3diags2)")
+  if (is.null(names(x)) || any(names(x) == "")) stop("x must be a named list")
+  one <- function(m) {
+    if (is.character(m)) m <- readRDS(m)
+    if (methods::is(m, "FLStock")) return(m)
+    if (inherits(m, "flacc_fit") || (!is.null(m$report) && !is.null(m$data))) m <- flacc2ss3rep(m)
+    else if (is.null(m$derived_quants) && !is.null(m$rep)) m <- m$rep
+    if (is.null(m$derived_quants)) stop("cannot read a stock from an element of x")
+    do.call(ss3diags2::ss3stk, c(list(m), stk))
+  }
+  stks <- lapply(x, one)
+  ss3diags2::ss3plot_trj(stks, type = type, colours = colours, ...)
 }
 
 #' @rdname plot_data_flacc
