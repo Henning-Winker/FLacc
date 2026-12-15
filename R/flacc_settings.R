@@ -83,6 +83,21 @@
 #'   for two sexes; needs informative data (age-length keys, or sexed lengths for male Linf).
 #' * `linf.sd`, `k.sd`, `cvl.sd` (log scale), `t0.sd` (years): prior SDs around the input values
 #'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
+#' * `growth_param` ("t0"): von Bertalanffy form. `"t0"`: L(a) = Linf (1 - exp(-k (a - t0))). `"L1"`
+#'   (SS3): L(a) = Linf + (L1 - Linf) exp(-k (a - A1)), with the length `L1` at age `growth_A1` (SS3
+#'   `Growth_Age_for_L1`; default `cvl_ages[1]`, else 1) as parameter; t0 is then derived
+#'   ([vb_L1_to_t0()]). `L1_shared` (TRUE): one L1 for both sexes (the sexes grow apart only after
+#'   A1, which anchors the sex ratio of small fish at the recruits' ratio). `L1`: input value (one, or
+#'   one per sex), default the females' length at A1 from their Linf, k, t0. Estimate it with
+#'   `est_growth = "L1"` (prior SD `L1.sd`, log scale).
+#' * `sex_offset` (FALSE): with two sexes, male Linf and k are parameterised as log offsets from the
+#'   females' (male = female x exp(offset), SS3 `parameter_offset_approach` 2), so that female and
+#'   male estimates move together and `linf.sd` / `k.sd` for males are priors on the offsets (around
+#'   the input ratio). Estimating only the male offsets (map female `NA`) is the same model as
+#'   estimating male values directly.
+#' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
+#'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
+#'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
 #' **Stock-recruitment**
@@ -151,6 +166,8 @@
 flacc_settings <- function(...) {
   d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
+            growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
+            est_Mm = FALSE, Mm.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
@@ -182,7 +199,10 @@ flacc_settings <- function(...) {
     lk <- s$sel_tv[[g]]$link %||% 23
     if (!lk %in% c(3, 23)) stop("sel_tv (", g, "): only the random walk (link 3 or 23) is implemented")
   }
-  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl", "cvl_old"))
+  s$growth_param <- match.arg(s$growth_param, c("t0", "L1"))
+  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "L1", "cvl", "cvl_old"))
   if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
+  if (s$growth_param == "L1" && "t0" %in% s$est_growth) stop("growth_param = 'L1': estimate 'L1', not 't0' (t0 is derived)")
+  if (s$growth_param == "t0" && "L1" %in% s$est_growth) stop("est_growth 'L1' needs growth_param = 'L1'")
   s
 }

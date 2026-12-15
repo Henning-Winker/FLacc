@@ -70,6 +70,17 @@ flacc_setup <- function(data, settings) {
                    unlist(lapply(data$alks, function(x) x$timing$tau)),
                    unlist(lapply(data$caas, function(x) x$timing$tau))))
   growth0 <- lapply(seq_len(ns), function(i) c(linf = bs[[i]]$linf, k = bs[[i]]$k, t0 = bs[[i]]$t0, cv = cvl[i], cv2 = cvl_old[i]))
+  # SS3 form: length L1 at age A1 as parameter (shared by the sexes by default), t0 derived
+  gp_L1 <- identical(settings$growth_param, "L1")
+  A1 <- settings$growth_A1 %||% (settings$cvl_ages %||% min(1, max(b$ages)))[1]
+  L1_in <- NULL; L1_shared <- isTRUE(settings$L1_shared %||% TRUE)
+  if (gp_L1) {
+    L1_in <- rep_len(settings$L1 %||% vapply(growth0, function(g) vb_t0_to_L1(g[["linf"]], g[["k"]], g[["t0"]], A1), 1), ns)
+    if (L1_shared) L1_in[] <- L1_in[1]
+    if (any(L1_in >= vapply(growth0, function(g) g[["linf"]], 1))) stop("L1 must be below Linf")
+    for (i in seq_len(ns)) growth0[[i]][["t0"]] <- vb_L1_to_t0(growth0[[i]][["linf"]], growth0[[i]][["k"]], L1_in[i], A1)
+  }
+  sex_offset <- isTRUE(settings$sex_offset) && ns == 2
   est_growth <- length(settings$est_growth) > 0
   P <- tP <- NULL
   if (!est_growth) {
@@ -123,6 +134,11 @@ flacc_setup <- function(data, settings) {
   P0n <- pla_sex(data$LB, ages, gtgs, growth0, 0, cvp); P5n <- pla_sex(data$LB, ages, gtgs, growth0, 0.5, cvp)
   bio0 <- bio_rows(P0n, P5n)
   M_v <- unlist(lapply(seq_len(ns), function(i) rep(bs[[i]]$M_a, ng)))
+  # male M estimated as female M at age x exp(offset)
+  est_Mm <- isTRUE(settings$est_Mm) && ns == 2
+  if (isTRUE(settings$est_Mm) && ns != 2) stop("est_Mm needs two sexes")
+  M_vF <- rep(bs[[1]]$M_a, ng * ns); male_row <- rep(c(0, if (ns == 2) 1), each = na * ng)
+  dM0 <- if (ns == 2) log(mean(bs[[2]]$M_a) / mean(bs[[1]]$M_a)) else 0
   # index groups and SEs (JABBA3 conventions)
   ni <- length(data$indices)
   sets.q <- settings$sets.q %||% seq_len(ni); sets.var <- settings$sets.var %||% seq_len(ni)
@@ -204,6 +220,8 @@ flacc_setup <- function(data, settings) {
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
        rho = rho, zn = zn, key = key, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp,
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
+       gp_L1 = gp_L1, A1 = A1, L1_in = L1_in, L1_shared = L1_shared, sex_offset = sex_offset,
+       est_Mm = est_Mm, M_vF = M_vF, male_row = male_row, dM0 = dM0,
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age,
        ind = ind, Asex = Asex, sexes = sx_names,
@@ -233,7 +251,10 @@ flacc_start <- function(data, settings = flacc_settings()) {
        logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
        log_dm = rep(log(50), length(data$gears)), sel_dev = rep(0, max(1, s$ntv)),
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
-       log_linf = log(gv("linf")), log_k = log(gv("k")), t0 = gv("t0"), log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
+       log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
+       log_k = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_k, t0 = gv("t0"),
+       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0,
+       log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
 
 # equilibrium numbers per recruit by row for total mortality Z (vector over rows; nb blocks of na ages)
@@ -284,7 +305,15 @@ flacc_objective <- function(data, settings, s) {
     bp <- if (hs) { if (isTRUE(settings$est_h)) h_from_logit(logit_h, settings$hs.bounds) else s$bp0 } else 0 * R0
     rmult <- if (s$nreg > 1) exp(c(0 * log_R0, log_rmult[seq_len(s$nreg - 1)])) else exp(0 * log_R0)
     rtype <- settings$rec_regime_type
-    linf <- exp(log_linf); k <- exp(log_k); cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
+    if (s$sex_offset) {   # male = female x exp(offset)
+      linf <- exp(log_linf[1] + c(0 * log_linf[1], log_linf[2])); k <- exp(log_k[1] + c(0 * log_k[1], log_k[2]))
+    } else { linf <- exp(log_linf); k <- exp(log_k) }
+    if (s$gp_L1) {        # SS3 form: L1 at A1 (shared), t0 derived
+      L1 <- exp(log_L1); if (s$L1_shared) L1 <- L1[rep(1, ns)]
+      t0 <- s$A1 + log(1 - L1 / linf) / k
+    }
+    if (s$est_Mm) M_v <- s$M_vF * exp(log_dM * s$male_row)
+    cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
       PL <- stats::setNames(lapply(s$taus, function(t)
@@ -544,8 +573,14 @@ flacc_objective <- function(data, settings, s) {
     # growth priors (around the input values)
     nll_g <- 0 * R0
     pen <- function(x, mu, sd) if (is.null(sd)) 0 else -sum(RTMB::dnorm(x, mu, rep_len(sd, ns), TRUE))
-    if ("linf" %in% settings$est_growth) nll_g <- nll_g + pen(log_linf, log(g0$linf), settings$linf.sd)
-    if ("k" %in% settings$est_growth) nll_g <- nll_g + pen(log_k, log(g0$k), settings$k.sd)
+    gmu <- flacc_growth_pars(g0$linf, g0$k, g0$t0, s)   # input values on the parameter scale (offsets for males)
+    if ("linf" %in% settings$est_growth) nll_g <- nll_g + pen(log_linf, gmu$log_linf, settings$linf.sd)
+    if ("k" %in% settings$est_growth) nll_g <- nll_g + pen(log_k, gmu$log_k, settings$k.sd)
+    if ("L1" %in% settings$est_growth && !is.null(settings$L1.sd)) {
+      iL <- if (s$L1_shared) 1 else seq_len(ns)
+      nll_g <- nll_g - sum(RTMB::dnorm(log_L1[iL], log(s$L1_in[iL]), rep_len(settings$L1.sd, length(iL)), TRUE))
+    }
+    if (s$est_Mm && !is.null(settings$Mm.sd)) nll_g <- nll_g - RTMB::dnorm(log_dM, s$dM0, settings$Mm.sd, TRUE)
     if ("t0" %in% settings$est_growth) nll_g <- nll_g + pen(t0, g0$t0, settings$t0.sd)
     if ("cvl" %in% settings$est_growth) nll_g <- nll_g + pen(log_cvl, log(g0$cv), settings$cvl.sd)
     if ("cvl_old" %in% settings$est_growth) nll_g <- nll_g + pen(log_cvl2, log(g0$cv2), settings$cvl.sd)
@@ -585,6 +620,8 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl); RTMB::REPORT(cvl2)
+    L1 <- vb_t0_to_L1(linf, k, t0, s$A1); RTMB::REPORT(L1)
+    Mm_mult <- exp(log_dM); RTMB::REPORT(Mm_mult)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
     h_eq <- srf(0.2 * SSB0, R0, SSB0) / R0; RTMB::REPORT(h_eq)
@@ -656,10 +693,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
   if (s$ntv == 0) map$sel_dev <- factor(NA)
-  for (gp in c("linf", "k", "t0", "cvl", "cvl_old")) {
+  for (gp in c("linf", "k", "t0", "L1", "cvl", "cvl_old")) {
     nm <- switch(gp, t0 = "t0", cvl_old = "log_cvl2", paste0("log_", gp))
     if (!gp %in% settings$est_growth || (gp == "cvl_old" && !s$two_cv)) map[[nm]] <- factor(rep(NA, s$ns))
   }
+  if ("L1" %in% settings$est_growth && s$L1_shared && is.null(map_user$log_L1)) map$log_L1 <- factor(rep(1, s$ns))
+  if (!s$est_Mm) map$log_dM <- factor(NA)
   if (s$nv > 0) {
     est <- rep_len(settings$sdi.est, s$nv)
     map$log_sdi <- factor(ifelse(est, seq_len(s$nv), NA))
@@ -736,6 +775,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
   fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user, control = control, newton = newton, se = se)
+  if (isTRUE(fit$setup$est_Mm) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)
   # parameters held at a bound with the gradient pointing out of the box are at a constrained optimum
   gr <- as.numeric(obj$gr(opt$par)); ab <- (opt$par <= lo + 1e-8 & gr > 0) | (opt$par >= hi - 1e-8 & gr < 0)

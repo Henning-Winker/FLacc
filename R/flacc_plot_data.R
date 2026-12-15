@@ -74,6 +74,8 @@ flacc_ss3d <- function(x) {
 #'   numbers (dashed line; `NULL`: none) (`plot_sexratio_ss3d_flacc()`).
 #' @param obs_cells expected sex ratio summed only over the year and length cells with sexed observations, so it
 #'   is comparable with the observed (`plot_sexratio_ss3d_flacc()`).
+#' @param min_n_exp no expected sex ratio at lengths (or in years) with fewer sexed fish observed, pooled over years
+#'   (or lengths) (`plot_sexratio_ss3d_flacc()`; with `obs_cells`).
 #' @return A ggplot.
 #' @name plot_data_flacc
 #' @export
@@ -99,7 +101,7 @@ plot_ridges_flacc <- function(x, lhpar = NULL, ...) {
 
 #' @rdname plot_data_flacc
 #' @export
-plot_sexratio_ss3d_flacc <- function(x, type = c("len", "year"), smooth_df = NULL, obs_cells = TRUE, ...) {
+plot_sexratio_ss3d_flacc <- function(x, type = c("len", "year"), smooth_df = NULL, obs_cells = TRUE, min_n_exp = 1, ...) {
   type <- match.arg(type); o <- flacc_ss3d(x); ex <- o$lencomp_exp
   sexed <- names(o$lencomp)[vapply(o$lencomp, function(q) all(c("F", "M") %in% dimnames(q)$unit), TRUE)]
   if (!is.null(ex) && obs_cells) for (g in intersect(sexed, names(ex))) {   # expected only where sexed fish were observed
@@ -109,6 +111,11 @@ plot_sexratio_ss3d_flacc <- function(x, type = c("len", "year"), smooth_df = NUL
     ri <- match(dn[[1]], rownames(tot)); ci <- match(dn[[2]], colnames(tot))
     keep <- outer(ri, ci, function(r, k) !is.na(r) & !is.na(k)); keep[keep] <- tot[cbind(ri[row(keep)[keep]], ci[col(keep)[keep]])] > 0
     keep[is.na(keep)] <- FALSE
+    if (!is.null(min_n_exp) && min_n_exp > 0) {   # no expected value where (pooled) fewer than min_n_exp sexed fish were seen
+      tk <- tot[cbind(ifelse(is.na(ri[row(keep)]), 1, ri[row(keep)]), ifelse(is.na(ci[col(keep)]), 1, ci[col(keep)]))] * keep
+      tk <- matrix(tk, nrow(keep))
+      if (type == "len") keep[rowSums(tk) < min_n_exp, ] <- FALSE else keep[, colSums(tk) < min_n_exp] <- FALSE
+    }
     for (u in intersect(c("F", "M"), dn[[3]])) for (s in seq_len(dim(eq)[4])) for (a in seq_len(dim(eq)[5])) for (i in seq_len(dim(eq)[6])) {
       m <- eq@.Data[, , u, s, a, i]; m[!keep] <- NA; eq@.Data[, , u, s, a, i] <- m }
     ex[[g]] <- eq

@@ -113,3 +113,53 @@ pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau, cv2 = cv, cvp = NULL)
   RTMB::matrix(RTMB::pnorm(rep(ub, each = nr), rep(mu, nl), rep(sd, nl)) -
          RTMB::pnorm(rep(lb, each = nr), rep(mu, nl), rep(sd, nl)), nr, nl)
 }
+
+#' Convert between the t0 and L1 forms of the von Bertalanffy growth function
+#'
+#' FLacc and FLicc use L(a) = Linf (1 - exp(-k (a - t0))); Stock Synthesis uses the length L1 at a
+#' reference age A1 (`Growth_Age_for_L1`): L(a) = Linf + (L1 - Linf) exp(-k (a - A1)). The two are the
+#' same curve when L1 = L(A1), i.e. t0 = A1 + log(1 - L1 / Linf) / k. Vectorised (e.g. by sex).
+#' (SS3's linear growth below A1 is not reproduced: FLacc uses the curve at all ages.)
+#' @param linf asymptotic length.
+#' @param k growth rate (per year).
+#' @param t0 age at length zero.
+#' @param L1 length at age `A1`.
+#' @param A1 reference age of L1.
+#' @return `vb_t0_to_L1()`: L1; `vb_L1_to_t0()`: t0.
+#' @examples
+#' L1 <- vb_t0_to_L1(linf = 78.2, k = 0.12, t0 = 0.29, A1 = 0.5)
+#' vb_L1_to_t0(78.2, 0.12, L1, A1 = 0.5)   # 0.29
+#' # a shared L1 gives males their own t0:
+#' vb_L1_to_t0(linf = c(78.2, 56.5), k = c(0.12, 0.147), L1 = L1, A1 = 0.5)
+#' @export
+vb_t0_to_L1 <- function(linf, k, t0, A1) linf * (1 - exp(-k * (A1 - t0)))
+
+#' @rdname vb_t0_to_L1
+#' @export
+vb_L1_to_t0 <- function(linf, k, L1, A1) {
+  if (any(L1 >= linf)) stop("L1 must be below Linf")
+  A1 + log(1 - L1 / linf) / k
+}
+
+#' Growth values on the FLacc parameter scale
+#'
+#' Turns Linf, k and t0 by sex into FLacc's growth parameters for given settings: log Linf and log k,
+#' as male offsets from the females' when `sex_offset` is on (male = female x exp(offset)), and log L1
+#' at `A1` (for `growth_param = "L1"`). Used for start values and priors, and to start a model with a
+#' different growth form from another fit's estimates (`fit$report$linf`, `$k`, `$t0`).
+#' @param linf,k,t0 values (one per sex).
+#' @param x a [flacc_settings()] list or FLacc setup (supplies `sex_offset` and A1), optional.
+#' @param sex_offset male parameters as log offsets from the females'.
+#' @param A1 reference age of L1 (default: `x$A1`, else `x$growth_A1`, else `x$cvl_ages[1]`, else 1).
+#' @param L1_shared one L1 for both sexes (the females').
+#' @return list with `log_linf`, `log_k`, `t0`, `log_L1`.
+#' @export
+flacc_growth_pars <- function(linf, k, t0, x = NULL, sex_offset = isTRUE(x$sex_offset), A1 = NULL,
+                              L1_shared = isTRUE(x$L1_shared %||% TRUE)) {
+  A1 <- A1 %||% x$A1 %||% x$growth_A1 %||% x$cvl_ages[1] %||% 1
+  so <- isTRUE(sex_offset) && length(linf) == 2
+  ll <- log(linf); lk <- log(k)
+  if (so) { ll <- c(ll[1], ll[2] - ll[1]); lk <- c(lk[1], lk[2] - lk[1]) }
+  lL1 <- log(vb_t0_to_L1(linf, k, t0, A1)); if (L1_shared) lL1[] <- lL1[1]
+  list(log_linf = ll, log_k = lk, t0 = t0, log_L1 = lL1)
+}
