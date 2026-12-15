@@ -102,6 +102,12 @@
 #' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
 #'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
 #'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
+#' * `M_lorenzen` (NULL): Lorenzen-type M from the model's own growth, M(a) = Mref x (L(a) / Lref)^-c with L(a) the
+#'   mid-year length at age by sex (so M follows estimated growth). A list: `age_ref` (3) and `sex_ref` (1) of the
+#'   anchor, where Mref = the input M at that age and sex (or `Mref`) and Lref = that sex's mid-year length at that
+#'   age; `c` (1, Lorenzen; 0 = constant); `est_c` (FALSE) to estimate c, with optional log-normal prior SD `c.sd`
+#'   around `c`; `ages` (default 1 to the plus group) to which it applies, other ages keep their input M (e.g.
+#'   `ages = 1:2` for young fish only). The report gives `M_v` and `cM`.
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
 #' **Stock-recruitment**
@@ -171,7 +177,7 @@ flacc_settings <- function(...) {
   d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
-            est_Mm = FALSE, Mm.sd = NULL,
+            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,

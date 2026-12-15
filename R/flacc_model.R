@@ -139,6 +139,15 @@ flacc_setup <- function(data, settings) {
   if (isTRUE(settings$est_Mm) && ns != 2) stop("est_Mm needs two sexes")
   M_vF <- rep(bs[[1]]$M_a, ng * ns); male_row <- rep(c(0, if (ns == 2) 1), each = na * ng)
   dM0 <- if (ns == 2) log(mean(bs[[2]]$M_a) / mean(bs[[1]]$M_a)) else 0
+  # Lorenzen-type M from the model's growth: M = Mref x (L / Lref)^-c at mid-year length, anchored at one sex and age
+  ml <- settings$M_lorenzen
+  lor <- !is.null(ml) && !isFALSE(ml)
+  if (lor) {
+    ml <- utils::modifyList(list(age_ref = 3, sex_ref = 1, c = 1, est_c = FALSE, c.sd = NULL, ages = NULL), as.list(ml))
+    lor_ages <- ml$ages %||% 1:(na - 1)
+    lor_on <- as.numeric((row_age - 1) %in% lor_ages)
+    lor_Mref <- ml$Mref %||% bs[[min(ml$sex_ref, ns)]]$M_a[ml$age_ref + 1]
+  }
   # index groups and SEs (JABBA3 conventions)
   ni <- length(data$indices)
   sets.q <- settings$sets.q %||% seq_len(ni); sets.var <- settings$sets.var %||% seq_len(ni)
@@ -225,6 +234,8 @@ flacc_setup <- function(data, settings) {
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
        gp_L1 = gp_L1, A1 = A1, L1_in = L1_in, L1_shared = L1_shared, sex_offset = sex_offset,
        est_Mm = est_Mm, M_vF = M_vF, male_row = male_row, dM0 = dM0,
+       lor = lor, lor_on = if (lor) lor_on, lor_age = if (lor) ml$age_ref, lor_sex = if (lor) min(ml$sex_ref, ns),
+       lor_Mref = if (lor) lor_Mref, lor_c = if (lor) ml$c, lor_est = lor && isTRUE(ml$est_c), lor_csd = if (lor) ml$c.sd,
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age,
        ind = ind, Asex = Asex, sexes = sx_names,
@@ -256,7 +267,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
        log_k = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_k, t0 = gv("t0"),
-       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0,
+       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_cM = log(s$lor_c %||% 1),
        log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
 
@@ -316,6 +327,12 @@ flacc_objective <- function(data, settings, s) {
       t0 <- s$A1 + log(1 - L1 / linf) / k
     }
     if (s$est_Mm) M_v <- s$M_vF * exp(log_dM * s$male_row)
+    if (s$lor) {           # Lorenzen M at mid-year length, ages in lor_on; other ages keep M_v
+      rsx <- s$row_sex; La <- linf[rsx] * (1 - exp(-k[rsx] * (s$row_age - 0.5 - t0[rsx])))
+      sr <- s$lor_sex; Lref <- linf[sr] * (1 - exp(-k[sr] * (s$lor_age + 0.5 - t0[sr])))
+      Ml <- s$lor_Mref * exp(-exp(log_cM) * log(La / Lref))
+      M_v <- M_v * (1 - s$lor_on) + Ml * s$lor_on
+    }
     cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
@@ -584,6 +601,8 @@ flacc_objective <- function(data, settings, s) {
       nll_g <- nll_g - sum(RTMB::dnorm(log_L1[iL], log(s$L1_in[iL]), rep_len(settings$L1.sd, length(iL)), TRUE))
     }
     if (s$est_Mm && !is.null(settings$Mm.sd)) nll_g <- nll_g - RTMB::dnorm(log_dM, s$dM0, settings$Mm.sd, TRUE)
+    if (s$lor_est && !is.null(s$lor_csd)) nll_g <- nll_g - RTMB::dnorm(log_cM, log(s$lor_c), s$lor_csd, TRUE)
+    cM <- exp(log_cM); RTMB::REPORT(cM)
     if ("t0" %in% settings$est_growth) nll_g <- nll_g + pen(t0, g0$t0, settings$t0.sd)
     if ("cvl" %in% settings$est_growth) nll_g <- nll_g + pen(log_cvl, log(g0$cv), settings$cvl.sd)
     if ("cvl_old" %in% settings$est_growth) nll_g <- nll_g + pen(log_cvl2, log(g0$cv2), settings$cvl.sd)
@@ -707,6 +726,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   if ("L1" %in% settings$est_growth && s$L1_shared && is.null(map_user$log_L1)) map$log_L1 <- factor(rep(1, s$ns))
   if (!s$est_Mm) map$log_dM <- factor(NA)
+  if (!isTRUE(s$lor_est)) map$log_cM <- factor(NA)
   if (s$nv > 0) {
     est <- rep_len(settings$sdi.est, s$nv)
     map$log_sdi <- factor(ifelse(est, seq_len(s$nv), NA))
@@ -783,7 +803,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
   fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user, control = control, newton = newton, se = se)
-  if (isTRUE(fit$setup$est_Mm) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
+  if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$lor)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
