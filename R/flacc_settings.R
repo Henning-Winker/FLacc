@@ -48,8 +48,12 @@
 #'   recruitment and SSB0 scale together, steepness and the slope at the origin unchanged:
 #'   R = m BH(SSB / m)) or `"alpha"` (the whole curve scales: R = m BH(SSB)).
 #'   `rec_regime.sd` (NULL): optional N(0, sd) penalty on the log multipliers (shrinks towards no
-#'   shift). Reference points and SSB0 refer to the baseline regime; the report gives `rmult` and
-#'   `rmult_y` (multiplier by year), so SSB0 of the current regime is SSB0 x `rmult_y` (type "R0").
+#'   shift). With type "R0" this is SS3's time-varying R0 (a block on `SR_LN(R0)`): SSB0 changes with
+#'   the regime (report `SSB0_y`, `R0_y`), and status and reference points refer to the regime set by
+#'   `rec_regime_ref`: `"last"` (default; the regime of the last year, as SS3's benchmark years for the
+#'   SR parameters), `"first"` (baseline) or a year. The reported `SSB0` and `R0` are then those of that
+#'   regime (baseline values in `SSB0_base`, `R0_base`). With type "alpha" SSB0 and the reference points
+#'   stay at the baseline. The report gives `rmult` and `rmult_y` (multiplier by year).
 #'
 #' **Variance adjustments (Stock Synthesis `var_adj`)**
 #' * `var_adj`: list with named vectors `index` (added to the input SE of each log index), `lfd`
@@ -172,7 +176,7 @@ flacc_settings <- function(...) {
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
-            bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, var_adj = NULL,
+            bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
             nseason = 1, season_F = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),

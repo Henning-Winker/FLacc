@@ -172,3 +172,19 @@ plot_compare_flacc <- function(x, type = c("B/Btgt", "F/Ftgt", "Rec", "Catch"), 
 plot_indices_flacc <- function(x, ...) {
   o <- flacc_ss3d(x); ss3diags2::ss3plot_indices(o$indices, fit = o$indices_exp, ...)
 }
+
+#' One-page summary of an FLacc fit (ss3diags2 `ss3plot()`)
+#'
+#' The ss3diags2 summary panel for an FLacc fit, as for SS3: SSB with indices scaled to SSB, F,
+#' catch, B/Btgt, F/Ftgt, Kobe (MVLN draws), stock-recruitment, recruitment deviations and the
+#' surplus-production phase plot. The fit goes through [flacc2ss3rep()]; an SS3-style report
+#' (`r4ss::SS_output()` list or [flacc2ss3rep()] output) is used as it is.
+#' @param x a `flacc_fit`, or an SS3-style report.
+#' @param ... passed to `ss3diags2::ss3plot()` (e.g. `iters`, `indices`, `legend`).
+#' @return a patchwork of ggplots.
+#' @export
+flaccplot <- function(x, ...) {
+  if (!requireNamespace("ss3diags2", quietly = TRUE)) stop("flaccplot() needs ss3diags2 (github.com/Henning-Winker/ss3diags2)")
+  rp <- if (inherits(x, "flacc_fit") || (!is.null(x$report) && !is.null(x$data))) flacc2ss3rep(x) else x
+  ss3diags2::ss3plot(rp, ...)
+}

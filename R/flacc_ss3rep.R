@@ -191,12 +191,15 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
                      Parm_StDev = if (!is.null(sdp) && nrow(sdp) == length(est)) sdp[, 2] else NA_real_, Phase = 1,
                      Min = -Inf, Max = Inf, stringsAsFactors = FALSE)
   rd <- pl$rdev; on <- s$rec_on
+  rd_sd <- pars$Parm_StDev[grepl("^rdev", pars$Label)]; if (length(rd_sd) != sum(on)) rd_sd <- rep(NA_real_, sum(on))
   pars <- rbind(pars[!grepl("^rdev", pars$Label), ],
                 data.frame(Label = c("SR_LN(R0)", if (identical(fit$settings$sr, "hockey")) "SR_hockey_bp" else "SR_BH_steep", "SR_sigmaR"),
                            Value = c(log(r$R0), if (identical(fit$settings$sr, "hockey")) r$bp else r$h, r$sigR), Parm_StDev = NA_real_,
                            Phase = c(1, if (isTRUE(fit$settings$est_h)) 1 else -1, if (isTRUE(fit$settings$est_sigR)) 1 else -1), Min = -Inf, Max = Inf),
-                data.frame(Label = paste0("Main_RecrDev_", yrs[on]), Value = rd[on], Parm_StDev = NA_real_, Phase = 1, Min = -10, Max = 10))
+                data.frame(Label = paste0("Main_RecrDev_", yrs[on]), Value = rd[on], Parm_StDev = rd_sd, Phase = 1, Min = -10, Max = 10))
   rownames(pars) <- pars$Label
+  recruitpars <- pars[grepl("RecrDev", pars$Label), ]
+  recruitpars$type <- sub("_[0-9]+$", "", recruitpars$Label); recruitpars$Yr <- as.numeric(sub(".*_", "", recruitpars$Label))
   rp_btarg <- 0.4
   # exploitation (Fbar and apical F by fleet), equilibrium yield curve, growth parameters, recruitment
   exploitation <- data.frame(Yr = yrs, Seas = 1, Seas_dur = 1, annual_F = fb$Fbar, check.names = FALSE)
@@ -232,7 +235,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
     cpue = cpue, lendbase = ld %||% data.frame(), ghostlendbase = ghost, agedbase = aged %||% data.frame(),
     condbase = cond %||% data.frame(), sizedbase = data.frame(), ghostagedbase = data.frame(), ghostcondbase = data.frame(),
     catch = catch, timeseries = ts, derived_quants = dq, CoVar = cov_tab, sizeselex = sizeselex, endgrowth = endgrowth,
-    parameters = pars, recruitpars = pars[grepl("RecrDev", pars$Label), ], sigma_R_in = r$sigR, SRRtype = if (identical(fit$settings$sr, "hockey")) 8 else 3,
+    parameters = pars, recruitpars = recruitpars, sigma_R_in = r$sigR, SRRtype = if (identical(fit$settings$sr, "hockey")) 8 else 3,
     Length_comp_error_controls = data.frame(Fleet = ft$id, CompError = if (identical(fit$settings$obs_model, "dm")) 1 else 0),
     flacc_refpts = rp, flacc_fbar = fb),
     class = c("flacc_ss3rep", "list"))

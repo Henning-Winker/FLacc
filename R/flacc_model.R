@@ -193,6 +193,9 @@ flacc_setup <- function(data, settings) {
   # recruitment regimes: index of the regime of each year (1 = baseline)
   rr <- settings$rec_regimes
   reg_y <- if (is.null(rr)) rep(1L, length(data$years)) else 1L + findInterval(data$years, sort(rr))
+  rref <- settings$rec_regime_ref %||% "last"
+  reg_ref <- if (identical(rref, "last")) reg_y[length(reg_y)] else if (identical(rref, "first")) 1L else
+    1L + findInterval(as.numeric(rref), sort(rr))
   hp <- settings$h.prior
   h_logitsd <- if (!is.null(settings$h.logitsd)) settings$h.logitsd else if (length(hp) >= 2 && is.finite(hp[2]))
     h_cv_to_logitsd(hp[1], hp[2], settings$h.bounds) else 1.4
@@ -213,7 +216,7 @@ flacc_setup <- function(data, settings) {
                     keep_last = (x$link %||% 23) > 20, scale = x$scale %||% (if (k == 1) "natural" else "packed"))
     ntv <- ntv + length(yi)
   }
-  list(nse = nse, spri = spri, reg_y = reg_y, tv = tv, ntv = ntv, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
+  list(nse = nse, spri = spri, reg_y = reg_y, reg_ref = reg_ref, tv = tv, ntv = ntv, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
@@ -611,6 +614,11 @@ flacc_objective <- function(data, settings, s) {
     nll_s <- nll_s + nll_seldev
     nll <- nll_c + nll_F + nll_l + nll_a + nll_aa + nll_i + nll_g + nll_r + nll_s
     rmult_y <- rmult[s$reg_y]; RTMB::REPORT(rmult); RTMB::REPORT(rmult_y)
+    # SS3 time-varying R0: unfished SSB and R by year and of the reference regime (type "R0")
+    m_ref <- if (rtype == "R0") rmult[s$reg_ref] else rmult[1]
+    SSB0_y <- SSB0 * (if (rtype == "R0") rmult_y else rmult_y * 0 + 1); R0_y <- R0 * (if (rtype == "R0") rmult_y else rmult_y * 0 + 1)
+    SSB0_ref <- SSB0 * m_ref; R0_ref <- R0 * m_ref
+    RTMB::REPORT(SSB0_y); RTMB::REPORT(R0_y); RTMB::REPORT(SSB0_ref); RTMB::REPORT(R0_ref)
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM); RTMB::REPORT(Ealk); RTMB::REPORT(Ecaa)
     # selectivity reported at the end year (reference points, forecasts); by year for time-varying gears
@@ -625,7 +633,7 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
     h_eq <- srf(0.2 * SSB0, R0, SSB0) / R0; RTMB::REPORT(h_eq)
-    log_SSB <- log(SSB); log_dep <- log(SSB / SSB0); log_R <- log(R); log_F <- log(Ftot)
+    log_SSB <- log(SSB); log_dep <- log(SSB / SSB0_ref); log_R <- log(R); log_F <- log(Ftot)
     RTMB::ADREPORT(log_SSB); RTMB::ADREPORT(log_dep); RTMB::ADREPORT(log_R); RTMB::ADREPORT(log_F)
     nll
   }
@@ -776,6 +784,10 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                    class = "flacc_fit")
   fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user, control = control, newton = newton, se = se)
   if (isTRUE(fit$setup$est_Mm) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
+  if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
+    fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
+    fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
+  }
   fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)
   # parameters held at a bound with the gradient pointing out of the box are at a constrained optimum
   gr <- as.numeric(obj$gr(opt$par)); ab <- (opt$par <= lo + 1e-8 & gr > 0) | (opt$par >= hi - 1e-8 & gr < 0)
