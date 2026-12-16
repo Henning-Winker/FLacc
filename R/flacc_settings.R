@@ -102,6 +102,9 @@
 #' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
 #'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
 #'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
+#' * `rp` (NULL): Richards (Schnute) growth shape by sex, L(a) = Linf (1 - exp(-k (a - t0)))^rp (1 = von Bertalanffy,
+#'   > 1 sigmoid: slow early growth, fast at intermediate sizes, as SS3's Richards/Schnute growth); add `"rp"` to
+#'   `est_growth` to estimate it, with an optional log-normal prior SD `rp.sd`.
 #' * `k_change` (NULL): two-phase growth, as SS3's age-specific K: from age `age` on the growth rate is
 #'   k x kmult, with the same Linf and continuous length, L(a) = Linf + (L(age) - Linf) exp(-k kmult (a - age)).
 #'   `list(age = 2.5, sex = 2)` (sexes it applies to; default all), `kmult` (start, 1), `est` (TRUE) and an optional
@@ -185,7 +188,7 @@ flacc_settings <- function(...) {
   d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
-            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL,
+            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
@@ -218,7 +221,7 @@ flacc_settings <- function(...) {
     if (!lk %in% c(3, 23)) stop("sel_tv (", g, "): only the random walk (link 3 or 23) is implemented")
   }
   s$growth_param <- match.arg(s$growth_param, c("t0", "L1"))
-  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "L1", "cvl", "cvl_old"))
+  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "L1", "cvl", "cvl_old", "rp"))
   if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
   if (s$growth_param == "L1" && "t0" %in% s$est_growth) stop("growth_param = 'L1': estimate 'L1', not 't0' (t0 is derived)")
   if (s$growth_param == "t0" && "L1" %in% s$est_growth) stop("est_growth 'L1' needs growth_param = 'L1'")

@@ -84,7 +84,7 @@ flacc_setup <- function(data, settings) {
   # two-phase growth: growth rate k2 = k x kmult from age k_change$age on, for the sexes in k_change$sex
   kch <- settings$k_change
   a2 <- rep(Inf, ns); if (!is.null(kch)) a2[kch$sex %||% seq_len(ns)] <- kch$age
-  est_growth <- length(settings$est_growth) > 0 || !is.null(kch)
+  est_growth <- length(settings$est_growth) > 0 || !is.null(kch) || !is.null(settings$rp)
   P <- tP <- NULL
   if (!est_growth) {
     P <- stats::setNames(lapply(taus, function(t) pla_sex(data$LB, ages, gtgs, growth0, t, cvp)), key(taus))
@@ -240,6 +240,8 @@ flacc_setup <- function(data, settings) {
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
        rho = rho, zn = zn, key = key, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp, a2 = a2,
+       use_rp = !is.null(settings$rp) || "rp" %in% settings$est_growth,
+       rp_sign = rep_len(sign(settings$rp %||% 1), ns),
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
        gp_L1 = gp_L1, A1 = A1, L1_in = L1_in, L1_shared = L1_shared, sex_offset = sex_offset,
        est_Mm = est_Mm, M_vF = M_vF, male_row = male_row, dM0 = dM0,
@@ -276,7 +278,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
        log_k = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_k, t0 = gv("t0"),
-       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1),
+       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1), log_rp = log(abs(rep_len(settings$rp %||% 1, s$ns))),
        log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
 
@@ -337,12 +339,13 @@ flacc_objective <- function(data, settings, s) {
     }
     k2 <- k * exp(log_kmult)    # growth rate after the k_change age (two-phase growth; unused without k_change)
     l2m <- exp(log_l2mult) + 0 * k; linf2 <- linf * l2m   # second asymptote (= linf unless estimated)
+    rp <- if (s$use_rp) s$rp_sign * exp(log_rp) else NULL     # Richards shape (NULL: von Bertalanffy); sign fixed
     if (s$est_Mm) M_v <- s$M_vF * exp(log_dM * s$male_row)
     if (s$lor) {           # Lorenzen M at mid-year length, ages in lor_on; other ages keep M_v
-      rsx <- s$row_sex; La <- vb_mu(s$row_age - 0.5, linf[rsx], k[rsx], t0[rsx], k2[rsx], s$a2[rsx], linf2[rsx])
+      rsx <- s$row_sex; La <- vb_mu(s$row_age - 0.5, linf[rsx], k[rsx], t0[rsx], k2[rsx], s$a2[rsx], linf2[rsx], if (is.null(rp)) NULL else rp[rsx], s$rp_sign[rsx])
       sr <- if (s$lor_sex == 0) rsx else rep(s$lor_sex, length(rsx))   # anchor: own sex or one sex
       Lref <- 0 * La                                                    # mean mid-year length over the anchor ages
-      for (aa in s$lor_age) Lref <- Lref + vb_mu(rep(aa + 0.5, length(sr)), linf[sr], k[sr], t0[sr], k2[sr], s$a2[sr], linf2[sr])
+      for (aa in s$lor_age) Lref <- Lref + vb_mu(rep(aa + 0.5, length(sr)), linf[sr], k[sr], t0[sr], k2[sr], s$a2[sr], linf2[sr], if (is.null(rp)) NULL else rp[sr], s$rp_sign[sr])
       Lref <- Lref / length(s$lor_age)
       Mr <- if (s$lor_sex == 0) s$lor_Mref[rsx] else s$lor_Mref
       Ml <- Mr * exp(-exp(log_cM) * log(La / Lref))
@@ -353,7 +356,7 @@ flacc_objective <- function(data, settings, s) {
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
       PL <- stats::setNames(lapply(s$taus, function(t)
-        pla_ad(data$LB, b$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m)), s$key(s$taus))
+        pla_ad(data$LB, b$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m, rp, s$rp_sign)), s$key(s$taus))
       tPL <- lapply(PL, t)
       bio <- s$bio_rows(PL[[s$key(0)]], PL[[s$key(0.5)]])
       wt_v <- bio$wt; cwt_v <- bio$cwt; mat_v <- bio$mat
@@ -627,6 +630,7 @@ flacc_objective <- function(data, settings, s) {
       nll_g <- nll_g - sum(RTMB::dnorm(log_L1[iL], log(s$L1_in[iL]), rep_len(settings$L1.sd, length(iL)), TRUE))
     }
     if (s$est_Mm && !is.null(settings$Mm.sd)) nll_g <- nll_g - RTMB::dnorm(log_dM, s$dM0, settings$Mm.sd, TRUE)
+    if ("rp" %in% settings$est_growth && !is.null(settings$rp.sd)) nll_g <- nll_g - sum(RTMB::dnorm(log_rp, log(abs(rep_len(settings$rp %||% 1, s$ns))), settings$rp.sd, TRUE))
     if (!is.null(settings$k_change$kmult.sd)) nll_g <- nll_g - RTMB::dnorm(log_kmult, log(settings$k_change$kmult %||% 1), settings$k_change$kmult.sd, TRUE)
     if (s$lor_est && !is.null(s$lor_csd)) nll_g <- nll_g - RTMB::dnorm(log_cM, log(s$lor_c), s$lor_csd, TRUE)
     cM <- exp(log_cM); RTMB::REPORT(cM)
@@ -676,7 +680,7 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl); RTMB::REPORT(cvl2)
     L1 <- vb_t0_to_L1(linf, k, t0, s$A1); RTMB::REPORT(L1)
     Mm_mult <- exp(log_dM); RTMB::REPORT(Mm_mult)
-    kmult <- exp(log_kmult); a2 <- s$a2; RTMB::REPORT(kmult); RTMB::REPORT(k2); RTMB::REPORT(a2); RTMB::REPORT(linf2)
+    kmult <- exp(log_kmult); a2 <- s$a2; RTMB::REPORT(kmult); RTMB::REPORT(k2); RTMB::REPORT(a2); RTMB::REPORT(linf2); rp_rep <- s$rp_sign * exp(log_rp); RTMB::REPORT(rp_rep)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
     h_eq <- srf(0.2 * SSB0, R0, SSB0) / R0; RTMB::REPORT(h_eq)
@@ -756,6 +760,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (!s$est_Mm) map$log_dM <- factor(NA)
   if (is.null(settings$k_change) || isFALSE(settings$k_change$est)) map$log_kmult <- factor(NA)
   if (!isTRUE(settings$k_change$est_linf2)) map$log_l2mult <- factor(NA)
+  if (!"rp" %in% settings$est_growth) map$log_rp <- factor(rep(NA, s$ns))
   if (!isTRUE(s$lor_est)) map$log_cM <- factor(NA)
   if (s$nv > 0) {
     est <- rep_len(settings$sdi.est, s$nv)
