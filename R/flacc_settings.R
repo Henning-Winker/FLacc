@@ -148,6 +148,8 @@
 #'     23 = the same, keeping the last value after the last year (SS3 21-25). Deviations are N(0, 1)
 #'     (SS3 dev_PH > 0, dev_autocorr 0). Only the random walk is implemented.
 #'   E.g. the SS3 hake OTB peak: `list(OTB = list(par = 1, years = c(2002, 2024), se = 1.5, link = 23))`.
+#'   Several parameters of one gear: an unnamed list of specs, e.g. a block from 2013 on all three parameters of a
+#'   double normal: `list(net = lapply(1:3, function(k) list(par = k, years = c(2013, 2013), se = 5, link = 23)))`.
 #'   Reference points, forecasts and the SS3-style report use the end-year selectivity.
 #'
 #' **F reporting and reference points**

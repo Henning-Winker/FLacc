@@ -216,16 +216,20 @@ flacc_setup <- function(data, settings) {
   bp_logitsd <- if (length(hsp) >= 2 && is.finite(hsp[2])) h_cv_to_logitsd(bp0, hsp[2], settings$hs.bounds) else 1.4
   # time-varying selectivity (SS3 parameter deviations, random walk): one deviation per gear and year in range
   tv <- list(); ntv <- 0
+  # a gear takes one spec, or an unnamed list of specs (several parameters, each with its own deviations)
   for (g in names(settings$sel_tv)) {
-    x <- settings$sel_tv[[g]]; j <- match(g, data$gears)
+    xs <- settings$sel_tv[[g]]; if (!is.null(names(xs))) xs <- list(xs)
+    j <- match(g, data$gears)
     if (is.na(j)) stop("sel_tv: unknown gear ", g)
-    yr <- x$years %||% range(data$years); yi <- which(data$years >= yr[1] & data$years <= yr[2])
-    if (!length(yi)) stop("sel_tv (", g, "): no years in range")
-    k <- x$par %||% 1
-    if (k < 1 || k > np[j]) stop("sel_tv (", g, "): par must be 1..", np[j])
-    tv[[g]] <- list(j = j, k = k, yi = yi, di = ntv + seq_along(yi), se = x$se %||% x$sd %||% 1,
-                    keep_last = (x$link %||% 23) > 20, scale = x$scale %||% (if (k == 1) "natural" else "packed"))
-    ntv <- ntv + length(yi)
+    for (x in xs) {
+      yr <- x$years %||% range(data$years); yi <- which(data$years >= yr[1] & data$years <= yr[2])
+      if (!length(yi)) stop("sel_tv (", g, "): no years in range")
+      k <- x$par %||% 1
+      if (k < 1 || k > np[j]) stop("sel_tv (", g, "): par must be 1..", np[j])
+      tv[[paste(g, k, sep = ".")]] <- list(j = j, k = k, yi = yi, di = ntv + seq_along(yi), se = x$se %||% x$sd %||% 1,
+                      keep_last = (x$link %||% 23) > 20, scale = x$scale %||% (if (k == 1) "natural" else "packed"))
+      ntv <- ntv + length(yi)
+    }
   }
   list(nse = nse, spri = spri, reg_y = reg_y, reg_ref = reg_ref, tv = tv, ntv = ntv, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
        rec_on = rec_on, badj = badj, n_init = n_init,
@@ -356,14 +360,24 @@ flacc_objective <- function(data, settings, s) {
       1e-6 + (1 - 1e-6) * sel_packed(data$Lmid, data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$Linf))
     # time-varying selectivity: random walk of one parameter (SS3 dev_link 3 / 23); sel_y[[j]][[y]] by year
     sel_y <- vector("list", length(data$gears))
-    for (tv in s$tv) {
-      j <- tv$j; p <- Sm[s$sel_start[j] + seq_len(s$sel_n[j])]; base <- p[tv$k]
-      d <- sel_dev[tv$di] * tv$se; cur <- 0 * base; out <- vector("list", s$ny)
+    tvj <- vapply(s$tv, `[[`, 0, "j")
+    for (j in unique(tvj)) {
+      p <- Sm[s$sel_start[j] + seq_len(s$sel_n[j])]
+      # random-walk path of each varying parameter of this gear, by year
+      paths <- lapply(s$tv[tvj == j], function(tv) {
+        d <- sel_dev[tv$di] * tv$se; cur <- 0 * p[tv$k]; pa <- vector("list", s$ny)
+        for (y in seq_len(s$ny)) {
+          m <- match(y, tv$yi)
+          if (!is.na(m)) cur <- cur + d[m] else if (y > max(tv$yi) && !tv$keep_last) cur <- 0 * p[tv$k]
+          pa[[y]] <- cur
+        }
+        list(k = tv$k, scale = tv$scale, pa = pa) })
+      out <- vector("list", s$ny)
       for (y in seq_len(s$ny)) {
-        m <- match(y, tv$yi)
-        if (!is.na(m)) cur <- cur + d[m] else if (y > max(tv$yi) && !tv$keep_last) cur <- 0 * base
-        pk <- if (tv$scale == "natural") log(softfloor(exp(base) * s$Linf + cur, 1e-3 * s$Linf, 1e-3 * s$Linf) / s$Linf) else base + cur
-        py <- c(p[seq_len(tv$k - 1)], pk, p[-seq_len(tv$k)])
+        py <- p
+        for (ph in paths) { k <- ph$k; base <- p[k]; cur <- ph$pa[[y]]
+          pk <- if (ph$scale == "natural") log(softfloor(exp(base) * s$Linf + cur, 1e-3 * s$Linf, 1e-3 * s$Linf) / s$Linf) else base + cur
+          py <- c(py[seq_len(k - 1)], pk, py[-seq_len(k)]) }
         out[[y]] <- 1e-6 + (1 - 1e-6) * sel_packed(data$Lmid, data$sel_fun[[j]], py, s$Linf)
       }
       sel_y[[j]] <- out
