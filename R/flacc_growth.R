@@ -54,26 +54,38 @@ flacc_timing <- function(timing = "continuous", nodes = 12) {
 # outside; pattern "length" interpolates in mean length at age (SS3 CV_Growth_Pattern 0), "age" in age
 # (pattern 1). `aa` = age at the time of the sample (age + tau). Smooth clamp, so it works for AD growth.
 # cvp = list(A = c(A1, A2), pattern); NULL or cv1 == cv2: constant CV.
-cv_at_age <- function(aa, linf, k, t0, cv1, cv2, cvp) {
+cv_at_age <- function(aa, linf, k, t0, cv1, cv2, cvp, k2 = NULL, a2 = Inf) {
   if (is.null(cvp)) return(cv1 + 0 * aa)
-  x <- function(a) if (identical(cvp$pattern, "age")) a + 0 * linf else linf * (1 - exp(-k * (a - t0)))
+  x <- function(a) if (identical(cvp$pattern, "age")) a + 0 * linf else vb_mu(a, linf, k, t0, k2, a2)
   w <- (x(aa) - x(cvp$A[1])) / (x(cvp$A[2]) - x(cvp$A[1]))
   sab <- function(v) sqrt(v * v + 1e-10)
   w <- 0.5 * (w + sab(w)); w <- 1 - 0.5 * ((1 - w) + sab(1 - w))
   cv1 + w * (cv2 - cv1)
 }
 
+# Mean length at age: von Bertalanffy, with an optional change of the growth rate at age a2 (two-phase
+# growth, as SS3's age-specific K): from a2 on L(a) = Linf2 + (L(a2) - Linf2) exp(-k2 (a - a2)), with Linf2 = Linf
+# unless a second asymptote is given (biphasic growth, e.g. slower growth after maturity); continuous in length. `a` and `a2` are constants (ages), the parameters may be AD.
+vb_mu <- function(a, linf, k, t0, k2 = NULL, a2 = Inf, linf2 = linf) {
+  L <- linf * (1 - exp(-k * (a - t0)))
+  if (is.null(k2) || !any(is.finite(a2))) return(L)
+  w <- as.numeric(a >= a2)                      # 0 where a2 is Inf (no change)
+  a2f <- ifelse(is.finite(a2), a2, 0)           # finite stand-in where w = 0
+  Ls <- linf * (1 - exp(-k * (a2f - t0)))
+  L * (1 - w) + (linf2 + (Ls - linf2) * exp(-k2 * pmax(a - a2f, 0))) * w
+}
+
 # Probability of length (bins with lower bounds LB; first open below, last open above) at age
 # a + tau for each growth group: matrix [(age, group), length], ages fastest. With cv2 and cvp, the CV
 # changes with age (cv_at_age()); the growth-group split (between / within) keeps its proportions.
-pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL) {
+pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, k2 = NULL, a2 = Inf, l2m = 1) {
   na <- length(ages); nl <- length(LB)
   out <- matrix(0, na * gtg$n, nl)
   ub <- c(LB[-1], Inf); lb <- c(-Inf, LB[-1])
-  f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp) / gtg$cv
+  f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp, k2, a2) / gtg$cv
   for (g in seq_len(gtg$n)) {
     linf_g <- linf * (1 + gtg$cv_between * f * gtg$z[g])
-    mu <- pmax(linf_g * (1 - exp(-k * (ages + tau - t0))), 1e-3)
+    mu <- pmax(vb_mu(ages + tau, linf_g, k, t0, k2, a2, linf_g * l2m), 1e-3)
     sd <- gtg$cv_res * f * mu
     rows <- (g - 1) * na + seq_len(na)
     out[rows, ] <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
@@ -87,23 +99,27 @@ pla_sex <- function(LB, ages, gtgs, growth, tau, cvp = NULL) {
   do.call(rbind, lapply(seq_along(growth), function(s) {
     g <- growth[[s]]
     pla_matrix(LB, ages, gtgs[[s]], g[["linf"]], g[["k"]], g[["t0"]], tau,
-               cv2 = if ("cv2" %in% names(g)) g[["cv2"]] else NULL, cvp = cvp)
+               cv2 = if ("cv2" %in% names(g)) g[["cv2"]] else NULL, cvp = cvp,
+               k2 = if ("k2" %in% names(g)) g[["k2"]] else NULL, a2 = if ("a2" %in% names(g)) g[["a2"]] else Inf,
+               l2m = if ("l2m" %in% names(g)) g[["l2m"]] else 1)
   }))
 }
 
 # AD version of pla_sex() for estimated growth: Linf, k, t0, CV (young) and CV old by sex are (AD) vectors
 # of length ns; z are the standardised group positions, rho = cv_res / cv (within-group share, fixed).
 # Infinite bin limits are replaced by large finite ones (pnorm at Inf has an undefined AD derivative).
-pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau, cv2 = cv, cvp = NULL) {
+pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau, cv2 = cv, cvp = NULL, k2 = NULL, a2 = rep(Inf, length(linf)),
+                   l2m = NULL) {
   "c" <- RTMB::ADoverload("c")
   na <- length(ages); ng <- length(z); nl <- length(LB)
   ub <- c(LB[-1], 1e6); lb <- c(-1e6, LB[-1])
   mu <- sd <- NULL
   for (s in seq_along(linf)) {
-    cva <- rep(cv_at_age(ages + tau, linf[s], k[s], t0[s], cv[s], cv2[s], cvp), ng)
+    k2s <- if (is.finite(a2[s])) k2[s] else NULL
+    cva <- rep(cv_at_age(ages + tau, linf[s], k[s], t0[s], cv[s], cv2[s], cvp, k2s, a2[s]), ng)
     cvb <- cva * sqrt(max(1 - rho^2, 0))
     linf_g <- linf[s] * (1 + cvb * rep(z, each = na))
-    m <- linf_g * (1 - exp(-k[s] * (rep(ages, ng) + tau - t0[s])))
+    m <- vb_mu(rep(ages, ng) + tau, linf_g, k[s], t0[s], k2s, a2[s], if (is.null(l2m)) linf_g else linf_g * l2m[s])
     m <- softfloor(m)                           # smooth floor at ~1e-3
     mu <- if (is.null(mu)) m else c(mu, m)
     sdv <- rho * cva * m

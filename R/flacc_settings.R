@@ -102,6 +102,12 @@
 #' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
 #'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
 #'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
+#' * `k_change` (NULL): two-phase growth, as SS3's age-specific K: from age `age` on the growth rate is
+#'   k x kmult, with the same Linf and continuous length, L(a) = Linf + (L(age) - Linf) exp(-k kmult (a - age)).
+#'   `list(age = 2.5, sex = 2)` (sexes it applies to; default all), `kmult` (start, 1), `est` (TRUE) and an optional
+#'   log-normal prior SD `kmult.sd` around `kmult`. E.g. males that grow like females to maturity, then slow down.
+#'   `est_linf2 = TRUE` adds a second asymptote after that age, Linf2 = Linf x l2mult (start `l2mult`, 1):
+#'   biphasic growth, L(a) = Linf2 + (L(age) - Linf2) exp(-k kmult (a - age)).
 #' * `M_lorenzen` (NULL): Lorenzen-type M from the model's own growth, M(a) = Mref x (L(a) / Lref)^-c with L(a) the
 #'   mid-year length at age by sex (so M follows estimated growth). A list: `age_ref` (3; several ages = their mean)
 #'   and `sex_ref` (1; `"own"` = each sex anchored at its own input M and length) of the anchor, where Mref = the mean
@@ -179,7 +185,7 @@ flacc_settings <- function(...) {
   d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
-            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL,
+            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
