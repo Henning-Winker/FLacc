@@ -171,14 +171,22 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   # growth by sex as fitted (estimated or input), CV young / old
   grw <- function(sx) {
     g0 <- fit$setup$growth0[[sx]]; rv <- function(nm, d) { v <- r[[nm]]; if (length(v) >= sx) as.numeric(v[sx]) else d }
-    list(linf = rv("linf", g0[["linf"]]), k = rv("k", g0[["k"]]), t0 = rv("t0", g0[["t0"]]), cv1 = rv("cvl", g0[["cv"]]),
+    G <- list(linf = rv("linf", g0[["linf"]]), k = rv("k", g0[["k"]]), t0 = rv("t0", g0[["t0"]]), cv1 = rv("cvl", g0[["cv"]]),
          cv2 = rv("cvl2", if ("cv2" %in% names(g0)) g0[["cv2"]] else g0[["cv"]]))
+    # two-phase (k_change) and Richards/Schnute shape as fitted; von Bertalanffy otherwise
+    G$k2 <- if (!is.null(r$k2) && length(r$k2) >= sx) as.numeric(r$k2[sx]) else NULL
+    G$a2 <- if (!is.null(r$a2) && length(r$a2) >= sx) as.numeric(r$a2[sx]) else Inf
+    G$linf2 <- if (!is.null(r$linf2) && length(r$linf2) >= sx) as.numeric(r$linf2[sx]) else G$linf
+    G$p <- if (isTRUE(s$use_rp) && length(r$rp_rep) >= sx) as.numeric(r$rp_rep[sx]) else NULL
+    G$ps <- if (!is.null(G$p)) sign(as.numeric(r$rp_rep[sx])) else 1
+    G$L <- function(a) as.numeric(vb_mu(a, G$linf, G$k, G$t0, G$k2, G$a2, G$linf2, G$p, G$ps))
+    G
   }
   endgrowth <- do.call(rbind, lapply(sexes, function(sx) {
     bs <- if (ns == 2) b$bs[[sx]] else b; G <- grw(sx)
-    La <- G$linf * (1 - exp(-G$k * (b$ages + 0.5 - G$t0))); Lb <- G$linf * (1 - exp(-G$k * (b$ages - G$t0)))
-    cvb <- cv_at_age(b$ages, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp)
-    cvm <- cv_at_age(b$ages + 0.5, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp)
+    La <- G$L(b$ages + 0.5); Lb <- G$L(b$ages)
+    cvb <- cv_at_age(b$ages, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp, G$k2, G$a2, G$linf2, G$p, G$ps)
+    cvm <- cv_at_age(b$ages + 0.5, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp, G$k2, G$a2, G$linf2, G$p, G$ps)
     data.frame(Seas = 1, Morph = sx, Sex = sx, int_Age = b$ages, Real_Age = b$ages + 0.5, Age_Beg = b$ages, Age_Mid = b$ages + 0.5,
                M = bs$M_a %||% rep(b$M %||% NA, length(b$ages)), Len_Beg = Lb, Len_Mid = La,
                SD_Beg = Lb * cvb, SD_Mid = La * cvm,
@@ -214,8 +222,8 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   }
   gp <- do.call(rbind, lapply(sexes, function(sx) {
     bs <- if (ns == 2) b$bs[[sx]] else b; G <- grw(sx); A <- fit$setup$cvp$A %||% c(0, max(b$ages))
-    data.frame(Count = 1, Yr = yrs[ny], Sex = sx, Platoon = 1, A1 = A[1], A2 = A[2], L_a_A1 = G$linf * (1 - exp(-G$k * (A[1] - G$t0))),
-               L_a_A2 = G$linf * (1 - exp(-G$k * (A[2] - G$t0))), K = G$k, A_a_L0 = G$t0, Linf = G$linf,
+    data.frame(Count = 1, Yr = yrs[ny], Sex = sx, Platoon = 1, A1 = A[1], A2 = A[2], L_a_A1 = G$L(A[1]),
+               L_a_A2 = G$L(A[2]), K = G$k, A_a_L0 = G$t0, Linf = G$linf,
                CVmin = G$cv1, CVmax = G$cv2,
                natM_amin = NA, natM_max = NA, M_age0 = NA, M_nages = NA, WtLen1 = bs$a %||% NA, WtLen2 = bs$b %||% NA,
                Mat1 = bs$L50 %||% NA, Mat2 = if (!is.null(bs$L50) && !is.null(bs$L95)) -log(19) / (bs$L95 - bs$L50) else NA)
