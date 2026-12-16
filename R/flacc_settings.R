@@ -48,8 +48,12 @@
 #'   recruitment and SSB0 scale together, steepness and the slope at the origin unchanged:
 #'   R = m BH(SSB / m)) or `"alpha"` (the whole curve scales: R = m BH(SSB)).
 #'   `rec_regime.sd` (NULL): optional N(0, sd) penalty on the log multipliers (shrinks towards no
-#'   shift). Reference points and SSB0 refer to the baseline regime; the report gives `rmult` and
-#'   `rmult_y` (multiplier by year), so SSB0 of the current regime is SSB0 x `rmult_y` (type "R0").
+#'   shift). With type "R0" this is SS3's time-varying R0 (a block on `SR_LN(R0)`): SSB0 changes with
+#'   the regime (report `SSB0_y`, `R0_y`), and status and reference points refer to the regime set by
+#'   `rec_regime_ref`: `"last"` (default; the regime of the last year, as SS3's benchmark years for the
+#'   SR parameters), `"first"` (baseline) or a year. The reported `SSB0` and `R0` are then those of that
+#'   regime (baseline values in `SSB0_base`, `R0_base`). With type "alpha" SSB0 and the reference points
+#'   stay at the baseline. The report gives `rmult` and `rmult_y` (multiplier by year).
 #'
 #' **Variance adjustments (Stock Synthesis `var_adj`)**
 #' * `var_adj`: list with named vectors `index` (added to the input SE of each log index), `lfd`
@@ -83,6 +87,27 @@
 #'   for two sexes; needs informative data (age-length keys, or sexed lengths for male Linf).
 #' * `linf.sd`, `k.sd`, `cvl.sd` (log scale), `t0.sd` (years): prior SDs around the input values
 #'   for estimated growth parameters (`NULL` = flat), one value or one per sex (FLicc `linf.sd`).
+#' * `growth_param` ("t0"): von Bertalanffy form. `"t0"`: L(a) = Linf (1 - exp(-k (a - t0))). `"L1"`
+#'   (SS3): L(a) = Linf + (L1 - Linf) exp(-k (a - A1)), with the length `L1` at age `growth_A1` (SS3
+#'   `Growth_Age_for_L1`; default `cvl_ages[1]`, else 1) as parameter; t0 is then derived
+#'   ([vb_L1_to_t0()]). `L1_shared` (TRUE): one L1 for both sexes (the sexes grow apart only after
+#'   A1, which anchors the sex ratio of small fish at the recruits' ratio). `L1`: input value (one, or
+#'   one per sex), default the females' length at A1 from their Linf, k, t0. Estimate it with
+#'   `est_growth = "L1"` (prior SD `L1.sd`, log scale).
+#' * `sex_offset` (FALSE): with two sexes, male Linf and k are parameterised as log offsets from the
+#'   females' (male = female x exp(offset), SS3 `parameter_offset_approach` 2), so that female and
+#'   male estimates move together and `linf.sd` / `k.sd` for males are priors on the offsets (around
+#'   the input ratio). Estimating only the male offsets (map female `NA`) is the same model as
+#'   estimating male values directly.
+#' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
+#'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
+#'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
+#' * `M_lorenzen` (NULL): Lorenzen-type M from the model's own growth, M(a) = Mref x (L(a) / Lref)^-c with L(a) the
+#'   mid-year length at age by sex (so M follows estimated growth). A list: `age_ref` (3; several ages = their mean)
+#'   and `sex_ref` (1; `"own"` = each sex anchored at its own input M and length) of the anchor, where Mref = the mean
+#'   input M at those ages (or `Mref`) and Lref = the mean mid-year length at those ages; `c` (1, Lorenzen; 0 = constant); `est_c` (FALSE) to estimate c, with optional log-normal prior SD `c.sd`
+#'   around `c`; `ages` (default 1 to the plus group) to which it applies, other ages keep their input M (e.g.
+#'   `ages = 1:2` for young fish only). The report gives `M_v` and `cM`.
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
 #' **Stock-recruitment**
@@ -113,6 +138,19 @@
 #'   and `CVdesc` (sd ~ CV), logit for `Smin` and `final`. E.g.
 #'   `list(Trawl = list(Smin = c(0.3, 0.5), SLdesc = c(70, 0.1)))`. Not available for `SL95` of the
 #'   logistic forms (packed as SL95 - SL50).
+#' * `sel_tv` (NULL): time-varying selectivity, as SS3 parameter deviations. Named list by gear, each
+#'   `list(par = 1, years = c(first, last), se = 1.5, link = 23)`:
+#'   - `par`: selectivity parameter that varies (1 = the location: peak / mode / SL50 of every form);
+#'   - `years`: first and last year with a deviation (default: all years);
+#'   - `se`: SD of the deviations; on the length scale (cm) for the location (`scale = "natural"`, as
+#'     SS3's peak), else on the packed scale;
+#'   - `link`: SS3 dev_link. 3 = random walk, P(y) = P(y - 1) + dev(y) se from the first year;
+#'     23 = the same, keeping the last value after the last year (SS3 21-25). Deviations are N(0, 1)
+#'     (SS3 dev_PH > 0, dev_autocorr 0). Only the random walk is implemented.
+#'   E.g. the SS3 hake OTB peak: `list(OTB = list(par = 1, years = c(2002, 2024), se = 1.5, link = 23))`.
+#'   Several parameters of one gear: an unnamed list of specs, e.g. a block from 2013 on all three parameters of a
+#'   double normal: `list(net = lapply(1:3, function(k) list(par = k, years = c(2013, 2013), se = 5, link = 23)))`.
+#'   Reference points, forecasts and the SS3-style report use the end-year selectivity.
 #'
 #' **F reporting and reference points**
 #' * `fbar_range` (NULL): ages of Fbar; NULL takes the ages where the combined F at age is at least
@@ -140,14 +178,16 @@
 flacc_settings <- function(...) {
   d <- list(ngtg = 13, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
+            growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
+            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
-            bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, var_adj = NULL,
+            bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, sel_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12)
@@ -167,7 +207,14 @@ flacc_settings <- function(...) {
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
-  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "cvl", "cvl_old"))
+  for (g in names(s$sel_tv)) {
+    lk <- s$sel_tv[[g]]$link %||% 23
+    if (!lk %in% c(3, 23)) stop("sel_tv (", g, "): only the random walk (link 3 or 23) is implemented")
+  }
+  s$growth_param <- match.arg(s$growth_param, c("t0", "L1"))
+  bad <- setdiff(s$est_growth, c("linf", "k", "t0", "L1", "cvl", "cvl_old"))
   if (length(bad)) stop("est_growth: unknown parameter(s) ", paste(bad, collapse = ", "))
+  if (s$growth_param == "L1" && "t0" %in% s$est_growth) stop("growth_param = 'L1': estimate 'L1', not 't0' (t0 is derived)")
+  if (s$growth_param == "t0" && "L1" %in% s$est_growth) stop("est_growth 'L1' needs growth_param = 'L1'")
   s
 }

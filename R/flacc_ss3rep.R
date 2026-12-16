@@ -108,7 +108,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   # catch and M at age by fleet, year and sex (summed over growth groups), as SS3 catage / M_at_age
   sexrow <- rep(seq_len(ns), each = length(ra) / ns); ages <- b$ages
   catage <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(ny), function(y) {
-    n <- r$Nall[[y]]; z <- r$Zall[[y]]; cn <- r$vz[[f]] * Fm[y, f] / z * (1 - exp(-z)) * n
+    n <- r$Nall[[y]]; z <- r$Zall[[y]]; cn <- vz_at(r, f, y) * Fm[y, f] / z * (1 - exp(-z)) * n
     do.call(rbind, lapply(seq_len(ns), function(sx) {
       v <- vapply(ages, function(a) sum(cn[ra == a & sexrow == sx]), 0)
       data.frame(Area = 1, Fleet = fid(d$fleets[f]), Sex = sx, Type = "dead", Yr = yrs[y], Seas = 1, Era = "TIME",
@@ -130,6 +130,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
                    Value = c(r$SSB0, r$SSB, r$R, fb$Fbar, r$SSB / r$SSB0), StdDev = NA_real_, stringsAsFactors = FALSE)
   cov_tab <- NULL
   if (!is.null(fit$sdrep)) {
+    loadNamespace("RTMB")    # registers summary.sdreport: a saved fit read in a new session would fall back to summary.default
     sm <- summary(fit$sdrep, "report"); nm <- rownames(sm)
     pick <- function(lab) which(nm == lab)
     iS <- pick("log_SSB"); iR <- pick("log_R"); iD <- pick("log_dep"); iF <- pick("log_F")
@@ -160,9 +161,11 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   # selectivity at length (end year), growth and biology at age, parameters, recruitment deviations
   lmid <- d$Lmid
   sizeselex <- do.call(rbind, lapply(seq_along(d$gears), function(j) {
-    v <- as.numeric(r$sel[[j]]); m <- matrix(v, 1, dimnames = list(NULL, format(lmid, trim = TRUE)))
-    rbind(data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[ny], Sex = 1, Label = paste0(yrs[ny], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE),
-          data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[1], Sex = 1, Label = paste0(yrs[1], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE))
+    yy <- if (!is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]])) seq_len(ny) else c(1, ny)
+    do.call(rbind, lapply(rev(yy), function(y) {
+      m <- matrix(as.numeric(sel_at(r, j, y)), 1, dimnames = list(NULL, format(lmid, trim = TRUE)))
+      data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[y], Sex = 1, Label = paste0(yrs[y], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE)
+    }))
   }))
   sexes <- if (ns == 2) 1:2 else 1
   # growth by sex as fitted (estimated or input), CV young / old
@@ -182,18 +185,21 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
                Wt_Beg = bs$wt_a, Wt_Mid = bs$cwt_a %||% bs$wt_a, Len_Mat = 1, Age_Mat = bs$mat_a, `Mat*Fecund` = bs$mat_a * bs$wt_a,
                check.names = FALSE)
   }))
-  pl <- fit$obj$env$parList(fit$obj$env$last.par.best); sdp <- if (!is.null(fit$sdrep)) summary(fit$sdrep, "fixed") else NULL
+  pl <- fit$par %||% fit$obj$env$parList(fit$obj$env$last.par.best); sdp <- if (!is.null(fit$sdrep)) summary(fit$sdrep, "fixed") else NULL
   est <- fit$opt$par
   pars <- data.frame(Label = make.unique(names(est)), Value = as.numeric(est),
                      Parm_StDev = if (!is.null(sdp) && nrow(sdp) == length(est)) sdp[, 2] else NA_real_, Phase = 1,
                      Min = -Inf, Max = Inf, stringsAsFactors = FALSE)
   rd <- pl$rdev; on <- s$rec_on
+  rd_sd <- pars$Parm_StDev[grepl("^rdev", pars$Label)]; if (length(rd_sd) != sum(on)) rd_sd <- rep(NA_real_, sum(on))
   pars <- rbind(pars[!grepl("^rdev", pars$Label), ],
                 data.frame(Label = c("SR_LN(R0)", if (identical(fit$settings$sr, "hockey")) "SR_hockey_bp" else "SR_BH_steep", "SR_sigmaR"),
                            Value = c(log(r$R0), if (identical(fit$settings$sr, "hockey")) r$bp else r$h, r$sigR), Parm_StDev = NA_real_,
                            Phase = c(1, if (isTRUE(fit$settings$est_h)) 1 else -1, if (isTRUE(fit$settings$est_sigR)) 1 else -1), Min = -Inf, Max = Inf),
-                data.frame(Label = paste0("Main_RecrDev_", yrs[on]), Value = rd[on], Parm_StDev = NA_real_, Phase = 1, Min = -10, Max = 10))
+                data.frame(Label = paste0("Main_RecrDev_", yrs[on]), Value = rd[on], Parm_StDev = rd_sd, Phase = 1, Min = -10, Max = 10))
   rownames(pars) <- pars$Label
+  recruitpars <- pars[grepl("RecrDev", pars$Label), ]
+  recruitpars$type <- sub("_[0-9]+$", "", recruitpars$Label); recruitpars$Yr <- as.numeric(sub(".*_", "", recruitpars$Label))
   rp_btarg <- 0.4
   # exploitation (Fbar and apical F by fleet), equilibrium yield curve, growth parameters, recruitment
   exploitation <- data.frame(Yr = yrs, Seas = 1, Seas_dur = 1, annual_F = fb$Fbar, check.names = FALSE)
@@ -229,7 +235,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
     cpue = cpue, lendbase = ld %||% data.frame(), ghostlendbase = ghost, agedbase = aged %||% data.frame(),
     condbase = cond %||% data.frame(), sizedbase = data.frame(), ghostagedbase = data.frame(), ghostcondbase = data.frame(),
     catch = catch, timeseries = ts, derived_quants = dq, CoVar = cov_tab, sizeselex = sizeselex, endgrowth = endgrowth,
-    parameters = pars, recruitpars = pars[grepl("RecrDev", pars$Label), ], sigma_R_in = r$sigR, SRRtype = if (identical(fit$settings$sr, "hockey")) 8 else 3,
+    parameters = pars, recruitpars = recruitpars, sigma_R_in = r$sigR, SRRtype = if (identical(fit$settings$sr, "hockey")) 8 else 3,
     Length_comp_error_controls = data.frame(Fleet = ft$id, CompError = if (identical(fit$settings$obs_model, "dm")) 1 else 0),
     flacc_refpts = rp, flacc_fbar = fb),
     class = c("flacc_ss3rep", "list"))
