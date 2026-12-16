@@ -146,7 +146,9 @@ flacc_setup <- function(data, settings) {
     ml <- utils::modifyList(list(age_ref = 3, sex_ref = 1, c = 1, est_c = FALSE, c.sd = NULL, ages = NULL), as.list(ml))
     lor_ages <- ml$ages %||% 1:(na - 1)
     lor_on <- as.numeric((row_age - 1) %in% lor_ages)
-    lor_Mref <- ml$Mref %||% bs[[min(ml$sex_ref, ns)]]$M_a[ml$age_ref + 1]
+    own <- identical(ml$sex_ref, "own") || identical(ml$sex_ref, 0)   # each sex anchored at its own input M
+    lor_Mref <- if (!is.null(ml$Mref)) rep_len(ml$Mref, if (own) ns else 1) else if (own)
+      vapply(seq_len(ns), function(i) mean(bs[[i]]$M_a[ml$age_ref + 1]), 1) else mean(bs[[min(ml$sex_ref, ns)]]$M_a[ml$age_ref + 1])
   }
   # index groups and SEs (JABBA3 conventions)
   ni <- length(data$indices)
@@ -234,7 +236,7 @@ flacc_setup <- function(data, settings) {
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
        gp_L1 = gp_L1, A1 = A1, L1_in = L1_in, L1_shared = L1_shared, sex_offset = sex_offset,
        est_Mm = est_Mm, M_vF = M_vF, male_row = male_row, dM0 = dM0,
-       lor = lor, lor_on = if (lor) lor_on, lor_age = if (lor) ml$age_ref, lor_sex = if (lor) min(ml$sex_ref, ns),
+       lor = lor, lor_on = if (lor) lor_on, lor_age = if (lor) ml$age_ref, lor_sex = if (lor) (if (own) 0 else min(ml$sex_ref, ns)),
        lor_Mref = if (lor) lor_Mref, lor_c = if (lor) ml$c, lor_est = lor && isTRUE(ml$est_c), lor_csd = if (lor) ml$c.sd,
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age,
@@ -329,8 +331,12 @@ flacc_objective <- function(data, settings, s) {
     if (s$est_Mm) M_v <- s$M_vF * exp(log_dM * s$male_row)
     if (s$lor) {           # Lorenzen M at mid-year length, ages in lor_on; other ages keep M_v
       rsx <- s$row_sex; La <- linf[rsx] * (1 - exp(-k[rsx] * (s$row_age - 0.5 - t0[rsx])))
-      sr <- s$lor_sex; Lref <- linf[sr] * (1 - exp(-k[sr] * (s$lor_age + 0.5 - t0[sr])))
-      Ml <- s$lor_Mref * exp(-exp(log_cM) * log(La / Lref))
+      sr <- if (s$lor_sex == 0) rsx else rep(s$lor_sex, length(rsx))   # anchor: own sex or one sex
+      Lref <- 0 * La                                                    # mean mid-year length over the anchor ages
+      for (aa in s$lor_age) Lref <- Lref + linf[sr] * (1 - exp(-k[sr] * (aa + 0.5 - t0[sr])))
+      Lref <- Lref / length(s$lor_age)
+      Mr <- if (s$lor_sex == 0) s$lor_Mref[rsx] else s$lor_Mref
+      Ml <- Mr * exp(-exp(log_cM) * log(La / Lref))
       M_v <- M_v * (1 - s$lor_on) + Ml * s$lor_on
     }
     cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
@@ -787,11 +793,15 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   H <- NULL
   for (i in seq_len(newton)) {
     g <- as.numeric(obj$gr(opt$par))
-    if (max(abs(g)) < newton_tol) break
+    # parameters held at a bound by their gradient take no Newton step (their gradient is not zero at the optimum)
+    hold <- (opt$par <= lo + 1e-8 & g > 0) | (opt$par >= hi - 1e-8 & g < 0)
+    if (!any(!hold) || max(abs(g[!hold])) < newton_tol) break
     H <- stats::optimHess(opt$par, obj$fn, obj$gr)
-    step <- tryCatch(solve(H, g), error = function(e) NULL)
-    if (is.null(step)) break
-    p1 <- opt$par - step; f1 <- obj$fn(p1)
+    step <- numeric(length(g))
+    st <- tryCatch(solve(H[!hold, !hold, drop = FALSE], g[!hold]), error = function(e) NULL)
+    if (is.null(st)) break
+    step[!hold] <- st
+    p1 <- pmin(pmax(opt$par - step, lo), hi); f1 <- obj$fn(p1)
     if (is.finite(f1) && f1 <= opt$objective + 1e-8) { opt$par <- p1; opt$objective <- f1 } else break
   }
   t_opt <- as.numeric(difftime(Sys.time(), t1, units = "secs"))

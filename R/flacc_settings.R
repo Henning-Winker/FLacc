@@ -103,9 +103,9 @@
 #'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
 #'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
 #' * `M_lorenzen` (NULL): Lorenzen-type M from the model's own growth, M(a) = Mref x (L(a) / Lref)^-c with L(a) the
-#'   mid-year length at age by sex (so M follows estimated growth). A list: `age_ref` (3) and `sex_ref` (1) of the
-#'   anchor, where Mref = the input M at that age and sex (or `Mref`) and Lref = that sex's mid-year length at that
-#'   age; `c` (1, Lorenzen; 0 = constant); `est_c` (FALSE) to estimate c, with optional log-normal prior SD `c.sd`
+#'   mid-year length at age by sex (so M follows estimated growth). A list: `age_ref` (3; several ages = their mean)
+#'   and `sex_ref` (1; `"own"` = each sex anchored at its own input M and length) of the anchor, where Mref = the mean
+#'   input M at those ages (or `Mref`) and Lref = the mean mid-year length at those ages; `c` (1, Lorenzen; 0 = constant); `est_c` (FALSE) to estimate c, with optional log-normal prior SD `c.sd`
 #'   around `c`; `ages` (default 1 to the plus group) to which it applies, other ages keep their input M (e.g.
 #'   `ages = 1:2` for young fish only). The report gives `M_v` and `cM`.
 #' * `lambda.alk` (1): weight of the age-length likelihood.
