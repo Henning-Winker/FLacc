@@ -375,9 +375,9 @@ flacc_objective <- function(data, settings, s) {
       out <- vector("list", s$ny)
       for (y in seq_len(s$ny)) {
         py <- p
-        for (ph in paths) { k <- ph$k; base <- p[k]; cur <- ph$pa[[y]]
+        for (ph in paths) { kp <- ph$k; base <- p[kp]; cur <- ph$pa[[y]]   # kp, not k: k is the growth parameter
           pk <- if (ph$scale == "natural") log(softfloor(exp(base) * s$Linf + cur, 1e-3 * s$Linf, 1e-3 * s$Linf) / s$Linf) else base + cur
-          py <- c(py[seq_len(k - 1)], pk, py[-seq_len(k)]) }
+          py <- c(py[seq_len(kp - 1)], pk, py[-seq_len(kp)]) }
         out[[y]] <- 1e-6 + (1 - 1e-6) * sel_packed(data$Lmid, data$sel_fun[[j]], py, s$Linf)
       }
       sel_y[[j]] <- out
