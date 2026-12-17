@@ -89,12 +89,13 @@ pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, 
   if (!is.null(laa)) {
     # empirical growth (e.g. SS3's mean length and SD at age at the start and middle of the year): linear in time
     # through (a, beg[a]), (a + 0.5, mid[a]), (a + 1, beg[a + 1]); one growth group
-    if (gtg$n > 1) stop("growth given as length at age (laa) needs one growth group (ngtg = 1)")
+    if (gtg$n > 1 && length(unique(gtg$z)) > 1) stop("growth given as length at age (laa) needs one growth group (ngtg = 1)")
     nx <- function(v) c(v[-1], v[na] + (v[na] - v[max(na - 1, 1)]))      # start of the next age (plus group: extrapolated)
     lin <- function(b, m, n1) if (tau <= 0.5) b + (m - b) * tau / 0.5 else m + (n1 - m) * (tau - 0.5) / 0.5
     mu <- pmax(lin(laa$beg, laa$mid, pmin(nx(laa$beg), pmax(laa$mid, nx(laa$beg)))), 1e-3)
     sd <- pmax(lin(laa$sd_beg, laa$sd_mid, nx(laa$sd_beg)), 1e-4)
-    out[] <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
+    P1 <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
+    out[] <- do.call(rbind, rep(list(P1), gtg$n))          # identical groups (areas)
     return(out)
   }
   f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp, k2, a2, linf * l2m, p, ps) / gtg$cv

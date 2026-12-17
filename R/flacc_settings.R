@@ -234,6 +234,14 @@
 #' * `season_dur` (NULL): season durations as fractions of the year (e.g. `c(3, 3, 6) / 12`); default
 #'   equal.
 #'
+#' **Areas**
+#' * `areas` (NULL): `list(names = c("N", "S"), fleets = c(fleet = "N", ...), gears = c(survey = "S"), indices = c(index =
+#'   "S"), rec_frac = c(0.6, 0.4), est = TRUE, dev = list(years = c(y1, y2), sd = 0.5, type = "rw"))`. The stock's
+#'   rows are repeated by area (growth groups x areas); each area receives its share of the recruits (base shares
+#'   estimated by multinomial logit, `est`; deviations by year as a random walk or iid, `dev`); fleets fish, and gears
+#'   and indices sample, the rows of their area (unnamed: all areas). One spawning stock (SSB summed over areas).
+#'   No movement between areas yet. Reported: `afrac`, `afrac_y`, `SSB_area`.
+#'
 #' **Retention and discards**
 #' * `retention` (NULL): by fleet, `list(infl, width, asym = 1, dmort = 1, est = TRUE)`: retention at length
 #'   asym / (1 + exp(-(L - infl) / width)) (SS3 retention pattern 1) and discard mortality. Catch data are then the
@@ -284,7 +292,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

@@ -33,3 +33,16 @@ test_that("retention setup checks fleets, parameters and linked samples", {
   expect_error(FLacc:::flacc_retention_setup(list(retention = list(A = list(infl = 1))), d))
   expect_null(FLacc:::flacc_retention_setup(list(), d))
 })
+
+test_that("area setup assigns fleets, gears and indices", {
+  d <- list(fleets = c("A", "B"), gears = c("A", "B", "S"), indices = list(I1 = list(sel = "S"), I2 = list(sel = "A")),
+            years = 2000:2010)
+  a <- FLacc:::flacc_area_setup(list(names = c("N", "S"), fleets = c(A = "N", B = "S"), gears = c(S = "S"),
+                                     rec_frac = c(3, 1), dev = list(years = c(2005, 2010), sd = 0.2)), d)
+  expect_equal(a$n, 2); expect_equal(a$frac0, c(0.75, 0.25))
+  expect_equal(a$fleet, c(1L, 2L)); expect_equal(a$gear, c(1L, 2L, 2L)); expect_equal(a$index, c(2L, 1L))
+  expect_equal(a$dev$yi, 6:11); expect_equal(a$dev$type, "rw")
+  expect_null(FLacc:::flacc_area_setup(NULL, d))
+  expect_error(FLacc:::flacc_area_setup(list(names = c("N", "S"), fleets = c(Z = "N")), d))
+  expect_error(FLacc:::flacc_area_setup(list(names = c("N", "S"), fleets = c(A = "X")), d))
+})

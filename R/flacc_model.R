@@ -60,6 +60,12 @@ flacc_setup <- function(data, settings) {
                           pattern = settings$cvl_pattern %||% "length") else NULL
   gtgs <- lapply(seq_len(ns), function(i)
     flacc_gtg(settings$ngtg, settings$maxsd, cvl[i], if (is.null(settings$cv_res)) NULL else settings$cv_res * cvl[i] / cvl[1]))
+  # areas (settings$areas): the growth groups repeated once per area, each with the area's share of the recruits;
+  # rows keep their layout (age fastest, then group x area, then sex), fleets and surveys act on their area's rows
+  area <- flacc_area_setup(settings$areas, data)
+  ng0 <- gtgs[[1]]$n
+  if (!is.null(area)) gtgs <- lapply(gtgs, function(g) { g$z <- rep(g$z, area$n); g$w <- rep(g$w, area$n) * rep(area$frac0, each = g$n)
+    g$n <- g$n * area$n; g })
   gtg <- gtgs[[1]]; rho <- gtg$cv_res / gtg$cv
   zn <- flacc_timing("continuous", settings$znodes)
   ages <- b$ages; na <- length(ages); ng <- gtg$n; nl <- length(data$LB); ny <- length(data$years)
@@ -104,6 +110,12 @@ flacc_setup <- function(data, settings) {
   sc <- flacc_sexchange_setup(settings$sex_change, names(bs), ages, ng, as.integer(settings$nseason %||% 1),
                               flacc_season_dur(settings$season_dur, as.integer(settings$nseason %||% 1)))
   wb <- rep(gtg$w, ns) * rep(b$sex_ratio %||% 1, each = ng)
+  if (!is.null(area)) {
+    area$row <- rep(rep(seq_len(area$n), each = ng0 * na), ns); area$block <- rep(rep(seq_len(area$n), each = ng0), ns)
+    area$wb0 <- wb / area$frac0[area$block]                       # recruit weights without the area shares
+    mk <- function(a) if (is.na(a)) NULL else as.numeric(area$row == a)
+    area$fmask <- lapply(area$fleet, mk); area$gmask <- lapply(area$gear, mk); area$imask <- lapply(area$index, mk)
+  }
   # aggregation of rows to ages: by sex code F, M, U (U = all sexes)
   Asex <- list()
   sx_names <- names(bs)
@@ -283,7 +295,7 @@ flacc_setup <- function(data, settings) {
               w = lapply(so, function(x) if ((x$sex %||% "M") == "M") male_row else 1 - male_row),
               has = data$gears %in% names(so), n = 5 * length(so))
   list(nse = nse, sdur = sdur, sstart = sstart, smid = smid, mseas = mseas, spri = spri, reg_y = reg_y, reg_ref = reg_ref, tv = tv, ntv = ntv, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
-       off = off, a0f = a0f, settle = settle, a0s = a0s, ret = ret,
+       off = off, a0f = a0f, settle = settle, a0s = a0s, ret = ret, area = area,
        comp_link = ret$link %||% rep(NA_integer_, length(data$gears)), comp_part = ret$part %||% rep("total", length(data$gears)),
        init_regime = settings$init_regime,
        rec_on = rec_on, badj = badj, n_init = n_init,
@@ -344,6 +356,8 @@ flacc_start <- function(data, settings = flacc_settings()) {
        log_dm = rep(log(50), length(data$gears)), sel_dev = rep(0, max(1, s$ntv)),
        log_rinit = settings$init_regime$start %||% 0,
        ret_par = if (is.null(s$ret$f)) 0 else cbind(s$ret$infl, log(s$ret$width)),
+       area_x = if (is.null(s$area)) 0 else log(s$area$frac0[-1] / s$area$frac0[1]),
+       area_dev = if (is.null(s$area$dev)) 0 else matrix(0, length(s$area$dev$yi), s$area$n - 1),
        sel_off = if (s$off$n) unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$off %||% c(0, 0, 0, 0, 1))) else 0,
        log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
@@ -619,13 +633,16 @@ flacc_objective <- function(data, settings, s) {
       retL[[s$ret$f[k]]] <- rl; dmL[[s$ret$f[k]]] <- rl + (1 - rl) * s$ret$dmort[k]
     }
     dmul <- function(sv, f) if (is.null(dmL[[f]]) || is.null(sv)) sv else sv * dmL[[f]]
-    vz <- lapply(seq_len(s$nf), function(f) { j <- s$fleet_gear[f]; mkvz(dmul(sel[[j]], f), j, dmul(selo[[j]], f)) })
+    # area masks: a fleet's F, a gear's samples and an index act on the rows of their area (NULL: all areas)
+    fm <- function(v, f) if (is.null(s$area$fmask[[f]])) v else v * s$area$fmask[[f]]
+    gm <- function(v, j) if (is.null(s$area$gmask[[j]])) v else v * s$area$gmask[[j]]
+    vz <- lapply(seq_len(s$nf), function(f) { j <- s$fleet_gear[f]; fm(mkvz(dmul(sel[[j]], f), j, dmul(selo[[j]], f)), f) })
     vz_y <- lapply(seq_len(s$nf), function(f) { j <- s$fleet_gear[f]; if (is.null(sel_y[[j]])) NULL else
-      lapply(seq_len(s$ny), function(y) mkvz(dmul(sel_y[[j]][[y]], f), j, if (s$off$has[j]) dmul(seloj(j, y), f))) })
+      lapply(seq_len(s$ny), function(y) fm(mkvz(dmul(sel_y[[j]][[y]], f), j, if (s$off$has[j]) dmul(seloj(j, y), f)), f)) })
     # retained and discarded biomass per unit of F x N / Z x (1 - exp(-Z)), by row, at a key P (mid-year or mid-season)
     ret_w <- function(f, y, P, part = "retained") {
       sv <- selj(s$fleet_gear[f], y) * (if (part == "retained") retL[[f]] else 1 - retL[[f]])
-      as.vector((P * s$WlC) %*% sv) * s$a0f
+      fm(as.vector((P * s$WlC) %*% sv) * s$a0f, f)
     }
     vzf <- function(f, y) if (is.null(vz_y[[f]])) vz[[f]] else vz_y[[f]][[y]]
     # catch weight of the fish each fleet selects (settings$catch_wt = "selected", as SS3): mid-year
@@ -644,7 +661,20 @@ flacc_objective <- function(data, settings, s) {
         lapply(seq_len(s$ny), function(y) cwsel(sel_y[[j]][[y]], j, if (s$off$has[j]) seloj(j, y))))
       cwt_at <- function(f, y) if (is.null(cws_y[[f]])) cws[[f]] else cws_y[[f]][[y]]
     }
-    n0 <- eq_npr(M_at(1), s$na, s$nb, s$wb, s$sc)
+    # recruitment split between areas: base shares (multinomial logit) and deviations by year (random walk or iid)
+    if (!is.null(s$area)) {
+      shr <- function(x) { e <- exp(c(0 * x[1], x)); e / sum(e) }
+      afrac <- shr(area_x); wbt <- s$area$wb0 * afrac[s$area$block]
+      afrac_y <- matrix(0, s$ny, s$area$n) * afrac[1]
+      for (y in seq_len(s$ny)) {
+        k <- if (is.null(s$area$dev)) NA else match(y, s$area$dev$yi)
+        dv <- 0 * area_x
+        if (!is.na(k)) { if (s$area$dev$type == "rw") for (kk in seq_len(k)) dv <- dv + area_dev[kk, ] else dv <- dv + area_dev[k, ] }
+        afrac_y[y, ] <- shr(area_x + dv)
+      }
+      wby <- function(y) s$area$wb0 * afrac_y[y, s$area$block]
+    } else { wbt <- s$wb; wby <- function(y) s$wb }
+    n0 <- eq_npr(M_at(1), s$na, s$nb, wbt, s$sc)
     spr0 <- sum(n0 * fec_at(1)); SSB0 <- R0 * spr0
     # stock-recruitment: Beverton-Holt (steepness h) or smoothed hockey stick (Mesnil & Rochet 2010) with the
     # breakpoint at bp x SSB0, scaled so that R(SSB0) = R0
@@ -658,7 +688,7 @@ flacc_objective <- function(data, settings, s) {
     else function(S, R0x, S0x) 4 * h * R0x * S / (S0x * (1 - h) + S * (5 * h - 1))
     Z1 <- M_at(1)
     if (settings$init == "F") Z1 <- M_at(1) + exp(log_Finit) * vzf(1, 1)
-    N <- R0 * eq_npr(Z1, s$na, s$nb, s$wb, s$sc)
+    N <- R0 * eq_npr(Z1, s$na, s$nb, wbt, s$sc)
     # initial equilibrium at a recruitment offset (SS3 SR_regime block before the first year, InitEQ_Regime)
     if (!is.null(s$init_regime)) N <- N * exp(log_rinit)
     if (s$n_init > 0) {        # early deviations: initial numbers at ages 1..n_init (SS3 early devs)
@@ -667,6 +697,7 @@ flacc_objective <- function(data, settings, s) {
       N <- N * rep(mult, s$nb)
     }
     if (s$rec_on[1]) N[s$age0] <- N[s$age0] * exp(rdev[1] - 0.5 * s$badj[1] * sigR^2)
+    if (!is.null(s$area$dev)) N[s$age0] <- N[s$age0] / wbt * wby(1)      # first year's recruitment split
     ny <- s$ny; nf <- s$nf; nse <- s$nse; dur <- s$sdur %||% rep(1 / nse, nse)
     SSB <- R <- Ftot <- rep(0, ny) * R0
     Cpred <- Fyear <- Dpred <- matrix(0, ny, nf) * R0
@@ -682,9 +713,9 @@ flacc_objective <- function(data, settings, s) {
         if (!is.null(s$a0s)) v <- v * s$a0s$F[[q]]          # age 0 before settlement: not fished
         as.vector(v)
       }
-      vzs <- lapply(seq_len(nse), function(q) lapply(seq_len(nf), function(f) { j <- s$fleet_gear[f]; mkvzs(q, dmul(sel[[j]], f), j) }))
+      vzs <- lapply(seq_len(nse), function(q) lapply(seq_len(nf), function(f) { j <- s$fleet_gear[f]; fm(mkvzs(q, dmul(sel[[j]], f), j), f) }))
       vzs_y <- lapply(seq_len(nse), function(q) lapply(seq_len(nf), function(f) { j <- s$fleet_gear[f]
-        if (is.null(sel_y[[j]])) NULL else lapply(sel_y[[j]], function(sv) mkvzs(q, dmul(sv, f), j)) }))
+        if (is.null(sel_y[[j]])) NULL else lapply(sel_y[[j]], function(sv) fm(mkvzs(q, dmul(sv, f), j), f)) }))
       Dps <- array(0, c(ny, nse, nf)) * R0
       cwts <- lapply(seq_len(nse), function(q) {
         Pm <- PL[[s$key(s$smid[q])]]
@@ -699,7 +730,7 @@ flacc_objective <- function(data, settings, s) {
         mR <- rmult[s$reg_y[y]]
         Ry <- (if (rtype == "R0") srf(SSBy, R0 * mR, SSB0 * mR) else mR * srf(SSBy, R0, SSB0)) *
           (if (s$rec_on[y]) exp(rdev[y] - 0.5 * s$badj[y] * sigR^2) else 1)
-        N[s$age0] <- Ry * s$wb
+        N[s$age0] <- Ry * wby(y)
       }
       SSB[y] <- sum(N * fec_at(y)); R[y] <- sum(N[s$age0])
       if (nse == 1) {
@@ -813,7 +844,7 @@ flacc_objective <- function(data, settings, s) {
           e <- 0
           for (kk in seq_along(tm$tau)) {
             fw <- if (nse > 1 && !cp$survey) F_at(y, tm$tau[kk], match(data$gears[j], data$fleets)) else 1
-            nr <- N_at(y, tm$tau[kk]) * s$ind[[i]]
+            nr <- gm(gm(N_at(y, tm$tau[kk]), j0), if (is.na(s$comp_link[j0])) j0 else j) * s$ind[[i]]
             if (s$sel_age[j]) nr <- nr * vrow(j, y, tm$tau[kk])
             e <- e + tm$w[kk] * fw * (tPL[[s$key(tm$tau[kk])]] %*% nr)
           }
@@ -849,7 +880,7 @@ flacc_objective <- function(data, settings, s) {
     for (al in s$alk) {
       y <- al$y; tm <- al$timing; E <- 0
       for (kk in seq_along(tm$tau)) {
-        nn <- N_at(y, tm$tau[kk])
+        nn <- N_at(y, tm$tau[kk]); ja <- match(al$gear, data$gears); if (!is.na(ja)) nn <- gm(nn, ja)
         E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% al$S))
       }
       tA <- tAE_of(al); if (!is.null(tA)) E <- tA %*% E
@@ -867,7 +898,7 @@ flacc_objective <- function(data, settings, s) {
         if (sum(ca$obs[, code]) <= 0 && !(code != "U" && sum(ca$obs[, c("F", "M")]) > 0)) next
         e <- 0
         for (kk in seq_along(tm$tau)) {
-          nn <- N_at(y, tm$tau[kk])
+          nn <- gm(N_at(y, tm$tau[kk]), j)
           fw <- if (nse > 1 && ca$gear %in% data$fleets) F_at(y, tm$tau[kk], match(ca$gear, data$fleets)) else 1
           e <- e + tm$w[kk] * fw * (s$Asex[[code]] %*% (nn * vrow(j, y, tm$tau[kk])))
         }
@@ -898,6 +929,7 @@ flacc_objective <- function(data, settings, s) {
       Ip <- rep(0, ny) * R0
       for (y in seq_len(ny)) {
         nn <- N_at(y, tau)
+        if (!is.null(s$area$imask[[i]])) nn <- nn * s$area$imask[[i]]
         if (ix$sel == "SSB") Ip[y] <- sum(nn * fec_at(y))
         else if (ix$sel == "R") Ip[y] <- sum(nn[s$age0])
         else if (ix$sel == "B") Ip[y] <- sum(nn * wt_at(y))
@@ -961,6 +993,7 @@ flacc_objective <- function(data, settings, s) {
     }
     if (s$n_init > 0) nll_r <- nll_r - sum(RTMB::dnorm(rdev_init[seq_len(s$n_init)], 0, sigR, TRUE))
     if (!is.null(s$init_regime)) nll_r <- nll_r - RTMB::dnorm(log_rinit, s$init_regime$prior %||% 0, s$init_regime$sd %||% 1, TRUE)
+    if (!is.null(s$area$dev)) nll_r <- nll_r - sum(RTMB::dnorm(area_dev, 0, s$area$dev$sd, TRUE))   # recruitment split deviations
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
     nll_s <- 0 * R0
@@ -997,6 +1030,12 @@ flacc_objective <- function(data, settings, s) {
     SSB0_ref <- SSB0 * m_ref; R0_ref <- R0 * m_ref
     RTMB::REPORT(SSB0_y); RTMB::REPORT(R0_y); RTMB::REPORT(SSB0_ref); RTMB::REPORT(R0_ref)
     RTMB::REPORT(SSB); RTMB::REPORT(R); RTMB::REPORT(SSB0); RTMB::REPORT(R0); RTMB::REPORT(Cpred)
+    if (!is.null(s$area)) {
+      # by area: recruitment shares, SSB and numbers at the start of each year
+      SSB_area <- matrix(0, ny, s$area$n) * R0
+      for (y in seq_len(ny)) for (a in seq_len(s$area$n)) SSB_area[y, a] <- sum(Nall[[y]] * fec_at(y) * (s$area$row == a))
+      RTMB::REPORT(afrac); RTMB::REPORT(afrac_y); RTMB::REPORT(wbt); RTMB::REPORT(SSB_area)
+    }
     if (!is.null(s$ret)) {
       # retention at length, discards, and the retained-catch biomass per selected fish by fleet (end year; for the
       # yield in reference points and forecasts: landings)
@@ -1130,6 +1169,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   if (s$ntv == 0) map$sel_dev <- factor(NA)
   if (is.null(settings$init_regime) || isFALSE(settings$init_regime$est)) map$log_rinit <- factor(NA)
+  if (is.null(s$area) || !isTRUE(s$area$est)) map$area_x <- factor(rep(NA, length(par$area_x)))
+  if (is.null(s$area$dev)) map$area_dev <- factor(NA)
   map$ret_par <- if (is.null(s$ret$f)) factor(NA) else { m <- seq_along(par$ret_par); m[!as.vector(s$ret$est)] <- NA; factor(m) }
   if (!s$off$n) map$sel_off <- factor(NA) else if (is.null(map_user$sel_off)) {
     fx <- unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$fixed %||% rep(FALSE, 5)))
@@ -1255,6 +1296,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                    class = "flacc_fit")
   fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, start = start, map = map_user, control = control, newton = newton, se = se)
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
+  # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
+  if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
   if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$lor) || !is.null(fit$report$M_y)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
@@ -1499,4 +1542,33 @@ flacc_retention_setup <- function(settings, data) {
   out <- list(link = link, part = part)
   if (length(rt)) out <- c(out, list(f = f, infl = g("infl", NA), width = g("width", NA), asym = g("asym", 1), dmort = g("dmort", 1), est = est))
   out
+}
+
+# areas (settings$areas): list(names, fleets = c(fleet = area), gears = c(gear = area), indices = c(index = area),
+# rec_frac (base shares of the recruits by area), est = TRUE (estimate the shares), dev = list(years, sd, type = "rw" or
+# "iid"): deviations of the shares by year (multinomial logit). Fleets, gears and indices not named take all areas.
+# No movement between areas (yet): each area's fish stay where they recruit; one spawning stock (SSB summed).
+flacc_area_setup <- function(x, data) {
+  if (is.null(x)) return(NULL)
+  nm <- x$names %||% paste0("A", seq_len(x$n %||% 2)); n <- length(nm)
+  if (n < 2) return(NULL)
+  ai <- function(v, keys, what) {
+    out <- rep(NA_integer_, length(keys)); if (is.null(v)) return(out)
+    bad <- setdiff(names(v), keys); if (length(bad)) stop("areas$", what, ": unknown ", paste(bad, collapse = ", "))
+    a <- match(as.character(v), nm); if (anyNA(a)) stop("areas$", what, ": areas must be among ", paste(nm, collapse = ", "))
+    out[match(names(v), keys)] <- a; out
+  }
+  fl <- ai(x$fleets, data$fleets, "fleets"); gr <- ai(x$gears, data$gears, "gears")
+  gr[match(data$fleets, data$gears)] <- ifelse(is.na(gr[match(data$fleets, data$gears)]), fl, gr[match(data$fleets, data$gears)])
+  inames <- names(data$indices) %||% character(0)
+  ix <- ai(x$indices, inames, "indices")
+  for (i in seq_along(inames)) if (is.na(ix[i])) { g <- match(data$indices[[i]]$sel %||% inames[i], data$gears); if (!is.na(g)) ix[i] <- gr[g] }
+  fr <- rep_len(as.numeric(x$rec_frac %||% rep(1 / n, n)), n)
+  if (any(fr <= 0)) stop("areas$rec_frac must be positive")
+  dev <- NULL
+  if (!is.null(x$dev)) {
+    yr <- x$dev$years %||% range(data$years); yi <- which(data$years >= yr[1] & data$years <= yr[2])
+    dev <- list(yi = yi, sd = x$dev$sd %||% 0.5, type = match.arg(x$dev$type %||% "rw", c("rw", "iid")))
+  }
+  list(n = n, names = nm, frac0 = fr / sum(fr), fleet = fl, gear = gr, index = ix, est = !isFALSE(x$est), dev = dev)
 }
