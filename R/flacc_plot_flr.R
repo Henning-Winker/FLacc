@@ -342,25 +342,8 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
     return(invisible(NULL))
   }
   if (type == "3d") {
-    # waterfall: year k shifted right and up; polygons drawn from the back (last year) to the front (first year)
-    yy <- sort(unique(df$year)); ny <- length(yy); k <- match(df$year, yy) - 1
-    dx <- 0.6 * diff(range(L)) / max(ny - 1, 1); dy <- 1.2 / max(ny - 1, 1)
-    df$x <- df$len + (ny - 1 - k) * dx; df$y <- df$sel + (ny - 1 - k) * dy; df$base <- (ny - 1 - k) * dy
-    df$ord <- k; df <- df[order(df$gear, -df$ord, df$len), ]
-    poly <- do.call(rbind, lapply(split(df, list(df$gear, df$year), drop = TRUE), function(z) {
-      z <- z[order(z$len), ]; data.frame(gear = z$gear[1], year = z$year[1], ord = z$ord[1],
-        x = c(z$x, rev(z$x)), y = c(z$y, rev(z$base))) }))
-    poly$grp <- interaction(poly$gear, poly$year); poly <- poly[order(poly$gear, poly$ord), ]
-    poly$grp <- factor(poly$grp, levels = unique(poly$grp))
-    ax <- do.call(rbind, lapply(split(df, df$gear), function(z) { yk <- yy[unique(c(seq(1, ny, by = max(1, ny %/% 6)), ny))]
-      zz <- z[z$year %in% yk & z$len == min(z$len), ]; data.frame(gear = zz$gear, x = zz$x - 2, y = zz$base, lab = zz$year) }))
-    return(ggplot2::ggplot(poly, ggplot2::aes(.data$x, .data$y, group = .data$grp)) +
-      ggplot2::geom_polygon(ggplot2::aes(colour = .data$year), fill = "white", linewidth = 0.35) +
-      ggplot2::geom_text(data = ax, ggplot2::aes(.data$x, .data$y, label = .data$lab), inherit.aes = FALSE, hjust = 1, size = 2.4, colour = "grey30") +
-      ggplot2::scale_colour_viridis_c(option = "D", name = "Year") +
-      ggplot2::facet_wrap(~gear, scales = "free_x") + ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.12, 0.02))) +
-      ggplot2::labs(x = "Length (cm), years shifted in depth", y = "Selectivity (stacked by year)") + th +
-      ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(), panel.grid = ggplot2::element_blank()))
+    return(waterfall_gg(data.frame(panel = df$gear, year = df$year, x = df$len, v = df$sel), "Length (cm), years shifted in depth",
+                        "Selectivity (stacked by year)"))
   }
   if (type == "lines") {
     obsr <- do.call(rbind, lapply(gears, function(g) { o <- colSums(d$comps[[g]]$obs); ok <- which(o > 0)
@@ -386,4 +369,104 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
       ggplot2::theme(plot.caption = ggplot2::element_text(hjust = 0))
   }
   p
+}
+
+# waterfall (pseudo 3-D) of value v over x by year, one panel per `panel`: each year's curve shifted in depth, drawn from
+# the back (first year) to the front (last year) as white-filled polygons so that later years hide earlier ones
+waterfall_gg <- function(df, xlab, ylab, depth = 0.6, height = 1.2, label_every = NULL) {
+  out <- lapply(split(df, df$panel, drop = TRUE), function(z) {
+    yy <- sort(unique(z$year)); ny <- length(yy); k <- match(z$year, yy) - 1
+    rx <- diff(range(z$x)); dx <- depth * rx / max(ny - 1, 1); dy <- height / max(ny - 1, 1)
+    z$xs <- z$x + (ny - 1 - k) * dx; z$base <- (ny - 1 - k) * dy; z$ys <- z$v + z$base; z$ord <- k
+    poly <- do.call(rbind, lapply(split(z, z$year), function(w) { w <- w[order(w$x), ]
+      data.frame(panel = w$panel[1], year = w$year[1], ord = w$ord[1], x = c(w$xs, rev(w$xs)), y = c(w$ys, rev(w$base))) }))
+    le <- label_every %||% max(1, ny %/% 6)
+    lab <- z[z$x == min(z$x) & z$year %in% yy[unique(c(seq(1, ny, by = le), ny))], ]
+    list(poly = poly, lab = data.frame(panel = lab$panel, x = lab$xs - 0.02 * rx, y = lab$base, year = lab$year))
+  })
+  poly <- do.call(rbind, lapply(out, `[[`, "poly")); lab <- do.call(rbind, lapply(out, `[[`, "lab"))
+  poly <- poly[order(poly$panel, poly$ord), ]; poly$grp <- factor(paste(poly$panel, poly$year), levels = unique(paste(poly$panel, poly$year)))
+  pl <- unique(as.character(df$panel)); poly$panel <- factor(poly$panel, levels = pl); lab$panel <- factor(lab$panel, levels = pl)
+  ggplot2::ggplot(poly, ggplot2::aes(.data$x, .data$y, group = .data$grp)) +
+    ggplot2::geom_polygon(ggplot2::aes(colour = .data$year), fill = "white", linewidth = 0.35) +
+    ggplot2::geom_text(data = lab, ggplot2::aes(.data$x, .data$y, label = .data$year), inherit.aes = FALSE, hjust = 1, size = 2.4, colour = "grey30") +
+    ggplot2::scale_colour_viridis_c(option = "D", name = "Year") +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.12, 0.02))) +
+    ggplot2::facet_wrap(~panel, scales = "free") +
+    ggplot2::labs(x = xlab, y = ylab) + ggplot2::theme_bw() +
+    ggplot2::theme(panel.grid = ggplot2::element_blank(), axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank())
+}
+
+#' Compositions over time as 3-D waterfalls
+#'
+#' Each year's composition (numbers at length or at age) as a curve, shifted in depth year by year and drawn from the
+#' back (first year) to the front (last year), so that later years hide earlier ones and year classes can be followed
+#' along the diagonal; colours by year (viridis). Works for any `FLQuant` with length or age as first dimension: observed
+#' length frequencies, age compositions, numbers at age.
+#' @param x an `FLQuant` or (named) `FLQuants`; units, seasons and areas are summed; iteration 1.
+#' @param scale `"panel"` (each panel scaled to its largest value: year-class strength is seen) or `"year"` (each year to
+#'   its own maximum: the shape).
+#' @param xlab,ylab axis labels.
+#' @param ... passed to the internal waterfall (`depth`, `height`, `label_every`).
+#' @return a ggplot.
+#' @export
+plot_waterfall_flq <- function(x, scale = c("panel", "year"), xlab = NULL, ylab = NULL, ...) {
+  scale <- match.arg(scale)
+  if (inherits(x, "FLQuant")) x <- FLCore::FLQuants(stats::setNames(list(x), FLCore::quant(x)))
+  df <- do.call(rbind, lapply(names(x), function(nm) {
+    q <- FLCore::areaSums(FLCore::seasonSums(FLCore::unitSums(FLCore::iter(x[[nm]], 1))))
+    z <- flq_df(q); z$x <- as.numeric(as.character(z[[1]])); z$year <- as.numeric(as.character(z$year)); z$panel <- nm
+    z$data[!is.finite(z$data)] <- 0; z[, c("panel", "year", "x", "data")]
+  }))
+  df$v <- if (scale == "panel") df$data / stats::ave(df$data, df$panel, FUN = max) else
+    df$data / pmax(stats::ave(df$data, df$panel, df$year, FUN = max), 1e-300)
+  q1 <- FLCore::quant(x[[1]])
+  waterfall_gg(df, xlab %||% (if (q1 == "len") "Length (cm), years shifted in depth" else "Age, years shifted in depth"),
+               ylab %||% (if (scale == "panel") "Relative numbers (stacked by year)" else "Proportion of the year's maximum (stacked by year)"), ...)
+}
+
+#' Observed lengths and numbers at age of a FLacc fit as 3-D waterfalls
+#'
+#' [plot_waterfall_flq()] for a fit: observed length frequencies by gear (`"lfd"`), numbers at age (`"N"`), numbers at
+#' age vulnerable to the fleets' combined selectivity (`"Nvul"`: N x F at age / max F at age, by year) and mature numbers
+#' at age (`"Nmat"`, N x maturity), sexes combined, from [flacc2FLStockR()], and F at age by fleet (`"Fa"`, from
+#' [flacc_fa_fleet()], one panel per fleet or group) and the numbers at age vulnerable to each fleet (`"Nfleet"`: N x
+#' the fleet's selectivity at age, its F at age / largest F at age). Age compositions can be added as
+#' `FLQuants` through [plot_waterfall_flq()] once FLacc fits them.
+#' @param fit a `flacc_fit`.
+#' @param what any of `"lfd"`, `"N"`, `"Nvul"`, `"Nmat"`, `"Fa"`, `"Nfleet"`.
+#' @param gears gears for `"lfd"` or fleets for `"Fa"` (default all).
+#' @param groups fleet groups for `"Fa"` (see [flacc_fa_fleet()]).
+#' @param scale see [plot_waterfall_flq()].
+#' @return a ggplot (patchwork of the length and age panels when both are asked for and patchwork is installed).
+#' @export
+plot_waterfall_flacc <- function(fit, what = c("lfd", "N", "Nvul", "Nmat"), gears = NULL, scale = c("panel", "year"), groups = NULL) {
+  scale <- match.arg(scale); out <- list()
+  if ("lfd" %in% what) { lq <- flacc_obs_flr(fit)$lencomp; lq <- lq[gears %||% names(lq)]
+    out$lfd <- plot_waterfall_flq(lq, scale = scale) }
+  aw <- intersect(what, c("N", "Nvul", "Nmat"))
+  if (length(aw)) {
+    stk <- flacc2FLStockR(fit, units = "combined", seasons = FALSE)
+    n <- FLCore::stock.n(stk); ha <- FLCore::harvest(stk)@.Data
+    sel <- sweep(ha, 2:6, apply(ha, 2:6, max), "/"); sel[!is.finite(sel)] <- 0
+    nq <- function(a) { q <- n; q@.Data[] <- a; q }
+    aq <- list(N = n, Nvul = nq(n@.Data * sel), Nmat = nq(n@.Data * FLCore::mat(stk)@.Data))
+    names(aq) <- c(N = "N at age", Nvul = "Vulnerable N at age", Nmat = "Mature N at age")[names(aq)]
+    out$age <- plot_waterfall_flq(FLCore::FLQuants(aq[c(N = "N at age", Nvul = "Vulnerable N at age", Nmat = "Mature N at age")[aw]]), scale = scale)
+  }
+  if (any(c("Fa", "Nfleet") %in% what)) {
+    fa_all <- flacc_fa_fleet(fit, groups = groups); if (!is.null(gears)) fa_all <- fa_all[intersect(gears, names(fa_all))]
+  }
+  if ("Nfleet" %in% what) {
+    n <- FLCore::stock.n(flacc2FLStockR(fit, units = "combined", seasons = FALSE))
+    nv <- lapply(fa_all, function(q) { a <- q@.Data; sel <- sweep(a, 2:6, apply(a, 2:6, max), "/"); sel[!is.finite(sel)] <- 0
+      z <- n; z@.Data[] <- n@.Data * sel; z })
+    out$Nfleet <- plot_waterfall_flq(FLCore::FLQuants(nv), scale = scale, ylab = "Numbers at age vulnerable to the fleet (stacked by year)")
+  }
+  if ("Fa" %in% what) {
+    fa <- fa_all
+    out$Fa <- plot_waterfall_flq(fa, scale = scale, ylab = if (scale == "panel") "F at age (stacked by year)" else "F at age / the year's largest")
+  }
+  if (length(out) == 1) return(out[[1]])
+  if (requireNamespace("patchwork", quietly = TRUE)) patchwork::wrap_plots(out, ncol = 1) else out
 }
