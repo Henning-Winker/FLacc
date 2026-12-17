@@ -143,13 +143,14 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   Ls <- as.numeric(names(ss)[lcols])
   linf_ref <- max(rep$Growth_Parameters$Linf)
   binw <- stats::median(diff(rep$lbinspop))
-  sel_tv <- list(); sel_devs <- list(); sel_bnd <- list(); sel_sex <- list()
+  sel_tv <- list(); sel_devs <- list(); sel_bnd <- list(); sel_sex <- list(); sel_sb <- list()
   for (g in gears) {
     f <- match(g, fnames)
     sa <- ss3_sel_age(rep$parameters, g, f)
     if (!is.null(sa)) {
       sel_fun[g] <- sa$sel_fun; sel_ss3[[g]] <- sa$pars; sel_fix[[g]] <- sa$pars[sa$fixed]; sel_src[g] <- "SS3 age parameters"
       if (all(is.finite(unlist(sa$bounds)))) sel_bnd[[g]] <- sa$bounds
+      if (any(is.finite(sa$symbeta))) sel_sb[[g]] <- sa$symbeta
       ac <- agecurve(f); y0 <- if (!is.null(as_)) min(as_$Yr[as_$Fleet == f]) else NA
       a1 <- if (!is.null(as_)) as.numeric(as_[as_$Fleet == f & as_$Yr == y0, acols][1, ]) else NULL
       sel_rmse[g] <- if (!is.null(a1)) sqrt(mean((sel_flacc(0:rep$accuage, sa$sel_fun, sa$pars) - a1)^2)) else NA
@@ -163,6 +164,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     if (!is.null(sz)) {
       sel_fun[g] <- sz$sel_fun; sel_ss3[[g]] <- sz$pars; sel_fix[[g]] <- sz$pars[sz$fixed]; sel_src[g] <- "SS3 size parameters"
       if (all(is.finite(unlist(sz$bounds)))) sel_bnd[[g]] <- sz$bounds
+      if (any(is.finite(sz$symbeta))) sel_sb[[g]] <- sz$symbeta
       # SS3 sex offsets of the double normal (male offsets from the female curve, or female offsets from the male one)
       so <- if (nsex == 2 && sz$sel_fun == "ss3_dnormal") ss3_sel_offsets(rep$parameters, g, f) else NULL
       if (!is.null(so)) { sel_sex[[g]] <- so
@@ -335,6 +337,12 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
              sdi.est = FALSE)
   if (length(sel_tv)) st$sel_tv <- sel_tv
   if (length(sel_sex)) st$sel_sex <- sel_sex
+  # SS3 soft bounds (starter option: a Parm_softbounds likelihood) and symmetric-beta priors on selectivity
+  lu <- rep$likelihoods_used
+  if (!is.null(lu) && "Parm_softbounds" %in% rownames(lu) && isTRUE(lu["Parm_softbounds", "values"] > 0)) {
+    st$soft_bounds <- TRUE; note("SS3 soft bounds on selectivity parameters (symmetric beta, SD 0.001)")
+  }
+  if (length(sel_sb)) { st$sel_symbeta <- sel_sb; note("SS3 symmetric-beta priors on selectivity parameters (", paste(names(sel_sb), collapse = ", "), ")") }
   # settlement after January (SS3 Settle_Month)
   rd <- rep$recruitment_dist$recruit_dist
   if (is.data.frame(rd) && "Settle_Month" %in% names(rd) && nrow(rd)) {
@@ -545,7 +553,7 @@ ss3_sel_age <- function(p, g, f, what = c("age", "size")) {
     devs[[names(pars)[k]]] <- stats::setNames(p$Value[dl], yrs)
   }
   list(sel_fun = fun, pars = pars, fixed = stats::setNames(fixed, names(pars)), tv = tv, devs = devs,
-       bounds = list(lo = p$Min[r], hi = p$Max[r]))
+       bounds = list(lo = p$Min[r], hi = p$Max[r]), symbeta = ss3_symbeta_sd(p, r))
 }
 
 # SS3 sex offsets of the double normal for gear g (fleet f): SzSel_Male_* (male offsets from the female curve) or
@@ -555,7 +563,14 @@ ss3_sel_offsets <- function(p, g, f) {
     labs <- paste0("SzSel_", sx, "_", c("Peak", "Ascend", "Descend", "Final", "Scale"), "_", g, "(", f, ")")
     r <- match(labs, p$Label)
     if (all(!is.na(r))) return(list(sex = if (sx == "Male") "M" else "F", off = p$Value[r], fixed = is.na(p$Phase[r]) | p$Phase[r] < 0,
-                                    lo = p$Min[r], hi = p$Max[r]))
+                                    lo = p$Min[r], hi = p$Max[r], symbeta = ss3_symbeta_sd(p, r)))
   }
   NULL
+}
+
+# Pr_SD of SS3's symmetric-beta priors (Pr_type Sym_Beta or 1) of parameter rows r, NA where there is none
+ss3_symbeta_sd <- function(p, r) {
+  pt <- as.character(p$Pr_type %||% p$PR_type %||% rep(NA, nrow(p)))[r]
+  v <- suppressWarnings(as.numeric(p$Pr_SD[r]))
+  ifelse(!is.na(pt) & (pt %in% c("Sym_Beta", "1")) & is.finite(v) & v > 0, v, NA_real_)
 }

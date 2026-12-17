@@ -829,6 +829,15 @@ flacc_objective <- function(data, settings, s) {
     if (s$nreg > 1 && !is.null(settings$rec_regime.sd))
       nll_s <- nll_s - sum(RTMB::dnorm(log_rmult[seq_len(s$nreg - 1)], 0, settings$rec_regime.sd, TRUE))
     if (!is.null(s$spri)) nll_s <- nll_s - sum(RTMB::dnorm(Sm[s$spri[, "idx"]], s$spri[, "mu"], s$spri[, "sd"], TRUE))
+    # SS3 soft bounds and symmetric-beta priors on selectivity (flacc_symbeta_terms())
+    nll_softbounds <- nll_selprior <- 0 * R0
+    for (tb in s$sbeta) {
+      v <- if (tb$par == "Sm") Sm[tb$idx] else sel_off[tb$idx]
+      pen <- symbeta_nll(v, tb$lo, tb$hi, tb$psd)
+      if (tb$kind == "soft") nll_softbounds <- nll_softbounds + sum(pen) else nll_selprior <- nll_selprior + sum(pen)
+    }
+    nll_s <- nll_s + nll_softbounds + nll_selprior
+    RTMB::REPORT(nll_softbounds); RTMB::REPORT(nll_selprior)
     nll_seldev <- 0 * R0
     if (s$ntv > 0) nll_seldev <- -sum(RTMB::dnorm(sel_dev[seq_len(s$ntv)], 0, 1, TRUE))
     nll_s <- nll_s + nll_seldev
@@ -998,6 +1007,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   g_fixed <- all(vapply(gpn, function(nm) !is.null(map[[nm]]) && all(is.na(map[[nm]])), TRUE))
   if (s$est_growth && g_fixed && !isFALSE(settings$freeze_growth)) s <- flacc_precompute_growth(s, data, par)
   # one tape; starting log q at its conditional estimate given the other start values
+  s$sbeta <- flacc_symbeta_terms(data, settings, s, map)
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, random = random, silent = silent)
   p0 <- obj$par
   if (s$nq > 0) {
@@ -1015,47 +1025,20 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
   lo[pn == "sel_dev"] <- -10; hi[pn == "sel_dev"] <- 10
-  if (s$off$n) {   # sex offsets: SS3's bounds (settings$sel_sex[[gear]]$lo / hi), else peak +-100, widths +-15, scale 0-1
-    so <- settings$sel_sex[data$gears[s$off$j]]
-    olo <- unlist(lapply(so, function(x) x$lo %||% c(-100, -15, -15, -15, 0.01)))
-    ohi <- unlist(lapply(so, function(x) x$hi %||% c(100, 15, 15, 15, 1)))
-    fm <- map$sel_off; fi <- if (is.null(fm)) seq_along(olo) else as.integer(fm)
+  sbx <- flacc_sel_bounds(data, settings, s)
+  if (s$off$n) {   # sex offsets: SS3's bounds
+    fm <- map$sel_off; fi <- if (is.null(fm)) seq_along(sbx$off_lo) else as.integer(fm)
     io <- which(pn == "sel_off")
-    for (q in seq_along(olo)) if (!is.na(fi[q])) { lo[io[fi[q]]] <- olo[q]; hi[io[fi[q]]] <- ohi[q] }
+    for (q in seq_along(sbx$off_lo)) if (!is.na(fi[q])) { lo[io[fi[q]]] <- sbx$off_lo[q]; hi[io[fi[q]]] <- sbx$off_hi[q] }
   }
   if (settings$dm_theta == "linear") { lo[pn == "log_dm"] <- -5; hi[pn == "log_dm"] <- 5 }   # SS3's bounds on ln(theta)
-  # dome modes bounded at 1e-4 x Linf (else a mode of a curve that only descends over the bins runs off to log 0,
-  # a flat direction the optimiser crawls along) and below 1.5 x the largest bin; SDs at least half a bin
+  # selectivity bounds (flacc_sel_bounds()): SS3-like for the SS3 forms, dome modes and SDs for the FLicc forms
   iS <- which(pn == "Sm")
   if (length(iS)) {
-    fm <- map$Sm; nS <- sum(s$sel_n)
-    free <- if (is.null(fm)) seq_len(nS) else as.integer(fm)       # full Sm position -> free index (NA = fixed)
-    bw <- min(diff(data$Lmid))
-    for (j in seq_along(data$gears)) {
-      sf <- data$sel_fun[[j]]; k0 <- s$sel_start[j]
-      bnd <- switch(sf, dsnormal = , dsnormalf = , normal = , hnormal = , binormal = , bidsnormal =
-                      list(mode = 1, sd = if (sf %in% c("normal", "binormal", "bidsnormal")) 2 else 2:(if (sf == "hnormal") 2 else 3)),
-                    NULL)
-      # SS3 forms: SS3-like bounds (settings$sel_bounds[[gear]] = list(lo = , hi = ) overrides)
-      if (sel_is_ss3(sf)) {
-        xs <- s$sel_x[[j]]; A <- max(xs); x0 <- min(xs)
-        nq <- s$sel_n[j]
-        lb <- switch(sf, ss3_logistic = , ss3_logistic_age = c(x0, 0.01), ss3_rw_age = rep(-5, nq), c(x0, -15, -15, -15, -1000, -1000))
-        ub <- switch(sf, ss3_logistic = , ss3_logistic_age = c(A, A), ss3_rw_age = rep(9, nq), c(0.99 * A, 5, 15, 15, 5, 5))
-        sb <- settings$sel_bounds[[data$gears[j]]]
-        if (!is.null(sb)) { lb <- sb$lo %||% lb; ub <- sb$hi %||% ub }
-        for (q in seq_len(s$sel_n[j])) { fi <- free[k0 + q]; if (!is.na(fi)) { lo[iS[fi]] <- lb[q]; hi[iS[fi]] <- ub[q] } }
-        next
-      }
-      # SD positions of each dome form (all bounded below: a collapsing SD gives NaN gradients)
-      bnd <- switch(sel_base(sf), dsnormal = , dsnormalf = list(mode = 1, sd = 2:3), normal = , hnormal = list(mode = 1, sd = 2),
-                    binormal = list(mode = 1, sd = c(2, 4)), bidsnormal = list(mode = 1, sd = c(2, 4, 5)), NULL)
-      if (is.null(bnd)) next
-      xs <- s$sel_x[[j]]; sc <- s$sel_scale[j]; bwj <- if (sel_is_age(sf)) 0.1 else bw
-      fi <- free[k0 + bnd$mode]; if (!is.na(fi)) { lo[iS[fi]] <- log(1e-4); hi[iS[fi]] <- log(1.5 * max(xs) / sc) }
-      for (q in bnd$sd) { fi <- free[k0 + q]; if (!is.na(fi)) lo[iS[fi]] <- log(bwj / 2 / sc) }
-    }
+    fm <- map$Sm; free <- if (is.null(fm)) seq_along(sbx$lo) else as.integer(fm)
+    for (q in seq_along(sbx$lo)) { fi <- free[q]; if (!is.na(fi)) { lo[iS[fi]] <- sbx$lo[q]; hi[iS[fi]] <- sbx$hi[q] } }
   }
+
   p0 <- pmin(pmax(p0, lo), hi)
   # hybrid F: a start whose stock cannot take the observed catch (F at the cap, SSB near zero) is a flat region for the
   # optimiser; raise R0 in small steps until the catches are taken (SS3 starts hybrid fits from a large R0 for this)
@@ -1168,4 +1151,70 @@ flacc_catch_sd <- function(csd, fleets) {
 flacc_sel_scale <- function(data) {
   vapply(data$gears, function(g) { f <- data$sel_fun[[g]]
     if (sel_is_ss3(f)) 1 else if (sel_is_age(f)) max(data$biol$ages) else data$biol$linf }, 1)
+}
+
+# SS3 symmetric beta prior (Get_Prior type 1) as a negative log-likelihood, 0 at the middle of the bounds; with
+# psd = 0.001 it is SS3's soft bound (starter option), with the parameter's Pr_SD its symmetric-beta prior
+symbeta_nll <- function(P, lo, hi, psd) {
+  mu <- -(psd * log((hi + lo) * 0.5 - lo)) - (psd * log(0.5))
+  -(mu + psd * log(P - lo + 1e-4) + psd * log(1 - (P - lo - 1e-4) / (hi - lo)))
+}
+
+# bounds of the selectivity parameters at their full positions (Sm: all gears; off: sex offsets), as fit_flacc()
+# applies them: SS3-like for the SS3 forms (settings$sel_bounds overrides), dome modes and SDs for the FLicc forms
+flacc_sel_bounds <- function(data, settings, s) {
+  nS <- sum(s$sel_n); lo <- rep(-Inf, nS); hi <- rep(Inf, nS)
+  bw <- min(diff(data$Lmid))
+  for (j in seq_along(data$gears)) {
+    sf <- data$sel_fun[[j]]; k0 <- s$sel_start[j]; nq <- s$sel_n[j]
+    if (sel_is_ss3(sf)) {
+      xs <- s$sel_x[[j]]; A <- max(xs); x0 <- min(xs)
+      lb <- switch(sf, ss3_logistic = , ss3_logistic_age = c(x0, 0.01), ss3_rw_age = rep(-5, nq), c(x0, -15, -15, -15, -1000, -1000))
+      ub <- switch(sf, ss3_logistic = , ss3_logistic_age = c(A, A), ss3_rw_age = rep(9, nq), c(0.99 * A, 5, 15, 15, 5, 5))
+      sb <- settings$sel_bounds[[data$gears[j]]]
+      if (!is.null(sb)) { lb <- sb$lo %||% lb; ub <- sb$hi %||% ub }
+      lo[k0 + seq_len(nq)] <- lb; hi[k0 + seq_len(nq)] <- ub
+      next
+    }
+    # dome modes bounded at 1e-4 x Linf (else a mode of a curve that only descends over the bins runs off to log 0,
+    # a flat direction the optimiser crawls along) and below 1.5 x the largest bin; SDs at least half a bin
+    bnd <- switch(sel_base(sf), dsnormal = , dsnormalf = list(mode = 1, sd = 2:3), normal = , hnormal = list(mode = 1, sd = 2),
+                  binormal = list(mode = 1, sd = c(2, 4)), bidsnormal = list(mode = 1, sd = c(2, 4, 5)), NULL)
+    if (is.null(bnd)) next
+    xs <- s$sel_x[[j]]; sc <- s$sel_scale[j]; bwj <- if (sel_is_age(sf)) 0.1 else bw
+    lo[k0 + bnd$mode] <- log(1e-4); hi[k0 + bnd$mode] <- log(1.5 * max(xs) / sc)
+    lo[k0 + bnd$sd] <- log(bwj / 2 / sc)
+  }
+  so <- settings$sel_sex[data$gears[s$off$j]]
+  list(lo = lo, hi = hi,
+       off_lo = unlist(lapply(so, function(x) x$lo %||% c(-100, -15, -15, -15, 0.01))),
+       off_hi = unlist(lapply(so, function(x) x$hi %||% c(100, 15, 15, 15, 1))))
+}
+
+# symmetric-beta terms on the estimated selectivity parameters with two finite bounds: SS3 soft bounds
+# (settings$soft_bounds, Pr_SD 0.001) and SS3's symmetric-beta priors (settings$sel_symbeta[[gear]]: Pr_SD by
+# parameter, NA for none; settings$sel_sex[[gear]]$symbeta for the sex offsets)
+flacc_symbeta_terms <- function(data, settings, s, map) {
+  b <- flacc_sel_bounds(data, settings, s)
+  est <- function(m, n) if (is.null(m)) rep(TRUE, n) else !is.na(m)
+  eS <- est(map$Sm, length(b$lo)); eO <- if (s$off$n) est(map$sel_off, length(b$off_lo)) else logical(0)
+  ok <- function(e, lo, hi) e & is.finite(lo) & is.finite(hi)
+  out <- list()
+  add <- function(par, idx, lo, hi, psd, kind) if (length(idx)) out[[length(out) + 1]] <<- list(par = par, idx = idx, lo = lo, hi = hi, psd = psd, kind = kind)
+  if (isTRUE(settings$soft_bounds)) {
+    i <- which(ok(eS, b$lo, b$hi)); add("Sm", i, b$lo[i], b$hi[i], rep(0.001, length(i)), "soft")
+    i <- which(ok(eO, b$off_lo, b$off_hi)); add("sel_off", i, b$off_lo[i], b$off_hi[i], rep(0.001, length(i)), "soft")
+  }
+  psd <- rep(NA_real_, length(b$lo))
+  for (g in intersect(names(settings$sel_symbeta), data$gears)) {
+    j <- match(g, data$gears); v <- settings$sel_symbeta[[g]]
+    if (!sel_is_ss3(data$sel_fun[[j]])) next   # SS3's priors are on SS3's parameters
+    psd[s$sel_start[j] + seq_len(min(length(v), s$sel_n[j]))] <- v[seq_len(min(length(v), s$sel_n[j]))]
+  }
+  i <- which(ok(eS, b$lo, b$hi) & is.finite(psd) & psd > 0); add("Sm", i, b$lo[i], b$hi[i], psd[i], "prior")
+  if (s$off$n) {
+    po <- unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$symbeta %||% rep(NA_real_, 5)))
+    i <- which(ok(eO, b$off_lo, b$off_hi) & is.finite(po) & po > 0); add("sel_off", i, b$off_lo[i], b$off_hi[i], po[i], "prior")
+  }
+  out
 }

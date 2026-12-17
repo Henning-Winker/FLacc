@@ -135,6 +135,14 @@
 #'   scale. Default mean 0.2 / h, from `h.prior` or the life-history h, so one steepness prior
 #'   serves both curves; without a CV the logit SD is 1.4.
 #'
+#' **Soft bounds and symmetric-beta priors (SS3)**
+#' * `soft_bounds` (FALSE): SS3's soft bounds on the estimated selectivity parameters (and sex offsets) with two
+#'   finite bounds: a symmetric beta prior with SD 0.001, a weak barrier that keeps parameters off their bounds
+#'   (reported as `nll_softbounds`).
+#' * `sel_symbeta` (NULL): SS3's symmetric-beta priors on selectivity parameters, by gear the Pr_SD of each parameter
+#'   (NA for none), e.g. `list(Fleet = c(0.05, 0.05, NA, ...))`; sex offsets take `sel_sex[[gear]]$symbeta`
+#'   (reported as `nll_selprior`). Both set by [ss3rep_to_flacc()] from the SS3 run.
+#'
 #' **Settlement and the initial state**
 #' * `settle` (0): time of settlement as a fraction of the year (SS3 (Settle_Month - 1) / 12). Age-0 fish are in the
 #'   stock after settlement only: their M and F are scaled by 1 - settle (dynamics, equilibria, reference points).
@@ -237,7 +245,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, settle = NULL, init_regime = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
