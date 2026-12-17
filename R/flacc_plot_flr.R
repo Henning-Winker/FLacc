@@ -8,26 +8,26 @@ flq_df <- function(q) {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# gradient colours (years, surfaces): one option for all FLacc plots, default "plasma" (purple to orange)
+# gradient colours (years, surfaces): one option for all FLacc plots, default "viridis"
 # ---------------------------------------------------------------------------------------------------------------------
 
 #' Gradient colours of FLacc plots
 #'
 #' All FLacc plots with a colour gradient (years in the 3-D waterfalls and time-varying selectivity, heat maps and
-#' surfaces) take `option`; by default it is `getOption("flacc.gradient", "plasma")`, so `options(flacc.gradient =
+#' surfaces) take `option`; by default it is `getOption("flacc.gradient", "viridis")`, so `options(flacc.gradient =
 #' "viridis")` changes every plot at once and `plot_...(..., option = "grey")` one plot.
-#' Options: `"plasma"` (purple to orange, default), `"viridis"`, `"magma"`, `"inferno"`, `"cividis"` (viridis family),
+#' Options: `"viridis"` (default), `"plasma"` (purple to orange), `"magma"`, `"inferno"`, `"cividis"` (viridis family),
 #' `"grey"` (light grey to black), `"blue"` (light to dark blue), `"black"` (lines all black) and `"decade"` (r4ss
-#' colours by decade; waterfalls only, otherwise as `"plasma"`).
+#' colours by decade; waterfalls only, otherwise as `"viridis"`).
 #' @param n number of colours.
-#' @param option gradient option (see above); `NULL` uses `getOption("flacc.gradient", "plasma")`.
+#' @param option gradient option (see above); `NULL` uses `getOption("flacc.gradient", "viridis")`.
 #' @param lines `TRUE` for coloured lines on white (the light yellow end of the viridis family is cut off).
 #' @return `flacc_gradient()`: a vector of `n` colours; `flacc_gradient_options`: the options.
 #' @export
 flacc_gradient <- function(n, option = NULL, lines = FALSE) {
   option <- flacc_grad_option(option)
   if (option %in% c("plasma", "viridis", "magma", "inferno", "cividis", "decade")) {
-    o <- if (option == "decade") "plasma" else option
+    o <- if (option == "decade") "viridis" else option
     end <- if (!lines) 1 else switch(o, plasma = 0.8, viridis = 0.9, magma = 0.85, inferno = 0.85, cividis = 0.9)
     if (requireNamespace("viridisLite", quietly = TRUE)) return(viridisLite::viridis(n, option = o, end = end))
     return(grDevices::hcl.colors(n, switch(o, magma = "Inferno", cividis = "Cividis", tools::toTitleCase(o))))
@@ -37,10 +37,10 @@ flacc_gradient <- function(n, option = NULL, lines = FALSE) {
 }
 #' @rdname flacc_gradient
 #' @export
-flacc_gradient_options <- c("plasma", "viridis", "magma", "inferno", "cividis", "grey", "blue", "black", "decade")
+flacc_gradient_options <- c("viridis", "plasma", "magma", "inferno", "cividis", "grey", "blue", "black", "decade")
 
 flacc_grad_option <- function(option = NULL) {
-  option <- option %||% getOption("flacc.gradient", "plasma")
+  option <- option %||% getOption("flacc.gradient", "viridis")
   if (!option %in% flacc_gradient_options) stop("option must be one of ", paste(flacc_gradient_options, collapse = ", "))
   option
 }
@@ -367,7 +367,7 @@ plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TR
 #'   later years hide earlier ones, coloured by year) or `"persp"` (base-graphics surface shaded by selectivity, r4ss
 #'   gradient colours, one panel per gear; returns `NULL` invisibly).
 #' @param theta,phi viewing angles of `"persp"`.
-#' @param option gradient colours (see [flacc_gradient()]; default `getOption("flacc.gradient", "plasma")`).
+#' @param option gradient colours (see [flacc_gradient()]; default `getOption("flacc.gradient", "viridis")`).
 #' @param ... for `"3d"`: `fill`, `depth`, `height` (see [plot_waterfall_flq()]).
 #' @param years optional years to show (lines: every year by default).
 #' @return a ggplot.
@@ -468,7 +468,7 @@ waterfall_gg <- function(df, xlab, ylab, depth = 0.6, height = 1.2, label_every 
 #'   its own maximum: the shape).
 #' @param xlab,ylab axis labels.
 #' @param ... passed to the internal waterfall: `option` (gradient colours by year, see [flacc_gradient()]; default
-#'   `getOption("flacc.gradient", "plasma")`), `fill`, `depth`, `height`, `label_every`.
+#'   `getOption("flacc.gradient", "viridis")`), `fill`, `depth`, `height`, `label_every`.
 #' @return a ggplot.
 #' @export
 plot_waterfall_flq <- function(x, scale = c("panel", "year"), xlab = NULL, ylab = NULL, ...) {
