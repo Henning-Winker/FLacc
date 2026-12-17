@@ -806,6 +806,11 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     start <- start[setdiff(names(start), bad)]
   }
   par <- utils::modifyList(par0, start %||% list())
+  # growth-shape values that the settings fix (Richards shape rp, two-phase growth kmult / l2mult) come from the
+  # settings, not from a start taken from another fit (whose value can be the default 1 of a fit without them)
+  if (!"rp" %in% settings$est_growth) par$log_rp <- par0$log_rp
+  if (is.null(settings$k_change) || isFALSE(settings$k_change$est)) par$log_kmult <- par0$log_kmult
+  if (!isTRUE(settings$k_change$est_linf2)) par$log_l2mult <- par0$log_l2mult
   if (is.null(start$Sm)) for (g in intersect(names(sel_init), data$gears)) {
     j <- match(g, data$gears); idx <- s$sel_start[j] + seq_len(s$sel_n[j])
     cur <- sel_unpack(data$sel_fun[[j]], par$Sm[idx], s$Linf)

@@ -260,9 +260,10 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
   hq$`SSB/SSBmsy` <- hq$SSB / vapply(dr, function(d) d$rp[["SSBmsy"]], 0)
   hq$`F/Fmsy` <- hq$F / vapply(dr, function(d) d$rp[["Fmsy"]], 0)
   fbh <- flacc_fbar(fit); hq$Fbar <- matrix(fbh$Fbar, 1)   # MLE only
-  qs <- function(m, yy) { m <- matrix(m, ncol = length(yy)); z <- apply(m, 2, stats::quantile, c(0.025, 0.5, 0.975), na.rm = TRUE)
-    if (nrow(m) == 1) z[] <- rep(m[1, ], each = 3); z[2, ] <- m[1, ]; z }  # est = MLE draw, interval from draws
-  mk <- function(lst, yy, scen) do.call(rbind, lapply(names(lst), function(k) { z <- qs(lst[[k]], yy)
+  # history: est = MLE; projections: est = median of the draws (the MLE draw has its own random recruitment)
+  qs <- function(m, yy, mle) { m <- matrix(m, ncol = length(yy)); z <- apply(m, 2, stats::quantile, c(0.025, 0.5, 0.975), na.rm = TRUE)
+    if (nrow(m) == 1) z[] <- rep(m[1, ], each = 3); if (mle) z[2, ] <- m[1, ]; z }
+  mk <- function(lst, yy, scen) do.call(rbind, lapply(names(lst), function(k) { z <- qs(lst[[k]], yy, scen == "history")
     data.frame(scenario = scen, year = yy, quant = k, est = z[2, ], lci = z[1, ], uci = z[3, ],
                p.above = if (k %in% c("SSB/SSBmsy", "F/Fmsy")) colMeans(matrix(lst[[k]], ncol = length(yy)) > 1) else NA) }))
   ts <- do.call(rbind, lapply(names(iter), function(sc) mk(iter[[sc]], py, sc)))
@@ -311,7 +312,7 @@ flacc_project <- function(fit, fmsy = c(0, 0.5, 0.75, 1, 1.25), catch = NULL, sc
 
 #' Forecast table
 #'
-#' One row per scenario, as JABBA3's `jb3_fwdtable()`: catch, F/Fmsy and Fbar in the evaluation year, SSB/SSBmsy and
+#' One row per scenario, as JABBA3's `jb3_fwdtable()` (medians over draws): catch, F/Fmsy and Fbar in the evaluation year, SSB/SSBmsy and
 #' SSB/SSB0 at the start of the following year, the change in SSB, and the probabilities of SSB above limit, threshold
 #' and target.
 #' @param proj a `flacc_proj`.
@@ -327,9 +328,10 @@ flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits 
   j <- match(eval.yr, py); jb <- match(evalB, py)
   rel <- function(it, b) if (!is.null(names(b)) && names(b)[1] == "SSB0") it$`SSB/SSB0`[, jb] / b[[1]] else it$`SSB/SSBmsy`[, jb] / b[[1]]
   df <- do.call(rbind, lapply(names(proj$iter), function(sc) { it <- proj$iter[[sc]]
-    data.frame(Basis = sc, C = round(it$Catch[1, j], max(0, digits - 3)), Ff = round(it$`F/Fmsy`[1, j], digits),
-               Fbar = round(it$Fbar[1, j], digits), B = round(it$`SSB/SSBmsy`[1, jb], digits), B0 = round(it$`SSB/SSB0`[1, jb], digits),
-               dB = round(100 * (it$SSB[1, jb] / it$SSB[1, j] - 1), 1),
+    md <- function(x) stats::median(x, na.rm = TRUE)
+    data.frame(Basis = sc, C = round(md(it$Catch[, j]), max(0, digits - 3)), Ff = round(md(it$`F/Fmsy`[, j]), digits),
+               Fbar = round(md(it$Fbar[, j]), digits), B = round(md(it$`SSB/SSBmsy`[, jb]), digits), B0 = round(md(it$`SSB/SSB0`[, jb]), digits),
+               dB = round(100 * (md(it$SSB[, jb]) / md(it$SSB[, j]) - 1), 1),
                PBlim = round(100 * mean(rel(it, blim) > 1), 1), PBpa = round(100 * mean(rel(it, bthr) > 1), 1),
                PBtgt = round(100 * mean(it$`SSB/SSBmsy`[, jb] > 1), 1)) }))
   names(df) <- c("Basis", paste("Catch", eval.yr), paste("F/Fmsy", eval.yr), paste("Fbar", eval.yr), paste("SSB/SSBmsy", evalB),
@@ -340,7 +342,7 @@ flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits 
 
 #' Plot forecasts
 #'
-#' History (grey, MLE with 95% interval from the same draws) and scenarios (coloured), with reference lines, as
+#' History (grey, MLE with 95% interval from the same draws) and scenarios (coloured, medians and 95% intervals of the draws), with reference lines, as
 #' JABBA3's `jbplot_projection()`.
 #' @param proj a `flacc_proj`.
 #' @param type panels, any of "SSB/SSBmsy", "F/Fmsy", "Catch", "SSB", "SSB/SSB0", "Rec", "F", "Fbar", "B".
