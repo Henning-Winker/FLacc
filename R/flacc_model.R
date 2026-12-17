@@ -1167,7 +1167,18 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     # for FLR conversion and plots: length keys, numbers and Z by season, seasonal catch weights
     RTMB::REPORT(PL); RTMB::REPORT(Nse); RTMB::REPORT(Zse)
-    if (nse > 1) { RTMB::REPORT(cwts); RTMB::REPORT(Cps) }
+    if (nse > 1) {
+      RTMB::REPORT(cwts); RTMB::REPORT(Cps); RTMB::REPORT(Fse)
+      # last year's seasonal equilibrium inputs (reference points and forecasts): M by season, dead selectivity and
+      # yield (retained biomass) per caught fish by season and fleet
+      Pms <- lapply(seq_len(nse), function(q) PL[[s$key(s$smid[q])]])
+      eqs <- list(M = lapply(seq_len(nse), function(q) { z <- Mq(ny, q); if (!is.null(s$a0s)) z <- z * s$a0s$M[[q]]; z }),
+                  vz = lapply(seq_len(nse), function(q) lapply(seq_len(nf), function(f) vzsf(q, f, ny))),
+                  yv = lapply(seq_len(nse), function(q) lapply(seq_len(nf), function(f) {
+                    a0q <- if (is.null(s$a0s)) 1 else s$a0s$F[[q]] / s$a0f
+                    if (!is.null(retL[[f]])) ret_w(f, ny, Pms[[q]]) * a0q else vzsf(q, f, ny) * cwts[[q]] })))
+      RTMB::REPORT(eqs)
+    }
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl); RTMB::REPORT(cvl2)
     L1 <- vb_t0_to_L1(linf, k, t0, s$A1); RTMB::REPORT(L1)
     Mm_mult <- exp(log_dM); RTMB::REPORT(Mm_mult)

@@ -145,7 +145,7 @@ flacc_refpts <- function(fit, nyears = 3, h = NULL, bp = NULL) {
   F01 <- root(dypr, 0.1 * slope0)
   Fmax <- root(dypr, 0)
   vals <- c(Fmsy = Fmsy, MSY = y_f(Fmsy), SSBmsy = ssb_f(Fmsy) * S0, SSBmsy_SSB0 = ssb_f(Fmsy), SPRmsy = spr_f(Fmsy),
-            SSB0 = S0, R0 = R0, B0 = R0 * sum(eq_npr_num(s$M_v, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc) * (r$wt_v %||% s$wt_v)),
+            SSB0 = S0, R0 = R0, B0 = R0 * sum(eq_npr_num(s$M_v, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc, r$eqs$M) * (r$wt_v %||% s$wt_v)),
             F0.1 = F01, SPR_F0.1 = spr_f(F01), B_F0.1 = ssb_f(F01) * S0, B_F0.1_SSB0 = ssb_f(F01), Fmax = Fmax,
             h = h, h_eq = h)
   if (sr == "hockey") {

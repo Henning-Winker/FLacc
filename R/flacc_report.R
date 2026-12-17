@@ -1,8 +1,8 @@
 # Equilibrium per-recruit and reference points (FLicc conventions) and FLR outputs.
 
 # numeric equilibrium numbers per recruit (plain R, same as eq_npr)
-eq_npr_num <- function(Z, na, nb, wb, sc = NULL) {
-  if (!is.null(sc)) return(as.numeric(eq_npr_sc(as.numeric(Z), na, wb, sc)))
+eq_npr_num <- function(Z, na, nb, wb, sc = NULL, Zs = NULL) {
+  if (!is.null(sc)) return(as.numeric(eq_npr_sc(as.numeric(Z), na, wb, sc, if (is.null(Zs)) NULL else lapply(Zs, as.numeric))))
   n <- numeric(length(Z))
   for (g in seq_len(nb)) {
     r <- (g - 1) * na
@@ -32,6 +32,13 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01), fbar = FAL
   sh <- colMeans(Fm[yy, , drop = FALSE]); sh <- sh / sum(sh)
   vz <- Reduce(`+`, Map(function(v, w) v * w, r$vz, sh))
   M_v <- s$M_v; wt_v <- r$wt_v %||% s$wt_v; mat_v <- r$mat_v %||% s$mat_v; cwt_v <- r$cwt_v %||% s$cwt_v
+  if ((s$nse %||% 1) > 1 && !is.null(r$eqs) && !fbar) {
+    # seasonal models: the equilibrium year walked season by season (seasonal M, F pattern, sex change)
+    pat <- flacc_season_pattern(r, s, yy); fec <- as.numeric((r$wt_v %||% s$wt_v) * (r$mat_v %||% s$mat_v))
+    wb <- s$wb %||% s$wg
+    pr <- t(vapply(Fseq, function(F) { e <- flacc_eq_seasonal(F, s, r$eqs, sh, pat, fec, wb); c(YPR = e$YPR, SBPR = e$SBPR) }, numeric(2)))
+    return(list(Fseq = Fseq, YPR = pr[, "YPR"], SBPR = pr[, "SBPR"], spr0 = pr[1, "SBPR"], vz = vz, shares = sh, pattern = pat))
+  }
   # with retention (r$yv): yield = retained catch (landings); Z takes the dead catch (vz)
   yvc <- if (!is.null(r$yv)) Reduce(`+`, Map(function(v, w) v * w, r$yv, sh)) else NULL
   pr <- t(vapply(Fseq, function(F) {
@@ -134,4 +141,32 @@ flacc_mvln <- function(fit, year = max(fit$data$years), n = 1000) {
   x <- matrix(stats::rnorm(n * 3), n) %*% L + rep(mu, each = n)
   data.frame(SSB_SSBmsy = exp(x[, 1]) / fit$refpts[["SSBmsy"]], F_Fmsy = exp(x[, 2]) / fit$refpts[["Fmsy"]],
              SSB_SSB0 = exp(x[, 3]))
+}
+
+# Seasonal per-recruit equilibrium (models with seasons): F x fleet share x the fleet's seasonal F pattern, Z by season
+# with M by season, catch (yield) over the seasons and sex change at the start of each season; exact for the model's
+# dynamics. eqs: the fit's report$eqs; pat: seasons x fleets relative F (sum over seasons of pat x duration = 1).
+# Returns start-of-year numbers per recruit n, yield per recruit and SBPR (spawning at the start of the year).
+flacc_eq_seasonal <- function(F, s, eqs, sh, pat, fec, wb) {
+  nse <- s$nse; dur <- s$sdur %||% rep(1 / nse, nse); nf <- length(sh)
+  Zs <- lapply(seq_len(nse), function(q) { z <- as.numeric(eqs$M[[q]])
+    for (f in seq_len(nf)) z <- z + F * sh[f] * pat[q, f] * as.numeric(eqs$vz[[q]][[f]]); z })
+  Za <- Reduce(`+`, Map(`*`, Zs, dur))
+  n <- eq_npr_num(Za, s$na, s$nb %||% s$ng, wb, s$sc, Zs)
+  y <- 0; nn <- n
+  for (q in seq_len(nse)) {
+    for (f in seq_len(nf)) y <- y + sum(F * sh[f] * pat[q, f] * as.numeric(eqs$yv[[q]][[f]]) / Zs[[q]] * nn * (1 - exp(-Zs[[q]] * dur[q])))
+    nn <- nn * exp(-Zs[[q]] * dur[q])
+    if (q < nse && !is.null(s$sc) && isTRUE(s$sc$seasonal)) nn <- sc_apply(nn, s$sc, s$sc$hw)
+  }
+  list(n = n, YPR = y, SBPR = sum(n * fec), Zs = Zs)
+}
+
+# relative seasonal F pattern by fleet over the last nyears (seasons x fleets; sum over seasons of pattern x duration = 1)
+flacc_season_pattern <- function(r, s, yy) {
+  nse <- s$nse; dur <- s$sdur %||% rep(1 / nse, nse); nf <- length(r$Fse[[1]][[1]])
+  P <- matrix(0, nse, nf)
+  for (y in yy) for (q in seq_len(nse)) P[q, ] <- P[q, ] + as.numeric(r$Fse[[y]][[q]])
+  for (f in seq_len(nf)) { tot <- sum(P[, f] * dur); P[, f] <- if (tot > 0) P[, f] / tot else 1 }
+  P
 }
