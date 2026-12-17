@@ -359,6 +359,9 @@ plot_flacc_projection <- function(proj, type = c("SSB/SSBmsy", "F/Fmsy", "Catch"
   cols <- stats::setNames(grDevices::hcl.colors(max(3, length(sc)), "Dark 3")[seq_along(sc)], sc)
   last <- do.call(rbind, lapply(sc, function(s) { x <- ft[ft$year == y0, ]; x$scenario <- s; x }))
   pr <- rbind(last[, names(pr)], pr); pr$scenario <- factor(pr$scenario, levels = sc)
+  # guard against exploding intervals (catch scenarios in draws with little biomass), as JABBA3
+  mx <- stats::ave(c(ft$est, pr$est), c(as.character(ft$quant), as.character(pr$quant)), FUN = function(x) max(abs(x), na.rm = TRUE))
+  pr$uci <- pmin(pr$uci, 3 * mx[nrow(ft) + seq_len(nrow(pr))])
   ft$quant <- factor(ft$quant, levels = type); pr$quant <- factor(pr$quant, levels = type)
   refs <- data.frame(quant = c("SSB/SSBmsy", "F/Fmsy", "SSB/SSB0"), value = c(1, 1, proj$refpts[["SSBmsy"]] / proj$refpts[["SSB0"]]),
                      name = c("SSBmsy", "Fmsy", "SSBmsy"), col = "darkgreen")
