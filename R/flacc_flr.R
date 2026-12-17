@@ -73,7 +73,9 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
   sl <- c("n", "harvest", "m", "m_input", "catch.n", "catch.wt", "stock.wt", "mat")
   A <- stats::setNames(lapply(sl, function(x) array(0, c(s$na, ny, k$nu, nq))), sl)
   put <- function(y, q, g) for (x in sl) A[[x]][, y, , q] <<- array(g[[x]], c(s$na, k$nu))
+  M0 <- M
   for (y in seq_len(ny)) {
+    M <- if (!is.null(r$M_y)) as.numeric(r$M_y[y, ]) else M0   # M at age by year (wtatage M)
     if (nse == 1 || !seasons) {
       N <- as.numeric(r$Nall[[y]]); Z <- as.numeric(r$Zall[[y]])
       wty <- wt; maty <- mat

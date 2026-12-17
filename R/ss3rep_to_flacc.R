@@ -280,6 +280,21 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     note("empirical weight at age (wtatage.ss): stock (fleet 0), spawning output (fleet -2), catch weight by fleet; ",
          "M, weight and maturity of the dynamics from it")
   }
+  # natural mortality by year (SS3 M_at_age; e.g. M replaced by year with blocks or time-varying M parameters):
+  # passed as wtatage M when it varies over the model years (one sex)
+  ma <- rep$M_at_age
+  if (!is.null(ma) && nrow(ma) && nsex == 1) {
+    acw <- as.character(0:tmax)
+    ma <- ma[ma$Yr %in% years & ma$Sex == 1 & (if ("Bio_Pattern" %in% names(ma)) ma$Bio_Pattern == 1 else TRUE), ]
+    mm <- as.matrix(ma[, intersect(acw, names(ma))])
+    if (ncol(mm) == length(acw) - 1) mm <- cbind(mm, mm[, ncol(mm)])   # SS3 reports no M for the plus group: as the age before
+    mm[is.na(mm)] <- mm[cbind(which(is.na(mm), arr.ind = TRUE)[, 1], pmax(which(is.na(mm), arr.ind = TRUE)[, 2] - 1, 1))]
+    colnames(mm) <- acw; rownames(mm) <- ma$Yr
+    if (nrow(mm) > 1 && max(apply(mm, 2, function(v) diff(range(v)))) > 1e-6) {
+      wtatage <- c(wtatage %||% list(), list(M = mm))
+      note("natural mortality by year from SS3 (M_at_age, ", nrow(mm), " years); reference points use its mean over bio.years")
+    }
+  }
   # catch SD by fleet: SS3 catch SE; bycatch fleets (no catch likelihood in SS3, fitted to discard estimates) take the
   # SE of their discard data
   csd <- vapply(fish, function(f) {
@@ -336,6 +351,25 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   }
   mainy <- as.numeric(sub("Main_RecrDev_", "", grep("^Main_RecrDev_", p$Label, value = TRUE)))
   if (length(mainy)) st$rec_years <- c(max(min(mainy), years[1]), min(max(mainy), max(years)))
+  # early deviations inside the model years and estimated late deviations extend the deviation years
+  ev <- grep("^(Early|Late)_RecrDev_[0-9]+$", p$Label)
+  ev <- ev[!is.na(p$Phase[ev]) & p$Phase[ev] > 0]
+  evy <- as.numeric(sub(".*_", "", p$Label[ev])); evy <- evy[evy %in% years]
+  if (length(evy)) {
+    ry <- range(c(evy, st$rec_years))
+    if (!identical(ry, st$rec_years)) note("recruitment deviations ", ry[1], "-", ry[2], " (SS3 early / main / late in the model years)")
+    st$rec_years <- ry
+  }
+  if (abs(rho <- pv("SR_autocorr", 0)) > 0) { st$rho_R <- rho; note("SS3 recruitment autocorrelation: rho_R = ", rho) }
+  # steepness estimated in SS3: estimated in FLacc within SS3's bounds (with SS3's prior if it has one)
+  ih <- match("SR_BH_steep", p$Label)
+  if (!is.na(ih) && !is.na(p$Phase[ih]) && p$Phase[ih] > 0) {
+    st$est_h <- TRUE; st$h.bounds <- c(max(p$Min[ih], 0.2), min(p$Max[ih], 1))
+    pt <- p$Pr_type[ih] %||% NA; psd <- p$Pr_SD[ih] %||% NA
+    if (!is.na(pt) && !grepl("No_prior|^0$", pt) && is.finite(psd) && psd > 0 && psd < 1) st$h.prior <- c(p$Prior[ih], psd / p$Prior[ih])
+    note("steepness estimated as in SS3 (", round(h, 3), "; bounds ", paste(st$h.bounds, collapse = "-"),
+         if (!is.null(st$h.prior)) paste0("; prior mean ", round(st$h.prior[1], 3), ", CV ", round(st$h.prior[2], 2)) else "; no prior", ")")
+  }
   # SS3 do_recdev = 1 (deviation vector summing to zero over the main period): main deviations that sum to ~0
   md <- p$Value[grep("^Main_RecrDev_", p$Label)]
   if (length(md) > 2 && abs(sum(md)) < 1e-3 * length(md)) {
@@ -453,9 +487,15 @@ ss3_sel_age <- function(p, g, f, what = c("age", "size")) {
     labs <- lab(c("Age_inflection", "Age_95%width")); fun <- "ss3_logistic_age"
   } else if (lab("Age_DblN_peak") %in% p$Label) {
     labs <- lab(paste0("Age_DblN_", c("peak", "top_logit", "ascend_se", "descend_se", "start_logit", "end_logit"))); fun <- "ss3_dnormal_age"
+  } else if (lab("AgeSel_P1") %in% p$Label && !lab("AgeSel_P3") %in% p$Label) {
+    return(NULL)   # two-parameter age patterns other than 12 / 20 not handled here
+  } else if (lab("AgeSel_P1") %in% p$Label) {
+    # age pattern 17 (random walk over ages): one parameter per age 0:tmax
+    k <- 1; while (lab(paste0("AgeSel_P", k + 1)) %in% p$Label) k <- k + 1
+    labs <- lab(paste0("AgeSel_P", seq_len(k))); fun <- "ss3_rw_age"
   } else return(NULL)
   r <- match(labs, p$Label)
-  pars <- stats::setNames(p$Value[r], sel_ss3_names[[fun]])
+  pars <- stats::setNames(p$Value[r], sel_par_names(fun, length(labs)))
   fixed <- is.na(p$Phase[r]) | p$Phase[r] < 0
   tv <- list(); devs <- list()
   for (k in seq_along(labs)) {
@@ -463,7 +503,7 @@ ss3_sel_age <- function(p, g, f, what = c("age", "size")) {
     if (!length(dl)) next
     yrs <- as.numeric(sub(".*_", "", p$Label[dl])); se <- p$Value[match(paste0(labs[k], "_dev_se"), p$Label)]
     tv[[length(tv) + 1]] <- list(par = k, years = range(yrs), se = if (is.finite(se)) se else 1, link = 23)
-    devs[[sel_ss3_names[[fun]][k]]] <- stats::setNames(p$Value[dl], yrs)
+    devs[[names(pars)[k]]] <- stats::setNames(p$Value[dl], yrs)
   }
   list(sel_fun = fun, pars = pars, fixed = stats::setNames(fixed, names(pars)), tv = tv, devs = devs,
        bounds = list(lo = p$Min[r], hi = p$Max[r]))

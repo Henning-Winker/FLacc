@@ -304,6 +304,9 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   fleet -2; SSB), `catch` the catch weight by fleet (SS3 fleets 1, 2, ...; default `stock`). Years outside the
 #'   given ones take the nearest given year. Replaces weight and maturity from the life history in the dynamics;
 #'   reference points and forecasts use the mean of `flacc_settings(bio.years = )` (default the last 3 years).
+#'   `M`: natural mortality at age by year (as SS3's `M_at_age`, e.g. M replaced by year with blocks), in the same
+#'   format; it replaces the life history's M in the dynamics (`bio.years` mean for reference points and forecasts).
+#'   `M` can be given alone (`wtatage = list(M = )`), then weight and maturity come from the life history.
 #'
 #' **Length data by sex** (as FLicc and SS3): sex in the `unit` dimension of each gear's
 #' `FLQuant` (`"F"`, `"M"`, `"U"`; other names read as unsexed), or a list `list(F = , M = , U = )`
@@ -345,7 +348,7 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
   if (is.null(names(sel_fun))) names(sel_fun) <- gears
   miss <- setdiff(gears, names(sel_fun))
   if (length(miss)) stop("sel_fun needs a function for gear(s): ", paste(miss, collapse = ", "))
-  invisible(sel_npar(sel_fun[gears]))
+  invisible(sel_npar(sel_fun[gears], length(biol$ages)))
   surveys <- surveys %||% setdiff(gears, fleets)
   if (any(!setdiff(gears, surveys) %in% fleets))
     stop("gears ", paste(setdiff(setdiff(gears, surveys), fleets), collapse = ", "), " have no catch; list them in surveys")
@@ -485,7 +488,9 @@ flacc_wtatage_years <- function(w, years, ages, fleets) {
     out <- m[k, , drop = FALSE]; dimnames(out) <- list(years, ages); storage.mode(out) <- "double"
     out
   }
-  if (is.null(w$stock) || is.null(w$spawn)) stop("wtatage needs stock and spawn")
-  cw <- lapply(stats::setNames(fleets, fleets), function(f) one(w$catch[[f]] %||% w$stock, paste("catch", f)))
-  list(stock = one(w$stock, "stock"), spawn = one(w$spawn, "spawn"), catch = cw)
+  if (xor(is.null(w$stock), is.null(w$spawn))) stop("wtatage needs both stock and spawn (or neither, with M only)")
+  if (is.null(w$stock) && is.null(w$M)) stop("wtatage: give stock and spawn, and/or M")
+  cw <- if (!is.null(w$stock)) lapply(stats::setNames(fleets, fleets), function(f) one(w$catch[[f]] %||% w$stock, paste("catch", f)))
+  out <- list(stock = one(w$stock, "stock"), spawn = one(w$spawn, "spawn"), catch = cw, M = one(w$M, "M"))
+  out[!vapply(out, is.null, TRUE)]
 }
