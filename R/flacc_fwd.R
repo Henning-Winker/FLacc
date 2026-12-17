@@ -107,7 +107,7 @@ fwd_solveC <- function(C, N, d, ia, ra, ages, Fmax = 10) {
 # controls
 # ---------------------------------------------------------------------------------------------------------------------
 
-fwd_quants <- c("Catch", "F", "Fbar", "Fmsy", "Fsq", "Csq", "HCR")
+fwd_quants <- c("Catch", "F", "Fbar", "Fmsy", "Fsq", "Csq", "HCR", "Fadv")
 
 fwd_check_ctrl <- function(cc, y0) {
   cc <- as.data.frame(cc, stringsAsFactors = FALSE)
@@ -124,7 +124,7 @@ fwd_label <- function(cc) {
   z <- cc[nrow(cc), ]
   switch(z$quant, Catch = paste("Catch", format(z$value, big.mark = ",")), Fmsy = paste0(z$value, " Fmsy"),
          Fsq = paste0(z$value, " Fsq"), Csq = paste0(z$value, " Csq"), F = paste("F =", z$value), Fbar = paste("Fbar =", z$value),
-         HCR = paste0("HCR (", z$value, " Fmsy)"))
+         HCR = paste0("HCR (", z$value, " Fmsy)"), Fadv = if (z$value == 1) "Fadv" else paste0(z$value, " Fadv"))
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -142,7 +142,13 @@ fwd_label <- function(cc) {
 #'   year), converted to apical F year by year: Fbar is linear in the F multiplier for a fixed selectivity and fleet mix;
 #' * `"Fmsy"` (or `"F/Fmsy"`): multiplier of Fmsy of the draw;
 #' * `"Fsq"`, `"Csq"`: multipliers of the status quo F or catch (mean of the last `nsq` years; catch as observed);
-#' * `"HCR"`: hockey-stick rule F = value x Fmsy x min(1, SSB / (btrigger x SSBmsy)), on the start-of-year SSB of each draw.
+#' * `"HCR"`: hockey-stick rule F = value x Fmsy x min(1, SSB / (btrigger x SSBmsy)), on the start-of-year SSB of each
+#'   draw, every year (feedback);
+#' * `"Fadv"`: the GFCM advice rule (FLRef's `applyAR()` with bmin = 0): Fadv = value x Fmsy x min(1, SSB / Btrigger),
+#'   with SSB the median over draws at the start of the first `"Fadv"` year (projected under the controls of the years
+#'   before, e.g. Fsq or a catch in the intermediate year) and Btrigger = `hcr$btrigger` x SSBmsy (default 0.5, Bpa
+#'   in GFCM's convention); Fadv is then kept for the following years. The multiplier, SSB and Fadv as Fbar are in
+#'   `$fadv`.
 #'
 #' Selectivity, fleet F shares and biology are the means of `sel.years` (default the last `nsq` years); biology is not
 #' time-varying in FLacc (growth, M and maturity are fixed over years), so it needs no years of its own. Reference
@@ -170,7 +176,8 @@ fwd_label <- function(cc) {
 #' @param rec.years years of the geometric mean and of rho (default all years with estimated deviations).
 #' @param shares optional fleet F shares (named by fleet) instead of the mean of `sel.years`.
 #' @param sigR recruitment SD (default the fitted value).
-#' @param hcr list(btrigger = 1) for quant "HCR", as a fraction of SSBmsy.
+#' @param hcr `list(btrigger = 0.5)`: Btrigger as a fraction of SSBmsy for `"HCR"` and `"Fadv"` (GFCM: Btrigger = Bpa =
+#'   0.5 Btgt).
 #' @param seed random seed.
 #' @return object of class `flacc_proj`: `ts` (scenario, year, quant, est, lci, uci, p.above), `iter` (draw x year
 #'   matrices by scenario), `hist` (the assessment years with intervals from the same draws), `scenarios`, `status`,
@@ -178,7 +185,7 @@ fwd_label <- function(cc) {
 #' @seealso [flacc_project()], [plot_flacc_projection()], [flacc_fwdtable()]
 #' @export
 flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recdev = c("ar1", "iid", "none"), nsq = 3,
-                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, hcr = list(btrigger = 1), seed = 123) {
+                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, hcr = list(btrigger = 0.5), seed = 123) {
   rec <- match.arg(rec); recdev <- match.arg(recdev)
   fit <- flacc_obj(fit); obj <- fit$obj; s <- fit$setup; yrs <- fit$data$years; y0 <- max(yrs)
   if (is.data.frame(fwdctrl)) fwdctrl <- list(fwdctrl)
@@ -226,9 +233,20 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
   ages <- fit$data$biol$ages; ra <- row_ages(fit); fr <- flacc_fbar_ages(fit); ia <- ages >= fr[1] & ages <= fr[2]
   Csq_obs <- mean(utils::tail(rowSums(fit$data$C), nsq))
   # one scenario
-  run <- function(cc) {
+  btr <- hcr$btrigger %||% 0.5
+  # GFCM advice rule (FLRef applyAR(), bmin = 0): Fadv = Fmsy x min(1, SSB / Btrigger), with SSB the median over draws
+  # at the start of the first Fadv year (projected under the controls of the years before), Btrigger as a fraction of
+  # SSBmsy (MLE), and Fadv then fixed for the following years
+  run <- function(cc, upto = NULL, fadv = NULL) {
+    if (is.null(fadv) && is.null(upto) && any(cc$quant == "Fadv")) {
+      t1 <- which(cc$quant == "Fadv")[1]
+      S1 <- run(cc, upto = t1)
+      fadv <- min(1, stats::median(S1) / (btr * dr[[1]]$rp[["SSBmsy"]]))
+      attr(fadv, "ssb") <- stats::median(S1); attr(fadv, "year") <- py[t1]
+    }
     q <- c("SSB", "SSB/SSB0", "SSB/SSBmsy", "Rec", "Catch", "F", "Fbar", "F/Fmsy", "B")
     out <- stats::setNames(lapply(q, function(k) matrix(NA_real_, nd, np, dimnames = list(NULL, py))), q)
+    Sup <- numeric(nd)
     for (i in seq_len(nd)) {
       d <- dr[[i]]; N <- d$N1; rp <- d$rp
       Fsq <- mean(utils::tail(rowSums(d$Fyear), nsq))
@@ -236,10 +254,11 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
         S <- sum(N * d$wt * d$mat)
         Rt <- (if (rec == "sr") fwd_srf(S, d) else d$gm) * exp(devs[i, t] - bias)
         N[d$age0] <- Rt * d$wb; S <- sum(N * d$wt * d$mat)
+        if (!is.null(upto) && t == upto) { Sup[i] <- S; break }
         v <- cc$value[t]
         st0 <- fwd_step(1, N, d, ia, ra, ages)
         F <- switch(cc$quant[t], F = v, Fbar = v / st0$fbar_u, Fmsy = v * rp[["Fmsy"]], Fsq = v * Fsq,
-                    HCR = v * rp[["Fmsy"]] * min(1, S / ((hcr$btrigger %||% 1) * rp[["SSBmsy"]])),
+                    HCR = v * rp[["Fmsy"]] * min(1, S / (btr * rp[["SSBmsy"]])), Fadv = v * fadv * rp[["Fmsy"]],
                     Catch = fwd_solveC(v, N, d, ia, ra, ages), Csq = fwd_solveC(v * Csq_obs, N, d, ia, ra, ages))
         stp <- fwd_step(F, N, d, ia, ra, ages)
         out$SSB[i, t] <- S; out$`SSB/SSB0`[i, t] <- S / rp[["SSB0"]]; out$`SSB/SSBmsy`[i, t] <- S / rp[["SSBmsy"]]
@@ -248,6 +267,8 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
         N <- stp$next_N
       }
     }
+    if (!is.null(upto)) return(Sup)
+    attr(out, "fadv") <- fadv
     out
   }
   iter <- lapply(ctrl, run)
@@ -273,7 +294,10 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
   sc <- data.frame(label = lab, quant = vapply(last, function(z) z$quant, ""), value = vapply(last, function(z) z$value, 0), row.names = NULL)
   tac <- vapply(ctrl, function(cc) { k <- which(cc$quant != cc$quant[1] | cc$value != cc$value[1]); if (length(k)) cc$year[k[1]] else NA }, 0)
   tac <- if (all(is.na(tac))) py[1] else min(tac, na.rm = TRUE)
-  structure(list(ts = ts, hist = hist, iter = iter, scenarios = sc, ctrl = ctrl, tac.year = tac, last.year = y0,
+  fadv <- Filter(Negate(is.null), lapply(iter, function(x) { a <- attr(x, "fadv"); if (is.null(a)) NULL else
+    c(mult = as.numeric(a), SSB = attr(a, "ssb"), year = attr(a, "year"), Btrigger = btr * d1$rp[["SSBmsy"]],
+      Fadv_Fbar = as.numeric(a) * flacc_eq_fbar_flr(fit, d1, d1$rp[["Fmsy"]])) }))
+  structure(list(ts = ts, hist = hist, iter = iter, scenarios = sc, fadv = fadv, ctrl = ctrl, tac.year = tac, last.year = y0,
                  refpts = c(rpm, Fmsy_MLE = d1$rp[["Fmsy"]], SSBmsy_MLE = d1$rp[["SSBmsy"]]),
                  status = list(year = y0, `SSB/SSBmsy` = hq$`SSB/SSBmsy`[, length(yrs)], `F/Fmsy` = hq$`F/Fmsy`[, length(yrs)]),
                  settings = list(ndraws = nd, rec = rec, recdev = recdev, rho = rho, sigR = sg, nsq = nsq, sel.years = sel.years,
@@ -320,9 +344,11 @@ flacc_project <- function(fit, fmsy = c(0, 0.5, 0.75, 1, 1.25), catch = NULL, sc
 #' @param blim,bthr limit and threshold as fractions of SSBmsy (defaults 0.3 and 0.5, as JABBA3; give
 #'   `blim = c(SSB0 = 0.2)` for a fraction of SSB0).
 #' @param digits rounding.
+#' @param type `"jabba3"` (default) or `"gfcm"`: the GFCM Type 1 fishing-opportunities table (FLRef `fwd2type1()`).
 #' @return data frame.
 #' @export
-flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits = 3) {
+flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits = 3, type = c("jabba3", "gfcm")) {
+  type <- match.arg(type)
   py <- as.numeric(colnames(proj$iter[[1]]$SSB)); eval.yr <- eval.yr %||% proj$tac.year; evalB <- eval.yr + 1
   if (!evalB %in% py) stop("projection too short: SSB in ", evalB, " needed")
   j <- match(eval.yr, py); jb <- match(evalB, py)
@@ -337,6 +363,13 @@ flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits 
   names(df) <- c("Basis", paste("Catch", eval.yr), paste("F/Fmsy", eval.yr), paste("Fbar", eval.yr), paste("SSB/SSBmsy", evalB),
                  paste("SSB/SSB0", evalB), "SSB change %", "P(SSB>Blim) %", "P(SSB>Bpa) %", "P(SSB>SSBmsy) %")
   rownames(df) <- NULL
+  if (type == "gfcm") {
+    # FLRef fwd2type1(): Basis, catch and Fbar in the advice year, SSB at the start of the next, change, P(SSB < Blim)
+    df <- data.frame(df[[1]], df[[2]], df[[4]], round(vapply(names(proj$iter), function(sc) stats::median(proj$iter[[sc]]$SSB[, jb]), 0)),
+                     df[[7]], round(100 - df[[8]], 1))
+    names(df) <- c("Basis", paste0("C_", eval.yr), paste0("Fbar_", eval.yr), paste0("SSB_", evalB), "SSB_change %", "P(SSB<Blim) %")
+    rownames(df) <- NULL
+  }
   df
 }
 
