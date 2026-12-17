@@ -146,7 +146,15 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
   if (nsim > 1) {
     if (is.null(fit$sdrep)) stop("draws need a fit with sdreport (se = TRUE)")
     set.seed(seed)
-    V <- fit$sdrep$cov.fixed; L <- tryCatch(chol(V), error = function(e) chol(V + diag(1e-8, nrow(V))))
+    V <- fit$sdrep$cov.fixed
+    L <- tryCatch(chol(V), error = function(e) tryCatch(chol(V + diag(1e-8, nrow(V))), error = function(e2) {
+      # not positive definite (e.g. a parameter at a bound): the nearest positive definite covariance, negative
+      # eigenvalues set to a small positive value; crossprod(L, z) = U sqrt(d) z
+      if (any(!is.finite(V))) stop("draws need a finite covariance (sdreport failed)")
+      ev <- eigen((V + t(V)) / 2, symmetric = TRUE); dv <- pmax(ev$values, 1e-10 * max(abs(ev$values)))
+      warning(sum(ev$values <= 0), " non-positive eigenvalue(s) of the covariance set to small positive values for the draws", call. = FALSE)
+      t(ev$vectors %*% diag(sqrt(dv), length(dv)))
+    }))
     Z <- matrix(stats::rnorm(length(fit$opt$par) * (nsim - 1)), nsim - 1)
     for (i in 2:nsim) pars[[i]] <- as.numeric(fit$opt$par + crossprod(L, Z[i - 1, ]))
   }
