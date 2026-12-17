@@ -77,7 +77,7 @@ fit_flacc_input <- function(inp, ..., settings = list(), sel_devs = c("estimate"
     s <- flacc_setup(inp$data, flacc_settings(st))
     dv <- unlist(lapply(names(st$sel_tv), function(g) lapply(inp$sel_devs[[g]], as.numeric)))
     if (length(dv) != s$ntv) stop("SS3 selectivity deviations (", length(dv), ") do not match sel_tv (", s$ntv, ")")
-    a$start <- a$start %||% flacc_start(inp$data, flacc_settings(st)); a$start$sel_dev <- dv
+    a$start <- a$start %||% list(); a$start$sel_dev <- dv   # only the deviations; other start values from fit_flacc() (e.g. settings$dm_lntheta)
     a$map <- utils::modifyList(a$map %||% list(), list(sel_dev = factor(rep(NA, s$ntv))))
   }
   do.call(fit_flacc, c(list(data = inp$data, settings = st, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init), a))

@@ -9,7 +9,10 @@
 #'   the total CV of length at age. `cv_res`: within-group CV (default `CVL / sqrt(ngtg)`, as FLOSS;
 #'   FLicc's GTGs have none, which a model with explicit ages needs for smooth gradients).
 #' * `obs_model`: `"mn"` multinomial (default) or `"dm"` Dirichlet-multinomial;
-#'   `dm_theta` `"saturating"` (alpha0 = beta) or `"linear"` (alpha0 = theta n), as FLicc.
+#'   `dm_theta` `"saturating"` (alpha0 = beta) or `"linear"` (alpha0 = theta n, SS3's Dirichlet-multinomial
+#'   option 1), as FLicc. `dm_lntheta`: start values of ln(theta) by gear (named; SS3's from [ss3rep_to_flacc()]);
+#'   `dm_fixed`: gears whose theta is fixed at its start value. Theta is shared by a gear's length and age
+#'   compositions; with `"linear"` ln(theta) is bounded at -5 and 5 as in SS3.
 #' * `lambda.lfd`: weights of the length likelihoods by gear (default 1).
 #'
 #' **Catch, F and recruitment**
@@ -214,7 +217,7 @@ flacc_settings <- function(...) {
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
             est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
-            obs_model = "mn", dm_theta = "saturating", lambda.lfd = NULL,
+            obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,

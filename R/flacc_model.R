@@ -888,6 +888,19 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$nreg == 1) map$log_rmult <- factor(NA)
   if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
+  if (settings$obs_model == "dm" && is.null(map_user$log_dm)) {
+    # Dirichlet-multinomial: start values (e.g. SS3's ln(theta)) and fixed gears from the settings; gears without
+    # compositions have no theta to estimate
+    lt <- settings$dm_lntheta
+    if (length(lt) && is.null(start$log_dm)) {
+      if (is.null(names(lt))) lt <- stats::setNames(rep(lt, length.out = length(data$gears)), data$gears)
+      k <- match(names(lt), data$gears); par$log_dm[k[!is.na(k)]] <- unname(lt[!is.na(k)])
+    }
+    has_comp <- vapply(data$gears, function(g) sum(data$comps[[g]]$obs) > 0 ||
+                         any(vapply(data$caas %||% list(), function(ca) identical(ca$gear, g) && !isTRUE(ca$ghost), TRUE)), TRUE)
+    est <- has_comp & !data$gears %in% settings$dm_fixed
+    map$log_dm <- factor(ifelse(est, cumsum(est), NA))
+  }
   if (s$ntv == 0) map$sel_dev <- factor(NA)
   for (gp in c("linf", "k", "t0", "L1", "cvl", "cvl_old")) {
     nm <- switch(gp, t0 = "t0", cvl_old = "log_cvl2", paste0("log_", gp))
@@ -941,6 +954,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
   lo[pn == "sel_dev"] <- -10; hi[pn == "sel_dev"] <- 10
+  if (settings$dm_theta == "linear") { lo[pn == "log_dm"] <- -5; hi[pn == "log_dm"] <- 5 }   # SS3's bounds on ln(theta)
   # dome modes bounded at 1e-4 x Linf (else a mode of a curve that only descends over the bins runs off to log 0,
   # a flat direction the optimiser crawls along) and below 1.5 x the largest bin; SDs at least half a bin
   iS <- which(pn == "Sm")
@@ -1014,7 +1028,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         sdrep = sd, maxgrad = max(abs(obj$gr(opt$par))),
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
-  fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user, control = control, newton = newton, se = se)
+  fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, start = start, map = map_user, control = control, newton = newton, se = se)
   if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$lor)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0

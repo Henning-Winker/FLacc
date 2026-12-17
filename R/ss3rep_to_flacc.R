@@ -42,13 +42,17 @@
 #'   [sel_functions()]), with SS3's fixed parameters, bounds and random-walk deviations. Age patterns 12 and 20 are always
 #'   the SS3 forms.
 #' @param nseason use SS3's seasons in the dynamics (catch by season) when SS3 has more than one.
+#' @param comp_error composition likelihood: `"mn"` (default) the multinomial with SS3's effective sample sizes
+#'   (`Nsamp_DM` where SS3 uses the Dirichlet-multinomial); `"dm"` the Dirichlet-multinomial as in SS3: input sample
+#'   sizes (`Nsamp_adj`), SS3's ln(theta) by fleet as start values, fixed where SS3 fixes them (negative phase).
+#'   Without DM parameters in SS3, `"dm"` estimates ln(theta) for every gear with compositions (linear form).
 #' @param verbose print the notes.
 #' @return a list of class `flacc_ss3` as [ss3_to_flacc()], plus `ss3`: SS3's SSB, SSB0,
 #'   recruitment and F by year for comparison ([flacc_vs_ss3()]).
 #' @export
 ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
-                            verbose = TRUE) {
-  sel <- match.arg(sel); sel_form <- match.arg(sel_form)
+                            comp_error = c("mn", "dm"), verbose = TRUE) {
+  sel <- match.arg(sel); sel_form <- match.arg(sel_form); comp_error <- match.arg(comp_error)
   if (is.character(rep)) rep <- readRDS(rep)
   notes <- character(0); note <- function(...) notes <<- c(notes, paste0(...))
   years <- rep$startyr:rep$endyr; ny <- length(years)
@@ -76,6 +80,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   catch_se <- stats::median(rep$catch_se[fish], na.rm = TRUE)
   # tuned sample size column
   ncol_n <- function(d) {
+    if (comp_error == "dm") return(d$Nsamp_adj)   # input sample sizes; the DM's theta weights them
     if ("Nsamp_DM" %in% names(d) && any(is.finite(d$Nsamp_DM))) ifelse(is.finite(d$Nsamp_DM), d$Nsamp_DM, d$Nsamp_adj) else d$Nsamp_adj
   }
   # length compositions
@@ -86,7 +91,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   if (nrow(lb) && any(lb$Part == 2)) note("retained-catch length compositions read as whole catch (no retention in FLacc)")
   if (nrow(lb)) {
     lb$N <- lb$Obs * ncol_n(lb)
-    if ("Nsamp_DM" %in% names(lb) && any(is.finite(lb$Nsamp_DM))) note("Dirichlet-multinomial in SS3: its effective sample sizes used with the multinomial")
+    if (comp_error == "mn" && "Nsamp_DM" %in% names(lb) && any(is.finite(lb$Nsamp_DM))) note("Dirichlet-multinomial in SS3: its effective sample sizes used with the multinomial")
     lb$unit <- if (nsex == 1) "U" else ifelse(lb$Sexes == 0, "U", ifelse(lb$Sex == 1, "F", "M"))
   }
   lfd <- list(); timing <- list()
@@ -294,6 +299,30 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   st <- list(sigR = sigR, catch.sd = if (length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE)
   if (length(sel_tv)) st$sel_tv <- sel_tv
+  # Dirichlet-multinomial as in SS3: ln(theta) by fleet from the composition fit summaries (err_method 1 linear, 2 saturating)
+  if (comp_error == "dm") {
+    dmt <- do.call(rbind, lapply(c("Length_Comp_Fit_Summary", "Age_Comp_Fit_Summary"), function(k) {
+      x <- rep[[k]]; if (is.null(x) || !nrow(x) || !"par1" %in% names(x)) return(NULL)
+      x <- x[!is.na(x$par1) & x$err_method %in% 1:2, ]
+      if (!nrow(x)) return(NULL)
+      data.frame(gear = fnames[x$Fleet], par = x$par1, method = x$err_method, kind = k, stringsAsFactors = FALSE)
+    }))
+    st$obs_model <- "dm"; st$dm_theta <- "linear"
+    if (!is.null(dmt) && nrow(dmt)) {
+      pp <- rep$parameters[dmt$par, ]
+      dmt$lntheta <- pp$Value; dmt$fixed <- is.na(pp$Phase) | pp$Phase < 0
+      if (length(unique(dmt$method)) > 1) note("SS3 mixes linear and saturating DM: linear used")
+      if (all(dmt$method == 2)) st$dm_theta <- "saturating"
+      dmt <- dmt[dmt$gear %in% gears, ]
+      dup <- duplicated(dmt$gear, fromLast = TRUE)   # length and age theta of a gear: the age one (last) kept
+      if (any(dup)) note("DM: one theta per gear in FLacc; SS3's age theta used for ", paste(dmt$gear[dup], collapse = ", "))
+      dmt <- dmt[!dup, ]
+      st$dm_lntheta <- stats::setNames(dmt$lntheta, dmt$gear)
+      st$dm_fixed <- dmt$gear[dmt$fixed]
+      note("Dirichlet-multinomial as in SS3 (", st$dm_theta, "): ln(theta) ",
+           paste0(dmt$gear, " ", round(dmt$lntheta, 2), ifelse(dmt$fixed, " (fixed)", ""), collapse = ", "))
+    } else note("comp_error = 'dm': no DM parameters in SS3; ln(theta) estimated for every gear with compositions")
+  }
   if (length(sel_bnd)) st$sel_bounds <- sel_bnd
   # Fbar ages of SS3's F report (F_std_basis "... for ages ... 2_6")
   fa <- regmatches(rep$F_std_basis %||% "", regexec("ages[^0-9]*([0-9]+)_([0-9]+)", rep$F_std_basis %||% ""))[[1]]
