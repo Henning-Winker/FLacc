@@ -297,6 +297,13 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   sample size; counts are rescaled to it). Predicted at the timing of the gear's length samples
 #'   through its selectivity and the ageing error matrix. Both sexes in a year = one joint composition.
 #' @param sex_ratio proportion of females at recruitment (two-sex life history).
+#' @param wtatage optional empirical weight at age by year (as SS3 `wtatage.ss`; one sex):
+#'   `list(stock = , spawn = , catch = list(<fleet> = ))`, each a matrix or data frame with years as
+#'   row names (or a `year` column) and ages 0:tmax as columns: `stock` the population weight at the start of
+#'   the year (SS3 fleet 0; biomass indices, B), `spawn` the spawning output at age (maturity x fecundity, SS3
+#'   fleet -2; SSB), `catch` the catch weight by fleet (SS3 fleets 1, 2, ...; default `stock`). Years outside the
+#'   given ones take the nearest given year. Replaces weight and maturity from the life history in the dynamics;
+#'   reference points and forecasts use the mean of `flacc_settings(bio.years = )` (default the last 3 years).
 #'
 #' **Length data by sex** (as FLicc and SS3): sex in the `unit` dimension of each gear's
 #' `FLQuant` (`"F"`, `"M"`, `"U"`; other names read as unsexed), or a list `list(F = , M = , U = )`
@@ -309,7 +316,7 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, sel_fun, surveys = NULL,
                        timing = NULL, index.sel = NULL, index.units = NULL, index.time = NULL,
                        ess = 200, years = NULL, alk = NULL, ageing_error = NULL, sex_ratio = 0.5, caa = NULL, age_bins = NULL,
-                       stklen = NULL) {
+                       stklen = NULL, wtatage = NULL) {
   if (!is.null(stklen) && !is.null(lhpar)) { lhpar <- stklen_update(stklen, lhpar) } else lhpar <- lhpar %||% stklen
   if (is.null(lhpar)) stop("give the life history: lhpar (FLPar) or stklen (FLicc stocklen() / stocklen_sex())")
   biol <- if (inherits(lhpar, "flacc_biol")) lhpar else flacc_biol(lhpar, at_age, sex_ratio = sex_ratio)
@@ -438,7 +445,8 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
   }
   if (!is.null(ageing_error) && !all(dim(ageing_error) == c(na, na)))
     stop("ageing_error must be a ", na, " x ", na, " matrix (true age x read age, ages 0:", max(ages), ")")
-  structure(list(years = years, fleets = fleets, gears = gears, surveys = surveys, C = C,
+  wtatage <- flacc_wtatage_years(wtatage, years, biol$ages, fleets)
+  structure(list(years = years, fleets = fleets, gears = gears, surveys = surveys, C = C, wtatage = wtatage,
                  LB = LB, Lmid = Lmid, comps = comps, indices = il,
                  sel_fun = sel_fun[gears], biol = biol, alks = alks, caas = caas, ageing_error = ageing_error,
                  C_season = C_season,
@@ -462,4 +470,22 @@ print.flacc_data <- function(x, ...) {
         paste0(paste(vapply(x$comps, function(g) if (g$sexed) g$gear else NA_character_, "")[vapply(x$comps, `[[`, TRUE, "sexed")], collapse = ", "), ")") else "",
       "\n", sep = "")
   invisible(x)
+}
+
+# empirical weight at age on the model years (rows) and ages (columns); missing years take the nearest given year
+flacc_wtatage_years <- function(w, years, ages, fleets) {
+  if (is.null(w)) return(NULL)
+  one <- function(m, what) {
+    if (is.null(m)) return(NULL)
+    m <- as.data.frame(m, check.names = FALSE)
+    yr <- if ("year" %in% names(m)) m$year else as.numeric(rownames(m))
+    m <- as.matrix(m[, setdiff(names(m), "year"), drop = FALSE])
+    if (ncol(m) != length(ages)) stop("wtatage ", what, ": ", ncol(m), " age columns, the model has ages 0:", max(ages))
+    k <- vapply(years, function(y) which.min(abs(yr - y)), 1L)
+    out <- m[k, , drop = FALSE]; dimnames(out) <- list(years, ages); storage.mode(out) <- "double"
+    out
+  }
+  if (is.null(w$stock) || is.null(w$spawn)) stop("wtatage needs stock and spawn")
+  cw <- lapply(stats::setNames(fleets, fleets), function(f) one(w$catch[[f]] %||% w$stock, paste("catch", f)))
+  list(stock = one(w$stock, "stock"), spawn = one(w$spawn, "spawn"), catch = cw)
 }

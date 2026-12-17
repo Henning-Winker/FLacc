@@ -31,7 +31,8 @@ flacc_obs_flr <- function(x) {
     fi
   })
   indices <- FLCore::FLIndices(stats::setNames(ind, vapply(d$indices, `[[`, "", "name")))
-  len <- lapply(names(d$comps), function(g) {
+  gl <- names(d$comps)[vapply(d$comps, function(cp) sum(cp$obs) > 0, TRUE)]     # gears with length data
+  len <- lapply(gl, function(g) {
     cp <- d$comps[[g]]; yy <- which(rowSums(cp$obs) > 0)
     sexed <- isTRUE(cp$sexed); un <- if (sexed) c("F", "M") else "unique"
     arr <- array(0, c(length(LB), length(yy), length(un), 1, 1, 1),
@@ -43,7 +44,19 @@ flacc_obs_flr <- function(x) {
     } else arr[, , 1, 1, 1, 1] <- t(cp$obs[yy, , drop = FALSE])
     FLCore::FLQuant(arr, units = "numbers")
   })
-  list(catch = catch, indices = indices, lencomp = FLCore::FLQuants(stats::setNames(len, names(d$comps))))
+  # marginal age compositions (counts scaled to the input sample size), by gear: age (read-age bins) x year, unit by sex code
+  ab <- d$age_bins %||% d$biol$ages
+  ga <- unique(vapply(d$caas, `[[`, "", "gear"))
+  agec <- lapply(ga, function(g) {
+    cs <- Filter(function(x) x$gear == g && !isTRUE(x$ghost), d$caas); yy <- sort(unique(vapply(cs, `[[`, 0, "year")))
+    un <- intersect(c("U", "F", "M"), unique(unlist(lapply(cs, function(x) colnames(x$obs)[colSums(x$obs) > 0]))))
+    arr <- array(0, c(length(ab), length(yy), length(un), 1, 1, 1),
+                 dimnames = list(age = ab, year = yy, unit = if (identical(un, "U")) "unique" else un, season = "all", area = "unique", iter = "1"))
+    for (x in cs) for (k in seq_along(un)) { o <- x$obs[, un[k]]; if (sum(o) > 0) arr[, match(x$year, yy), k, 1, 1, 1] <- o / sum(x$obs) * x$ess }
+    FLCore::FLQuant(arr, units = "numbers")
+  })
+  list(catch = catch, indices = indices, lencomp = FLCore::FLQuants(stats::setNames(len, gl)),
+       agecomp = FLCore::FLQuants(stats::setNames(agec, ga)))
 }
 
 # observed (and, for a fit, expected) FLR objects for the ss3diags2 plots (internal)

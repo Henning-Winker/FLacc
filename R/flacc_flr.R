@@ -76,7 +76,14 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
   for (y in seq_len(ny)) {
     if (nse == 1 || !seasons) {
       N <- as.numeric(r$Nall[[y]]); Z <- as.numeric(r$Zall[[y]])
-      if (nse == 1) { CN <- (Z - M) / Z * N * (1 - exp(-Z)); CB <- CN * cwt }
+      wty <- wt; maty <- mat
+      if (nse == 1 && !is.null(r$wt_y)) {
+        # empirical weight at age: the year's stock weight, spawning output and catch weight by fleet
+        wty <- as.numeric(r$wt_y[y, ]); maty <- ifelse(wty > 0, as.numeric(r$fec_y[y, ]) / wty, 0)
+        CN <- (Z - M) / Z * N * (1 - exp(-Z))
+        CB <- Reduce(`+`, lapply(seq_along(r$cwt_y), function(f)
+          as.numeric(r$Fyear[y, f] * vz_at(r, f, y)) / Z * N * (1 - exp(-Z)) * as.numeric(r$cwt_y[[f]][y, ])))
+      } else if (nse == 1) { CN <- (Z - M) / Z * N * (1 - exp(-Z)); CB <- CN * cwt }
       else {
         CN <- CB <- 0
         for (q in seq_len(nse)) {
@@ -84,7 +91,7 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
           cq <- (Zq - M) / Zq * Nq * (1 - exp(-Zq / nse)); CN <- CN + cq; CB <- CB + cq * as.numeric(r$cwts[[q]])
         }
       }
-      put(y, 1, flacc_flr_agg(N, N * exp(-Z), CN, CB, M, wt, mat, k, split))
+      put(y, 1, flacc_flr_agg(N, N * exp(-Z), CN, CB, M, wty, maty, k, split))
     } else {
       for (q in seq_len(nse)) {
         Nq <- as.numeric(r$Nse[[y]][[q]]); Zq <- as.numeric(r$Zse[[y]][[q]])

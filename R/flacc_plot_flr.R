@@ -378,6 +378,11 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
   tv <- vapply(seq_along(d$gears), function(j) !is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]]), TRUE)
   gears <- gears %||% (if (any(tv)) d$gears[tv] else d$gears)
   years <- years %||% d$years
+  # gears with selectivity at age (SS3 age patterns): plotted against age; length and age gears not mixed
+  sa <- vapply(gears, function(g) sel_is_age(d$sel_fun[[g]]), TRUE)
+  if (any(sa) && !all(sa)) stop("plot gears with selectivity at length and at age separately (gears = )")
+  isage <- all(sa); if (isage) L <- d$biol$ages
+  xl <- if (isage) "Age" else "Length (cm)"
   df <- do.call(rbind, lapply(gears, function(g) { j <- match(g, d$gears)
     do.call(rbind, lapply(match(years, d$years), function(y) { v <- as.numeric(sel_at(r, j, y))[seq_along(L)]
       data.frame(gear = g, year = d$years[y], len = L, sel = v / max(v), tv = tv[j]) })) }))
@@ -390,23 +395,29 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
       zf <- (Z[-1, -1] + Z[-1, -ncol(Z)] + Z[-nrow(Z), -1] + Z[-nrow(Z), -ncol(Z)]) / 4
       cols <- flacc_gradient(100, option)[pmax(1, ceiling(zf * 100))]
       graphics::persp(L, yy, Z, theta = theta, phi = phi, col = cols, border = grDevices::adjustcolor("grey20", 0.25), shade = 0.3,
-                      ticktype = "detailed", xlab = "Length (cm)", ylab = "Year", zlab = "Selectivity", main = g, cex.axis = 0.7, expand = 0.7) }
+                      ticktype = "detailed", xlab = xl, ylab = "Year", zlab = "Selectivity", main = g, cex.axis = 0.7, expand = 0.7) }
     return(invisible(NULL))
   }
   if (type == "3d") {
-    return(waterfall_gg(data.frame(panel = df$gear, year = df$year, x = df$len, v = df$sel), "Length (cm), years shifted in depth",
+    return(waterfall_gg(data.frame(panel = df$gear, year = df$year, x = df$len, v = df$sel), paste0(xl, ", years shifted in depth"),
                         "Selectivity (stacked by year)", option = option, ...))
   }
   if (type == "lines") {
-    obsr <- do.call(rbind, lapply(gears, function(g) { o <- colSums(d$comps[[g]]$obs); ok <- which(o > 0)
-      data.frame(gear = g, lo = L[min(ok)], hi = L[max(ok)]) })); obsr$gear <- factor(obsr$gear, levels = gears)
+    obsr <- do.call(rbind, lapply(gears, function(g) {
+      o <- if (isage) { ca <- Filter(function(x) x$gear == g, d$caas); if (length(ca)) Reduce(`+`, lapply(ca, function(x) rowSums(x$obs))) else 0 * L }
+           else colSums(d$comps[[g]]$obs)
+      ok <- which(o > 0); if (!length(ok)) return(NULL)
+      xa <- if (isage) (d$age_bins %||% L) else L
+      data.frame(gear = g, lo = xa[min(ok)], hi = xa[max(ok)]) }))
+    if (is.null(obsr)) obsr <- data.frame(gear = gears[1], lo = NA_real_, hi = NA_real_)
+    obsr$gear <- factor(obsr$gear, levels = gears)
     p <- ggplot2::ggplot(df, ggplot2::aes(.data$len, .data$sel, group = .data$year)) +
       ggplot2::geom_rect(data = obsr, ggplot2::aes(xmin = .data$lo, xmax = .data$hi, ymin = -Inf, ymax = Inf), inherit.aes = FALSE,
                          fill = "grey92") +
       ggplot2::geom_line(data = df[df$tv, ], ggplot2::aes(colour = .data$year), linewidth = 0.5) +
       ggplot2::geom_line(data = df[!df$tv & df$year == max(df$year), ], colour = "black", linewidth = 0.8) +
       flacc_scale_grad("colour", option, "Year") +
-      ggplot2::facet_wrap(~gear, scales = "free_x") + ggplot2::labs(x = "Length (cm)", y = "Selectivity") + th
+      ggplot2::facet_wrap(~gear, scales = "free_x") + ggplot2::labs(x = xl, y = "Selectivity") + th
   } else {
     key <- do.call(rbind, lapply(split(df, list(df$gear, df$year), drop = TRUE), function(z) {
       i <- which.max(z$sel); asc <- z[seq_len(i), ]
@@ -416,8 +427,9 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
       ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$peak), inherit.aes = FALSE, colour = "black", linewidth = 0.6) +
       ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$l50), inherit.aes = FALSE, colour = "white", linewidth = 0.5, linetype = 2) +
       flacc_scale_grad("fill", option, "Selectivity") +
-      ggplot2::facet_wrap(~gear, scales = "free_y") + ggplot2::labs(x = NULL, y = "Length (cm)",
-        caption = "Black: length at peak selectivity; white dashed: length at 50% on the ascending limb.") + th +
+      ggplot2::facet_wrap(~gear, scales = "free_y") + ggplot2::labs(x = NULL, y = xl,
+        caption = paste0("Black: ", tolower(sub(" .*", "", xl)), " at peak selectivity; white dashed: ", tolower(sub(" .*", "", xl)),
+                         " at 50% on the ascending limb.")) + th +
       ggplot2::theme(plot.caption = ggplot2::element_text(hjust = 0))
   }
   p
@@ -531,4 +543,34 @@ plot_waterfall_flacc <- function(fit, what = c("lfd", "N", "Nvul", "Nmat"), gear
   }
   if (length(out) == 1) return(out[[1]])
   if (requireNamespace("patchwork", quietly = TRUE)) patchwork::wrap_plots(out, ncol = 1) else out
+}
+
+#' Plot empirical weight at age
+#'
+#' Weight at age by year from [flacc_data()] `wtatage` (SS3 `wtatage.ss`): one panel each for the stock weight
+#' (start of the year), the spawning output at age (maturity x fecundity) and the catch weight by fleet, one line
+#' per age, coloured by age (gradient, see [flacc_gradient()]).
+#' @param x a `flacc_fit` or `flacc_data`.
+#' @param ages ages to show (default all from 1).
+#' @param option gradient colours (default `getOption("flacc.gradient", "viridis")`).
+#' @return a ggplot.
+#' @export
+plot_wtatage_flacc <- function(x, ages = NULL, option = NULL) {
+  d <- if (inherits(x, "flacc_fit")) x$data else x
+  w <- d$wtatage; if (is.null(w)) stop("no empirical weight at age in this model (flacc_data(wtatage = ))")
+  long <- function(m, panel) {
+    if (is.null(m)) return(NULL)
+    data.frame(panel = panel, year = rep(as.numeric(rownames(m)), ncol(m)), age = rep(as.numeric(colnames(m)), each = nrow(m)),
+               wt = as.vector(m))
+  }
+  df <- rbind(long(w$stock, "Stock weight"), long(w$spawn, "Spawning output (maturity x fecundity)"),
+              do.call(rbind, lapply(names(w$catch), function(f) long(w$catch[[f]], paste("Catch weight:", f)))))
+  ages <- ages %||% setdiff(unique(df$age), 0)
+  df <- df[df$age %in% ages & df$year %in% d$years, ]
+  df$panel <- factor(df$panel, levels = unique(df$panel))
+  ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$wt, group = .data$age, colour = .data$age)) +
+    ggplot2::geom_line(linewidth = 0.5) + ggplot2::facet_wrap(~panel, scales = "free_y") +
+    flacc_scale_grad("colour", option, "Age") +
+    ggplot2::labs(x = NULL, y = "Weight (kg)") + ggplot2::theme_bw() +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }

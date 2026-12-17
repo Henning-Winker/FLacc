@@ -14,7 +14,8 @@ flacc_drop_obs <- function(data, years) {
     data$comps[[j]] <- cp
   }
   if (length(data$alks)) data$alks <- Filter(function(a) !(a$year %in% years), data$alks)
-  if (length(data$caas)) data$caas <- Filter(function(a) !(a$year %in% years), data$caas)
+  # age compositions of the peeled years: kept as ghost data (predicted, not fitted), for hindcasts of mean age
+  if (length(data$caas)) data$caas <- lapply(data$caas, function(a) { if (a$year %in% years) a$ghost <- TRUE; a })
   data
 }
 

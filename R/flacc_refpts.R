@@ -51,7 +51,7 @@ flacc_fbar <- function(fit) {
     part <- vapply(seq_len(s$nf), function(f) mean(f_at_age(vz_at(r, f, y) * Fm[y, f], n, ra, ages)[ia]), 0)
     Ftot_row <- Reduce(`+`, lapply(seq_len(s$nf), function(f) vz_at(r, f, y) * Fm[y, f]))
     cn <- Ftot_row / z * (1 - exp(-z)) * n
-    c(sum(part), part, sum(Fm[y, ]), sum(r$Cpred[y, ]) / sum(n * wt), sum(cn) / sum(n))
+    c(sum(part), part, sum(Fm[y, ]), sum(r$Cpred[y, ]) / sum(n * (if (!is.null(r$wt_y)) r$wt_y[y, ] else wt)), sum(cn) / sum(n))
   }, numeric(s$nf + 4)))
   colnames(out) <- c("Fbar", paste0("Fbar_", fit$data$fleets), "F_apical_sum", "HR_biomass", "HR_numbers")
   data.frame(year = fit$data$years, out, check.names = FALSE)

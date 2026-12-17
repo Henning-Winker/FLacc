@@ -13,7 +13,8 @@
 #' * `lambda.lfd`: weights of the length likelihoods by gear (default 1).
 #'
 #' **Catch, F and recruitment**
-#' * `catch.sd` (0.05): SD of log catch (FLicc).
+#' * `catch.sd` (0.05): SD of log catch (FLicc); one value, or one per fleet (named, or in fleet order), e.g. a
+#'   larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets).
 #' * `sigmaF`: `NULL` (default) = F free in each year and fleet (catch conditioning, as RCM and
 #'   JABBA3 `frw = "gaps"`); a number = random walk penalty on log F with that SD (FLicc).
 #' * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
@@ -28,7 +29,8 @@
 #'   (deterministic recruitment from the stock-recruitment curve).
 #' * `est_sigR` (FALSE): estimate sigR (use with `rec_devs = "random"`; with penalised deviations the
 #'   estimate collapses towards 0). `sigR.prior`: optional lognormal prior `c(median, log.sd)`.
-#' * `rec_years`: first and last year of the main deviations (default: second to last model year).
+#' * `rec_years`: first and last year of the main deviations (default: second to last model year). A first year equal to
+#'   the first model year adds a deviation to the initial age-0 numbers (as SS3 main devs from the start year).
 #'   Years without information on recruitment (before the first length data of the recruited ages,
 #'   or the last years) are better left out or kept short.
 #' * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
@@ -147,6 +149,12 @@
 #'   and `CVdesc` (sd ~ CV), logit for `Smin` and `final`. E.g.
 #'   `list(Trawl = list(Smin = c(0.3, 0.5), SLdesc = c(70, 0.1)))`. Not available for `SL95` of the
 #'   logistic forms (packed as SL95 - SL50).
+#' * `sel_bounds` (NULL): bounds of selectivity parameters by gear, `list(<gear> = list(lo = , hi = ))` on the packed
+#'   scale (SS3 units for the age patterns; default for those: peak / A50 within the ages, logits -15 to 5, widths
+#'   -15 to 15, as SS3's usual bounds). [ss3rep_to_flacc()] passes SS3's Min / Max.
+#' * `bio.years` (NULL): with empirical weight at age ([flacc_data()] `wtatage`), the first and last year
+#'   whose mean weights and spawning output define the biology of reference points and forecasts (as SS3's
+#'   benchmark biology years); default the last 3 model years.
 #' * `sel_tv` (NULL): time-varying selectivity, as SS3 parameter deviations. Named list by gear, each
 #'   `list(par = 1, years = c(first, last), se = 1.5, link = 23)`:
 #'   - `par`: selectivity parameter that varies (1 = the location: peak / mode / SL50 of every form);
@@ -212,7 +220,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
