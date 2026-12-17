@@ -7,6 +7,48 @@ flq_df <- function(q) {
   g$data <- as.vector(q@.Data); g
 }
 
+# ---------------------------------------------------------------------------------------------------------------------
+# gradient colours (years, surfaces): one option for all FLacc plots, default "plasma" (purple to orange)
+# ---------------------------------------------------------------------------------------------------------------------
+
+#' Gradient colours of FLacc plots
+#'
+#' All FLacc plots with a colour gradient (years in the 3-D waterfalls and time-varying selectivity, heat maps and
+#' surfaces) take `option`; by default it is `getOption("flacc.gradient", "plasma")`, so `options(flacc.gradient =
+#' "viridis")` changes every plot at once and `plot_...(..., option = "grey")` one plot.
+#' Options: `"plasma"` (purple to orange, default), `"viridis"`, `"magma"`, `"inferno"`, `"cividis"` (viridis family),
+#' `"grey"` (light grey to black), `"blue"` (light to dark blue), `"black"` (lines all black) and `"decade"` (r4ss
+#' colours by decade; waterfalls only, otherwise as `"plasma"`).
+#' @param n number of colours.
+#' @param option gradient option (see above); `NULL` uses `getOption("flacc.gradient", "plasma")`.
+#' @param lines `TRUE` for coloured lines on white (the light yellow end of the viridis family is cut off).
+#' @return `flacc_gradient()`: a vector of `n` colours; `flacc_gradient_options`: the options.
+#' @export
+flacc_gradient <- function(n, option = NULL, lines = FALSE) {
+  option <- flacc_grad_option(option)
+  if (option %in% c("plasma", "viridis", "magma", "inferno", "cividis", "decade")) {
+    o <- if (option == "decade") "plasma" else option
+    end <- if (!lines) 1 else switch(o, plasma = 0.8, viridis = 0.9, magma = 0.85, inferno = 0.85, cividis = 0.9)
+    if (requireNamespace("viridisLite", quietly = TRUE)) return(viridisLite::viridis(n, option = o, end = end))
+    return(grDevices::hcl.colors(n, switch(o, magma = "Inferno", cividis = "Cividis", tools::toTitleCase(o))))
+  }
+  switch(option, grey = grDevices::colorRampPalette(c("grey80", "black"))(n), blue = grDevices::colorRampPalette(c("#C6DBEF", "#08306B"))(n),
+         black = rep("black", n))
+}
+#' @rdname flacc_gradient
+#' @export
+flacc_gradient_options <- c("plasma", "viridis", "magma", "inferno", "cividis", "grey", "blue", "black", "decade")
+
+flacc_grad_option <- function(option = NULL) {
+  option <- option %||% getOption("flacc.gradient", "plasma")
+  if (!option %in% flacc_gradient_options) stop("option must be one of ", paste(flacc_gradient_options, collapse = ", "))
+  option
+}
+flacc_scale_grad <- function(aes = c("colour", "fill"), option = NULL, name = NULL, lines = aes == "colour", ...) {
+  aes <- match.arg(aes); cl <- flacc_gradient(100, option, lines)
+  if (aes == "colour") ggplot2::scale_colour_gradientn(colours = cl, name = name, ...) else ggplot2::scale_fill_gradientn(colours = cl, name = name, ...)
+}
+
 # r4ss colours (rich.colors.short) and ss3diags' sscol(): contrasting blue - green - yellow - red
 flacc_rich_colors <- function(n, alpha = 1) {
   x <- seq(0, 1, length.out = n)
@@ -315,7 +357,7 @@ plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TR
 #' Time-varying selectivity
 #'
 #' Selectivity at length by year for each gear (the r4ss 3-D time-varying selectivity plots, as 2-D views): curves
-#' coloured by year (viridis) (`type = "lines"`; gears with constant selectivity show one black curve), or a year x length heat
+#' coloured by year (`type = "lines"`; gears with constant selectivity show one black curve), or a year x length heat
 #' map (`type = "heat"`) where changes over time read as shifts of the colour bands, with the length at 50% (ascending,
 #' white dashed) and the peak (black) marked. FLacc's selectivity is at length and shared by the sexes; the length composition
 #' range of each gear is shaded in the lines view.
@@ -323,13 +365,16 @@ plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TR
 #' @param gears gears to show (default: those with time-varying selectivity, or all if none).
 #' @param type `"lines"`, `"heat"`, `"3d"` (a waterfall: each year's curve offset in depth, drawn back to front so that
 #'   later years hide earlier ones, coloured by year) or `"persp"` (base-graphics surface shaded by selectivity, r4ss
-#'   viridis, one panel per gear; returns `NULL` invisibly).
+#'   gradient colours, one panel per gear; returns `NULL` invisibly).
 #' @param theta,phi viewing angles of `"persp"`.
+#' @param option gradient colours (see [flacc_gradient()]; default `getOption("flacc.gradient", "plasma")`).
+#' @param ... for `"3d"`: `fill`, `depth`, `height` (see [plot_waterfall_flq()]).
 #' @param years optional years to show (lines: every year by default).
 #' @return a ggplot.
 #' @export
-plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d", "persp"), years = NULL, theta = -35, phi = 25) {
-  type <- match.arg(type); r <- flacc_full_report(fit); d <- fit$data; L <- d$Lmid
+plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d", "persp"), years = NULL, theta = -35, phi = 25,
+                              option = NULL, ...) {
+  type <- match.arg(type); option <- flacc_grad_option(option); r <- flacc_full_report(fit); d <- fit$data; L <- d$Lmid
   tv <- vapply(seq_along(d$gears), function(j) !is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]]), TRUE)
   gears <- gears %||% (if (any(tv)) d$gears[tv] else d$gears)
   years <- years %||% d$years
@@ -343,14 +388,14 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
     for (g in gears) { z <- df[df$gear == g, ]; yy <- sort(unique(z$year))
       Z <- matrix(z$sel[order(z$year, z$len)], length(L), length(yy))
       zf <- (Z[-1, -1] + Z[-1, -ncol(Z)] + Z[-nrow(Z), -1] + Z[-nrow(Z), -ncol(Z)]) / 4
-      cols <- grDevices::hcl.colors(100, "viridis")[pmax(1, ceiling(zf * 100))]
+      cols <- flacc_gradient(100, option)[pmax(1, ceiling(zf * 100))]
       graphics::persp(L, yy, Z, theta = theta, phi = phi, col = cols, border = grDevices::adjustcolor("grey20", 0.25), shade = 0.3,
                       ticktype = "detailed", xlab = "Length (cm)", ylab = "Year", zlab = "Selectivity", main = g, cex.axis = 0.7, expand = 0.7) }
     return(invisible(NULL))
   }
   if (type == "3d") {
     return(waterfall_gg(data.frame(panel = df$gear, year = df$year, x = df$len, v = df$sel), "Length (cm), years shifted in depth",
-                        "Selectivity (stacked by year)"))
+                        "Selectivity (stacked by year)", option = option, ...))
   }
   if (type == "lines") {
     obsr <- do.call(rbind, lapply(gears, function(g) { o <- colSums(d$comps[[g]]$obs); ok <- which(o > 0)
@@ -360,7 +405,7 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
                          fill = "grey92") +
       ggplot2::geom_line(data = df[df$tv, ], ggplot2::aes(colour = .data$year), linewidth = 0.5) +
       ggplot2::geom_line(data = df[!df$tv & df$year == max(df$year), ], colour = "black", linewidth = 0.8) +
-      ggplot2::scale_colour_viridis_c(option = "D", name = "Year") +
+      flacc_scale_grad("colour", option, "Year") +
       ggplot2::facet_wrap(~gear, scales = "free_x") + ggplot2::labs(x = "Length (cm)", y = "Selectivity") + th
   } else {
     key <- do.call(rbind, lapply(split(df, list(df$gear, df$year), drop = TRUE), function(z) {
@@ -370,7 +415,7 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
     p <- ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$len, fill = .data$sel)) + ggplot2::geom_raster() +
       ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$peak), inherit.aes = FALSE, colour = "black", linewidth = 0.6) +
       ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$l50), inherit.aes = FALSE, colour = "white", linewidth = 0.5, linetype = 2) +
-      ggplot2::scale_fill_viridis_c(option = "D", name = "Selectivity") +
+      flacc_scale_grad("fill", option, "Selectivity") +
       ggplot2::facet_wrap(~gear, scales = "free_y") + ggplot2::labs(x = NULL, y = "Length (cm)",
         caption = "Black: length at peak selectivity; white dashed: length at 50% on the ascending limb.") + th +
       ggplot2::theme(plot.caption = ggplot2::element_text(hjust = 0))
@@ -380,7 +425,11 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d",
 
 # waterfall (pseudo 3-D) of value v over x by year, one panel per `panel`: each year's curve shifted in depth, drawn from
 # the back (first year) to the front (last year) as white-filled polygons so that later years hide earlier ones
-waterfall_gg <- function(df, xlab, ylab, depth = 0.6, height = 1.2, label_every = NULL) {
+# option: gradient colours by year (flacc_gradient(); "black" all black lines, "decade" r4ss colours by decade);
+# fill: polygon fill ("white", or e.g. "grey95")
+waterfall_gg <- function(df, xlab, ylab, depth = 0.6, height = 1.2, label_every = NULL,
+                         option = NULL, fill = "white") {
+  colours <- flacc_grad_option(option)
   out <- lapply(split(df, df$panel, drop = TRUE), function(z) {
     yy <- sort(unique(z$year)); ny <- length(yy); k <- match(z$year, yy) - 1
     rx <- diff(range(z$x)); dx <- depth * rx / max(ny - 1, 1); dy <- height / max(ny - 1, 1)
@@ -395,9 +444,13 @@ waterfall_gg <- function(df, xlab, ylab, depth = 0.6, height = 1.2, label_every 
   poly <- poly[order(poly$panel, poly$ord), ]; poly$grp <- factor(paste(poly$panel, poly$year), levels = unique(paste(poly$panel, poly$year)))
   pl <- unique(as.character(df$panel)); poly$panel <- factor(poly$panel, levels = pl); lab$panel <- factor(lab$panel, levels = pl)
   ggplot2::ggplot(poly, ggplot2::aes(.data$x, .data$y, group = .data$grp)) +
-    ggplot2::geom_polygon(ggplot2::aes(colour = .data$year), fill = "white", linewidth = 0.35) +
+    (if (colours == "black") ggplot2::geom_polygon(colour = "black", fill = fill, linewidth = 0.3)
+     else if (colours == "decade") ggplot2::geom_polygon(ggplot2::aes(colour = factor(10 * (.data$year %/% 10))), fill = fill, linewidth = 0.35)
+     else ggplot2::geom_polygon(ggplot2::aes(colour = .data$year), fill = fill, linewidth = 0.35)) +
     ggplot2::geom_text(data = lab, ggplot2::aes(.data$x, .data$y, label = .data$year), inherit.aes = FALSE, hjust = 1, size = 2.4, colour = "grey30") +
-    ggplot2::scale_colour_viridis_c(option = "D", name = "Year") +
+    (if (colours == "black") NULL
+     else if (colours == "decade") ggplot2::scale_colour_manual(values = flacc_sscol(length(unique(10 * (poly$year %/% 10))), contrast = FALSE), name = "Decade")
+     else flacc_scale_grad("colour", colours, "Year")) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.12, 0.02))) +
     ggplot2::facet_wrap(~panel, scales = "free") +
     ggplot2::labs(x = xlab, y = ylab) + ggplot2::theme_bw() +
@@ -408,13 +461,14 @@ waterfall_gg <- function(df, xlab, ylab, depth = 0.6, height = 1.2, label_every 
 #'
 #' Each year's composition (numbers at length or at age) as a curve, shifted in depth year by year and drawn from the
 #' back (first year) to the front (last year), so that later years hide earlier ones and year classes can be followed
-#' along the diagonal; colours by year (viridis). Works for any `FLQuant` with length or age as first dimension: observed
+#' along the diagonal; colours by year (`option`, see [flacc_gradient()]). Works for any `FLQuant` with length or age as first dimension: observed
 #' length frequencies, age compositions, numbers at age.
 #' @param x an `FLQuant` or (named) `FLQuants`; units, seasons and areas are summed; iteration 1.
 #' @param scale `"panel"` (each panel scaled to its largest value: year-class strength is seen) or `"year"` (each year to
 #'   its own maximum: the shape).
 #' @param xlab,ylab axis labels.
-#' @param ... passed to the internal waterfall (`depth`, `height`, `label_every`).
+#' @param ... passed to the internal waterfall: `option` (gradient colours by year, see [flacc_gradient()]; default
+#'   `getOption("flacc.gradient", "plasma")`), `fill`, `depth`, `height`, `label_every`.
 #' @return a ggplot.
 #' @export
 plot_waterfall_flq <- function(x, scale = c("panel", "year"), xlab = NULL, ylab = NULL, ...) {
@@ -444,13 +498,14 @@ plot_waterfall_flq <- function(x, scale = c("panel", "year"), xlab = NULL, ylab 
 #' @param what any of `"lfd"`, `"N"`, `"Nvul"`, `"Nmat"`, `"Fa"`, `"Nfleet"`.
 #' @param gears gears for `"lfd"` or fleets for `"Fa"` (default all).
 #' @param groups fleet groups for `"Fa"` (see [flacc_fa_fleet()]).
+#' @param ... passed to [plot_waterfall_flq()], e.g. `option = "viridis"` (see [flacc_gradient()]).
 #' @param scale see [plot_waterfall_flq()].
 #' @return a ggplot (patchwork of the length and age panels when both are asked for and patchwork is installed).
 #' @export
-plot_waterfall_flacc <- function(fit, what = c("lfd", "N", "Nvul", "Nmat"), gears = NULL, scale = c("panel", "year"), groups = NULL) {
+plot_waterfall_flacc <- function(fit, what = c("lfd", "N", "Nvul", "Nmat"), gears = NULL, scale = c("panel", "year"), groups = NULL, ...) {
   scale <- match.arg(scale); out <- list()
   if ("lfd" %in% what) { lq <- flacc_obs_flr(fit)$lencomp; lq <- lq[gears %||% names(lq)]
-    out$lfd <- plot_waterfall_flq(lq, scale = scale) }
+    out$lfd <- plot_waterfall_flq(lq, scale = scale, ...) }
   aw <- intersect(what, c("N", "Nvul", "Nmat"))
   if (length(aw)) {
     stk <- flacc2FLStockR(fit, units = "combined", seasons = FALSE)
@@ -459,7 +514,7 @@ plot_waterfall_flacc <- function(fit, what = c("lfd", "N", "Nvul", "Nmat"), gear
     nq <- function(a) { q <- n; q@.Data[] <- a; q }
     aq <- list(N = n, Nvul = nq(n@.Data * sel), Nmat = nq(n@.Data * FLCore::mat(stk)@.Data))
     names(aq) <- c(N = "N at age", Nvul = "Vulnerable N at age", Nmat = "Mature N at age")[names(aq)]
-    out$age <- plot_waterfall_flq(FLCore::FLQuants(aq[c(N = "N at age", Nvul = "Vulnerable N at age", Nmat = "Mature N at age")[aw]]), scale = scale)
+    out$age <- plot_waterfall_flq(FLCore::FLQuants(aq[c(N = "N at age", Nvul = "Vulnerable N at age", Nmat = "Mature N at age")[aw]]), scale = scale, ...)
   }
   if (any(c("Fa", "Nfleet") %in% what)) {
     fa_all <- flacc_fa_fleet(fit, groups = groups); if (!is.null(gears)) fa_all <- fa_all[intersect(gears, names(fa_all))]
@@ -468,11 +523,11 @@ plot_waterfall_flacc <- function(fit, what = c("lfd", "N", "Nvul", "Nmat"), gear
     n <- FLCore::stock.n(flacc2FLStockR(fit, units = "combined", seasons = FALSE))
     nv <- lapply(fa_all, function(q) { a <- q@.Data; sel <- sweep(a, 2:6, apply(a, 2:6, max), "/"); sel[!is.finite(sel)] <- 0
       z <- n; z@.Data[] <- n@.Data * sel; z })
-    out$Nfleet <- plot_waterfall_flq(FLCore::FLQuants(nv), scale = scale, ylab = "Numbers at age vulnerable to the fleet (stacked by year)")
+    out$Nfleet <- plot_waterfall_flq(FLCore::FLQuants(nv), scale = scale, ylab = "Numbers at age vulnerable to the fleet (stacked by year)", ...)
   }
   if ("Fa" %in% what) {
     fa <- fa_all
-    out$Fa <- plot_waterfall_flq(fa, scale = scale, ylab = if (scale == "panel") "F at age (stacked by year)" else "F at age / the year's largest")
+    out$Fa <- plot_waterfall_flq(fa, scale = scale, ylab = if (scale == "panel") "F at age (stacked by year)" else "F at age / the year's largest", ...)
   }
   if (length(out) == 1) return(out[[1]])
   if (requireNamespace("patchwork", quietly = TRUE)) patchwork::wrap_plots(out, ncol = 1) else out
