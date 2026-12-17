@@ -57,8 +57,11 @@
 #'   last_yr_fullbias_adj, first_recent_yr_nobias_adj, max_bias_adj)` (Methot and Taylor 2011): the
 #'   lognormal correction exp(dev - b_y sigR^2 / 2) uses b_y from the ramp; default `NULL` = full
 #'   correction in all years. See [flacc_biasramp()] for a ramp suggested by a fit.
+#' * `rec_first` ("R0"): recruits of the first year: R0 x deviation (the initial equilibrium), or "sr" (SS3): from the
+#'   stock-recruitment curve at the initial SSB (lower than SSB0 with initial F) x deviation.
 #' * `rho_R` (0): AR(1) autocorrelation of the deviations (fixed).
-#' * `rec_sum0` (NULL): soft sum-to-zero constraint on the main deviations, the SD of a normal
+#' * `rec_sum0` (NULL): "exact" makes the main deviations sum to zero exactly (the last is minus the sum of the
+#'   others, SS3); a number is soft sum-to-zero constraint on the main deviations, the SD of a normal
 #'   penalty on their mean (e.g. 0.001, close to SS3's `do_recdev = 1`; 0.05 a looser version).
 #'   NULL: only the N(0, sigR) penalty, so the mean deviation is free (as SS3 `do_recdev = 2`).
 #' * `rec_regimes` (NULL): first years of recruitment regimes after the baseline, e.g.
@@ -251,6 +254,14 @@
 #'   points and forecasts give yield as landings. Fleets with retention need selectivity at length.
 #' * `comp_part` (NULL): by gear, the part of the catch its length samples measure: "retained" (default for fleets
 #'   with retention), "discard" or "total".
+#' * `comp_nkeep` (NULL): by gear, SS3 CompressBins: length bins from `nkeep` on pooled (observed and expected).
+#' * `comp_sex_joint` (FALSE): sexed length samples always fitted jointly over length and sex (SS3), also when one
+#'   sex has no fish in the sample (default: within the measured sex).
+#' * `comp_catch` (FALSE): fishery length samples predicted from the catch of their season (Baranov N (1 - e^-Zd) / Z
+#'   at the season's mid key, per unit F, as SS3) instead of the numbers at their sampling times.
+#' * `catch_lik` ("lognormal"): or "ss3", SS3's robust lognormal for fleets with F as parameters (hybrid fleets take
+#'   their catch exactly). `catch_eq_sd`: SD of the equilibrium catch (`data$C_eq`, seasons x fleets) fitted with
+#'   initial F by season and fleet (`Finit` a seasons x fleets matrix).
 #' * `comp_fleet` (NULL): gear = fleet for samples predicted through a fleet's selectivity, F and retention (e.g. a
 #'   gear holding the fleet's discard length samples, with `comp_part = "discard"`); its own selectivity is not used.
 #'
@@ -292,7 +303,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_catch = FALSE, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

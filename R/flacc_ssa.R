@@ -10,6 +10,10 @@
 #
 # ss3rep_to_flacc_ssa() builds the inputs from an SS3 report (r4ss::SS_output()); fit_flacc_ssa() fits the model;
 # flacc_ssa_vs_ss3() compares with SS3.
+#
+# Retired (Dec 2026): the core model (fit_flacc()) now has seasons, areas, sex change, retention and discards, and
+# reproduces this engine and SS3 for pra.27.3a4a (ssa_to_flacc()). The engine is kept, internal, as a test of the
+# core model (tests/testthat/test-ssa-bridge.R); ss3rep_to_flacc_ssa() stays exported as the SS3 reader.
 
 # ---------------------------------------------------------------------------------------------------------------
 # inputs from an SS3 report
@@ -514,7 +518,7 @@ ssa_bounds <- function(d) {
 #' @param control passed to `nlminb()`.
 #' @param jitter SD of normal noise added to the start values (log scale for positive parameters).
 #' @return a list of class `flacc_ssa_fit`: `opt`, `obj`, `report` (the dynamics and likelihood components), `par`.
-#' @export
+#' @keywords internal
 fit_flacc_ssa <- function(d, start = NULL, soft_bounds = TRUE, se = FALSE, control = list(iter.max = 3000, eval.max = 6000),
                           jitter = 0, newton = 1) {
   t0 <- Sys.time()
@@ -574,7 +578,7 @@ fit_flacc_ssa <- function(d, start = NULL, soft_bounds = TRUE, se = FALSE, contr
 #' Compare an FLacc ssa fit with SS3
 #' @param fit a `flacc_ssa_fit`.
 #' @return a data frame by year: SSB and recruitment of both, and their ratio.
-#' @export
+#' @keywords internal
 flacc_ssa_vs_ss3 <- function(fit) {
   d <- fit$data; r <- fit$report
   data.frame(year = d$years, SSB = as.numeric(r$SSB), SSB_SS3 = d$ss3$SSB$SpawnBio[match(d$years, d$ss3$SSB$Yr)],
@@ -593,7 +597,7 @@ ssa_cap <- function(x, cap, k = 4) x - log(1 + exp(k * (x - cap))) / k
 #' indices, length compositions (observed and expected), numbers at age by area and sex, and the likelihood components.
 #' @param fit a `flacc_ssa_fit` (or a list with `data` and `par`).
 #' @return a list.
-#' @export
+#' @keywords internal
 flacc_ssa_report <- function(fit) {
   d <- fit$data; pr <- fit$par
   o <- ssa_run(d, pr); L <- ssa_nll(d, pr, o)
@@ -629,7 +633,7 @@ flacc_ssa_report <- function(fit) {
 #' @param d a `flacc_ssa_input` from [ss3rep_to_flacc_ssa()].
 #' @param rep the SS3 report the input came from (for SS3's likelihood components).
 #' @return a list: `years` (SSB and recruitment of both and their ratio) and `like` (components of both).
-#' @export
+#' @keywords internal
 flacc_ssa_check <- function(d, rep) {
   pr <- ssa_start(d); o <- ssa_run(d, pr); L <- ssa_nll(d, pr, o)
   lu <- rep$likelihoods_used
