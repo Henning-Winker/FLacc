@@ -32,9 +32,12 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01), fbar = FAL
   sh <- colMeans(Fm[yy, , drop = FALSE]); sh <- sh / sum(sh)
   vz <- Reduce(`+`, Map(function(v, w) v * w, r$vz, sh))
   M_v <- s$M_v; wt_v <- r$wt_v %||% s$wt_v; mat_v <- r$mat_v %||% s$mat_v; cwt_v <- r$cwt_v %||% s$cwt_v
+  # with retention (r$yv): yield = retained catch (landings); Z takes the dead catch (vz)
+  yvc <- if (!is.null(r$yv)) Reduce(`+`, Map(function(v, w) v * w, r$yv, sh)) else NULL
   pr <- t(vapply(Fseq, function(F) {
     Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc)
-    c(YPR = sum(F * vz / Z * n * (1 - exp(-Z)) * cwt_v), SBPR = sum(n * wt_v * mat_v))
+    c(YPR = if (is.null(yvc)) sum(F * vz / Z * n * (1 - exp(-Z)) * cwt_v) else sum(F * yvc / Z * n * (1 - exp(-Z))),
+      SBPR = sum(n * wt_v * mat_v))
   }, numeric(2)))
   out <- list(Fseq = Fseq, YPR = pr[, "YPR"], SBPR = pr[, "SBPR"], spr0 = pr[1, "SBPR"], vz = vz, shares = sh)
   if (fbar) {   # total and partial Fbar at the (first) F, numbers-weighted at that F's equilibrium

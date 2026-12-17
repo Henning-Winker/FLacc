@@ -222,14 +222,32 @@
 #' * `blim` (c(SSB0 = 0.2, SSBmsy = 0.5)): Blim as fractions of SSB0 and SSBmsy (with Flim).
 #'
 #' **Seasons**
-#' * `nseason` (1): number of seasons of equal length with explicit seasonal dynamics (F, catch and
+#' * `nseason` (1): number of seasons with explicit seasonal dynamics (F, catch and
 #'   survival by season; ageing and recruitment at the start of the year), for fast-growing species
 #'   and small pelagics. Length and age samples, indices and age-length samples are predicted at
 #'   their within-year timing from the numbers of their season; fleet samples taken through the
 #'   year are weighted by the season's F. Catch by season (an `FLQuant` with seasons) is fitted by
 #'   season with F estimated by season; with annual catch, the fleets' F is split by `season_F`.
 #' * `season_F`: shares of each fleet's annual F by season (matrix seasons x fleets, or a vector
-#'   used for all fleets); default equal.
+#'   used for all fleets); default equal. Hybrid fleets (`F_method`) take each season's catch (the
+#'   catch by season, or the annual catch x the share).
+#' * `season_dur` (NULL): season durations as fractions of the year (e.g. `c(3, 3, 6) / 12`); default
+#'   equal.
+#'
+#' **Retention and discards**
+#' * `retention` (NULL): by fleet, `list(infl, width, asym = 1, dmort = 1, est = TRUE)`: retention at length
+#'   asym / (1 + exp(-(L - infl) / width)) (SS3 retention pattern 1) and discard mortality. Catch data are then the
+#'   retained catch (landings); Z takes the dead catch (retained + discards x dmort); `est` (one or two logicals)
+#'   estimates infl and width. Discards (`data$discards`: data.frame year, fleet, obs, cv, optional season) are fitted
+#'   lognormal with SD = cv (`discard_lik = "lognormal"`) or normal with SD = cv x obs (`"normal"`, SS3). Reference
+#'   points and forecasts give yield as landings. Fleets with retention need selectivity at length.
+#' * `comp_part` (NULL): by gear, the part of the catch its length samples measure: "retained" (default for fleets
+#'   with retention), "discard" or "total".
+#' * `comp_fleet` (NULL): gear = fleet for samples predicted through a fleet's selectivity, F and retention (e.g. a
+#'   gear holding the fleet's discard length samples, with `comp_part = "discard"`); its own selectivity is not used.
+#'
+#' * `M_season` (NULL): relative M rate by season (e.g. `c(1, 1.5, 1)`), scaled so that the year's M is
+#'   unchanged; default the same rate all year.
 #'
 #' **Other**
 #' * `spr_ref` (40): SPR reference (%), as FLicc.
@@ -266,7 +284,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

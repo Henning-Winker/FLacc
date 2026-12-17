@@ -66,6 +66,7 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
   units <- match.arg(units); split <- match.arg(split)
   r <- r %||% flacc_full_report(fit)
   s <- fit$setup; d <- fit$data; ny <- s$ny; nse <- s$nse %||% 1
+  dur <- s$sdur %||% rep(1 / nse, nse); ms <- s$mseas %||% rep(1, nse)
   k <- flacc_flr_keys(s, units)
   M <- as.numeric(r$M_v %||% s$M_v); wt <- as.numeric(r$wt_v %||% s$wt_v); mat <- as.numeric(r$mat_v %||% s$mat_v)
   cwt <- as.numeric(r$cwt_v %||% s$cwt_v)
@@ -91,15 +92,15 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
         CN <- CB <- 0
         for (q in seq_len(nse)) {
           Nq <- as.numeric(r$Nse[[y]][[q]]); Zq <- as.numeric(r$Zse[[y]][[q]])
-          cq <- (Zq - M) / Zq * Nq * (1 - exp(-Zq / nse)); CN <- CN + cq; CB <- CB + cq * as.numeric(r$cwts[[q]])
+          cq <- (Zq - M * ms[q]) / Zq * Nq * (1 - exp(-Zq * dur[q])); CN <- CN + cq; CB <- CB + cq * as.numeric(r$cwts[[q]])
         }
       }
       put(y, 1, flacc_flr_agg(N, N * exp(-Z), CN, CB, M, wty, maty, k, split))
     } else {
       for (q in seq_len(nse)) {
         Nq <- as.numeric(r$Nse[[y]][[q]]); Zq <- as.numeric(r$Zse[[y]][[q]])
-        cq <- (Zq - M) / Zq * Nq * (1 - exp(-Zq / nse))
-        g <- flacc_flr_agg(Nq, Nq * exp(-Zq / nse), cq, cq * as.numeric(r$cwts[[q]]), M / nse, wt, mat, k, split)
+        cq <- (Zq - M * ms[q]) / Zq * Nq * (1 - exp(-Zq * dur[q]))
+        g <- flacc_flr_agg(Nq, Nq * exp(-Zq * dur[q]), cq, cq * as.numeric(r$cwts[[q]]), M * ms[q] * dur[q], wt, mat, k, split)
         if (q > 1) g$mat[] <- 0                       # spawning at the start of the year (season 1)
         put(y, q, g)
       }

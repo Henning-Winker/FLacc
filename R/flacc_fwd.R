@@ -34,7 +34,8 @@ flacc_obj <- function(fit) {
 # per-recruit equilibrium for combined selectivity vz (per unit of summed apical F)
 fwd_eq <- function(F, d) {
   Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb, d$sc)
-  c(YPR = sum(F * d$vz / Z * n * (1 - exp(-Z)) * d$cwt), SBPR = sum(n * d$wt * d$mat))
+  c(YPR = if (is.null(d$yw)) sum(F * d$vz / Z * n * (1 - exp(-Z)) * d$cwt) else sum(F * d$yw / Z * n * (1 - exp(-Z))),
+    SBPR = sum(n * d$wt * d$mat))
 }
 
 # MSY reference points of a draw for the forecast selectivity (Beverton-Holt or hockey stick as fitted)
@@ -81,6 +82,7 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target =
             gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, sigR = r$sigR %||% s$sigR, rdev = as.numeric(rdev %||% 0),
             R = as.numeric(r$R), SSB = as.numeric(r$SSB), Fyear = Fm, Cpred = r$Cpred)
   d$bp <- r$bp %||% (0.2 / d$h)
+  if (!is.null(r$yv)) d$yw <- Reduce(`+`, Map(`*`, lapply(r$yv, as.numeric), sh))   # retention: catch = landings
   d$R0e <- d$R0 * mR; d$S0e <- d$S0 * mR                      # equilibrium of the current regime
   d$gm <- exp(mean(log(d$R[ry])))
   d$rp <- fwd_refpts(d)
@@ -111,7 +113,8 @@ fwd_step <- function(F, N, d, ia, ra, ages) {
   Z <- d$M + F * d$vz; cn <- F * d$vz / Z * N * (1 - exp(-Z))
   fbar_u <- mean(f_at_age(d$vz, N, ra, ages)[ia])
   surv <- N * exp(-Z); nxt <- surv[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + surv[d$plus_pos]; nxt <- sc_apply(nxt, d$sc); nxt[d$age0] <- 0
-  list(C = sum(cn * d$cwt), Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
+  C <- if (is.null(d$yw)) sum(cn * d$cwt) else sum(F * d$yw / Z * N * (1 - exp(-Z)))
+  list(C = C, Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
 }
 
 fwd_solveC <- function(C, N, d, ia, ra, ages, Fmax = 10) {
