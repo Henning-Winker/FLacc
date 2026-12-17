@@ -761,6 +761,9 @@ flacc_objective <- function(data, settings, s) {
     RTMB::REPORT(Ilog); RTMB::REPORT(q); RTMB::REPORT(sdi); RTMB::REPORT(sel)
     RTMB::REPORT(vz); RTMB::REPORT(Nall); RTMB::REPORT(Zall); RTMB::REPORT(spr0); RTMB::REPORT(Ftot)
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
+    # for FLR conversion and plots: length keys, numbers and Z by season, seasonal catch weights
+    RTMB::REPORT(PL); RTMB::REPORT(Nse); RTMB::REPORT(Zse)
+    if (nse > 1) RTMB::REPORT(cwts)
     RTMB::REPORT(linf); RTMB::REPORT(k); RTMB::REPORT(t0); RTMB::REPORT(cvl); RTMB::REPORT(cvl2)
     L1 <- vb_t0_to_L1(linf, k, t0, s$A1); RTMB::REPORT(L1)
     Mm_mult <- exp(log_dM); RTMB::REPORT(Mm_mult)

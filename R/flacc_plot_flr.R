@@ -1,0 +1,291 @@
+# Plots of the observations as FLR objects (catch, length compositions as ridges with life-history lines), the
+# growth-type groups (FLicc's plot_growth() for FLacc) and the vulnerable biomass by gear with the indices scaled to it.
+
+# FLQuant -> long data frame (without FLCore attached, as.data.frame would dispatch to the array method)
+flq_df <- function(q) {
+  dn <- dimnames(q); g <- expand.grid(dn, stringsAsFactors = FALSE)
+  g$data <- as.vector(q@.Data); g
+}
+
+# one colour per gear, the same in every plot
+flacc_gear_cols <- function(gears) stats::setNames(grDevices::hcl.colors(max(3, length(gears)), "Dark 3")[seq_along(gears)], gears)
+
+# fitted (or input) growth of sex sx: linf, k, t0, CV, two-phase and Richards/Schnute shape, mean length function
+flacc_grw <- function(fit, sx = 1, r = fit$report) {
+  s <- fit$setup; g0 <- s$growth0[[sx]]
+  rv <- function(nm, d) { v <- r[[nm]]; if (!is.null(v) && length(v) >= sx) as.numeric(v[sx]) else d }
+  G <- list(linf = rv("linf", g0[["linf"]]), k = rv("k", g0[["k"]]), t0 = rv("t0", g0[["t0"]]), cv1 = rv("cvl", g0[["cv"]]),
+            cv2 = rv("cvl2", if ("cv2" %in% names(g0)) g0[["cv2"]] else g0[["cv"]]))
+  G$k2 <- if (!is.null(r$k2) && length(r$k2) >= sx) as.numeric(r$k2[sx]) else NULL
+  G$a2 <- if (!is.null(r$a2) && length(r$a2) >= sx) as.numeric(r$a2[sx]) else Inf
+  G$linf2 <- if (!is.null(r$linf2) && length(r$linf2) >= sx) as.numeric(r$linf2[sx]) else G$linf
+  G$p <- if (isTRUE(s$use_rp) && length(r$rp_rep) >= sx) as.numeric(r$rp_rep[sx]) else NULL
+  G$ps <- if (!is.null(G$p)) sign(G$p) else 1
+  G$L <- function(a, linf = G$linf) as.numeric(vb_mu(a, linf, G$k, G$t0, G$k2, G$a2, if (identical(linf, G$linf)) G$linf2 else linf * G$linf2 / G$linf, G$p, G$ps))
+  G$cv <- function(a) as.numeric(cv_at_age(a, G$linf, G$k, G$t0, G$cv1, G$cv2, s$cvp, G$k2, G$a2, G$linf2, G$p, G$ps))
+  G
+}
+
+# setup-like object for data (no fit): the model's growth inputs and growth-type groups
+flacc_as_fitlike <- function(x, settings = list()) {
+  if (inherits(x, "flacc_fit") || (!is.null(x$setup) && !is.null(x$data))) return(x)
+  d <- flacc_data_of(x)
+  list(data = d, setup = flacc_setup(d, do.call(flacc_settings, settings)), report = list(), settings = settings)
+}
+
+#' Life-history parameters of FLacc data or a fit
+#'
+#' `FLPar` by sex with `linf`, `k`, `t0` (the fitted growth for a fit, von Bertalanffy form), `L50`, `L95` and the
+#' mean adult M, for the ridge and growth plots.
+#' @param x a `flacc_fit` or FLacc data.
+#' @return a named list of `FLPar` (`F`, `M`, or one element for one sex).
+#' @export
+flacc_lhpar <- function(x) {
+  fl <- flacc_as_fitlike(x); b <- fl$data$biol; sx <- b$sexes %||% "unique"
+  stats::setNames(lapply(seq_along(sx), function(i) {
+    bs <- if (length(sx) > 1) b$bs[[i]] else b; G <- flacc_grw(fl, i)
+    FLCore::FLPar(linf = G$linf, k = G$k, t0 = G$t0, L50 = bs$L50 %||% b$L50 %||% NA, L95 = bs$L95 %||% b$L95 %||% NA,
+                  M = mean(utils::tail(bs$M_a %||% b$M_a, max(1, length(b$ages) %/% 2))))
+  }), sx)
+}
+
+# FLQuants of catch / length compositions from a fit, data or FLR objects
+flacc_flq_of <- function(x, what = c("catch", "lencomp")) {
+  what <- match.arg(what)
+  if (inherits(x, "FLQuant")) return(FLCore::FLQuants(stats::setNames(list(x), what)))
+  if (inherits(x, c("FLQuants")) || (is.list(x) && length(x) && all(vapply(x, inherits, TRUE, "FLQuant")))) return(FLCore::FLQuants(x))
+  flacc_obs_flr(x)[[what]]
+}
+
+#' Catch by fleet from FLR objects
+#'
+#' @param x `FLQuants` of catch by fleet (as `flacc_obs_flr()$catch`), or a `flacc_fit` / FLacc data.
+#' @param type `"stack"` (bars), `"line"` or `"share"` (proportions by fleet).
+#' @param seasons show seasons as facets (when the catch has seasons); otherwise summed.
+#' @return a ggplot.
+#' @export
+plot_catch_flr <- function(x, type = c("stack", "line", "share"), seasons = FALSE) {
+  type <- match.arg(type); cq <- flacc_flq_of(x, "catch")
+  df <- do.call(rbind, lapply(names(cq), function(g) {
+    q <- FLCore::unitSums(FLCore::areaSums(cq[[g]]))
+    if (!seasons) q <- FLCore::seasonSums(q)
+    z <- flq_df(FLCore::iter(q, 1)); z$fleet <- g; z
+  }))
+  df$fleet <- factor(df$fleet, levels = names(cq)); df$year <- as.numeric(as.character(df$year))
+  cols <- flacc_gear_cols(names(cq))
+  p <- ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$data, fill = .data$fleet, colour = .data$fleet))
+  p <- p + switch(type, stack = ggplot2::geom_col(colour = NA, width = 0.9),
+                  share = ggplot2::geom_col(position = "fill", colour = NA, width = 0.9),
+                  line = ggplot2::geom_line(linewidth = 0.8))
+  if (seasons && length(unique(df$season)) > 1) p <- p + ggplot2::facet_wrap(~season, labeller = ggplot2::label_both)
+  p + ggplot2::scale_fill_manual(values = cols) + ggplot2::scale_colour_manual(values = cols) +
+    ggplot2::labs(x = NULL, y = if (type == "share") "Share of catch" else "Catch", fill = NULL, colour = NULL) +
+    ggplot2::theme_bw() + ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "bottom")
+}
+
+#' Length compositions as ridges along the time axis, with life-history lines
+#'
+#' Each year's (and season's) length composition as a ridge, one panel per gear (and sex), so that modes can be
+#' followed over time, as FLicc's `flicc_ridgeplot()` and FLRef's `plot_lfd_ridgeline()`, for FLacc's sexed and
+#' seasonal FLR length data (seasons are placed within the year). One panel per gear, and per sex for sexed gears.
+#' With `lhpar`: Linf (dashed) and L50 (dotted), by sex for sexed panels (unsexed panels take the first sex), and
+#' optionally cohort lines; the largest fish of each panel is marked (solid blue).
+#' @param x `FLQuants` of numbers at length by gear (as `flacc_obs_flr()$lencomp`; length classes by their lower
+#'   bound, unit = sex, seasons allowed), an `FLQuant`, or a `flacc_fit` / FLacc data.
+#' @param lhpar `NULL`, `TRUE` (from `x` with [flacc_lhpar()], needs a fit or data), an `FLPar` (`linf`, `k`, optional
+#'   `t0`, `L50`) or a list of `FLPar` by sex (`F`, `M`).
+#' @param sex `"facet"` (rows F / M for sexed gears) or `"sum"`.
+#' @param cohorts draw von Bertalanffy cohort lines (needs `lhpar` with `linf` and `k`; default `FALSE`).
+#' @param lmax mark the largest observed fish of each panel.
+#' @param scale ridge height as a fraction of the time step.
+#' @param gears gears to show (default all).
+#' @return a ggplot.
+#' @export
+plot_lfd_ridges <- function(x, lhpar = NULL, sex = c("facet", "sum"), cohorts = FALSE, lmax = TRUE,
+                            scale = 0.9, gears = NULL) {
+  sex <- match.arg(sex); lq <- flacc_flq_of(x, "lencomp")
+  if (isTRUE(lhpar)) lhpar <- flacc_lhpar(x)
+  if (inherits(lhpar, "FLPar")) lhpar <- list(all = lhpar)
+  gears <- gears %||% names(lq); cols <- flacc_gear_cols(names(lq))
+  df <- do.call(rbind, lapply(gears, function(g) {
+    q <- FLCore::areaSums(FLCore::iter(lq[[g]], 1))
+    if (sex == "sum") q <- FLCore::unitSums(q)
+    L <- as.numeric(dimnames(q)[[1]]); bw <- c(diff(L), utils::tail(diff(L), 1))
+    z <- flq_df(q); z$len <- as.numeric(as.character(z[[1]])); z$len <- z$len + bw[match(z$len, L)] / 2
+    nse <- dim(q)[4]; si <- if (nse > 1) as.numeric(as.character(z$season)) else 1
+    z$t <- as.numeric(as.character(z$year)) + (si - 1) / nse
+    z$gear <- g; z$sex <- as.character(z$unit); z$sex[z$sex == "unique"] <- if (sex == "sum") "all" else "unsexed"
+    z$step <- 1 / nse
+    z[, c("gear", "sex", "t", "len", "data", "step")]
+  }))
+  df$data[!is.finite(df$data)] <- 0
+  mx <- stats::ave(df$data, df$gear, df$sex, df$t, FUN = max)
+  df <- df[mx > 0, ]; mx <- mx[mx > 0]; df$mx <- mx
+  df$dens <- df$data / mx * scale * df$step
+  # the largest fish of each panel before trimming; then each ridge only where it is above 1% of its peak at its ends
+  # (thin tails draw as hairlines)
+  df$panel <- ifelse(df$sex %in% c("F", "M"), paste(df$gear, df$sex, sep = ": "), df$gear)
+  lm0 <- stats::aggregate(len ~ panel, data = df[df$data > 0, ], FUN = max)
+  rg <- interaction(df$gear, df$sex, df$t, drop = TRUE); big <- df$data > 0.002 * mx
+  lo <- stats::ave(ifelse(big, df$len, Inf), rg, FUN = min); hi <- stats::ave(ifelse(big, df$len, -Inf), rg, FUN = max)
+  df <- df[df$len >= lo & df$len <= hi, ]
+  df$dens[df$data <= 0.002 * df$mx] <- NA        # break ridges at (near-)empty bins: no hairline ribbons
+  df$panel <- ifelse(df$sex %in% c("F", "M"), paste(df$gear, df$sex, sep = ": "), df$gear)
+  df$grp <- interaction(df$gear, df$sex, df$t, drop = TRUE); df <- df[order(df$grp, df$len), ]
+  df$gear <- factor(df$gear, levels = gears)
+  p <- ggplot2::ggplot(df) +
+    ggplot2::geom_ribbon(ggplot2::aes(x = .data$len, ymin = .data$t, ymax = .data$t + .data$dens, group = .data$grp, fill = .data$gear),
+                         alpha = 0.75, colour = NA, na.rm = TRUE) +
+    ggplot2::geom_line(ggplot2::aes(x = .data$len, y = .data$t + .data$dens, group = .data$grp), colour = "grey30", linewidth = 0.15, na.rm = TRUE) +
+    ggplot2::scale_fill_manual(values = cols, guide = "none") + ggplot2::coord_flip() +
+    ggplot2::labs(x = "Length (cm)", y = "Year") + ggplot2::theme_bw() +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "bottom")
+  pl <- unique(df[order(match(df$gear, gears), df$sex), "panel"]); df$panel <- factor(df$panel, levels = pl)
+  p <- p + ggplot2::facet_wrap(~panel, nrow = 1)
+  pan <- unique(df[, c("gear", "sex", "panel")])
+  lh_of <- function(sx) { if (is.null(lhpar)) return(NULL); v <- lhpar[[if (sx %in% names(lhpar)) sx else 1]]
+    stats::setNames(as.numeric(v[, 1]), dimnames(v)$params) }
+  if (isTRUE(lmax)) {
+    lm <- lm0; lm$panel <- factor(lm$panel, levels = pl)
+    p <- p + ggplot2::geom_vline(data = lm, ggplot2::aes(xintercept = .data$len), colour = "#2166AC", linewidth = 0.4)
+  }
+  if (!is.null(lhpar)) {
+    rl <- do.call(rbind, lapply(seq_len(nrow(pan)), function(i) { v <- lh_of(pan$sex[i])
+      data.frame(panel = pan$panel[i], L = c(v["linf"], v["L50"]), what = c("Linf", "L50")) }))
+    rl <- rl[is.finite(rl$L), ]; rl$panel <- factor(rl$panel, levels = pl)
+    p <- p + ggplot2::geom_vline(data = rl, ggplot2::aes(xintercept = .data$L, linetype = .data$what), colour = "grey15", linewidth = 0.4) +
+      ggplot2::scale_linetype_manual(values = c(L50 = 3, Linf = 2), name = NULL)
+    if (isTRUE(cohorts)) {
+      tr <- range(df$t) + c(0, 1)
+      co <- do.call(rbind, lapply(seq_len(nrow(pan)), function(i) {
+        v <- lh_of(pan$sex[i]); if (!all(c("linf", "k") %in% names(v))) return(NULL)
+        t0 <- if ("t0" %in% names(v) && is.finite(v["t0"])) v[["t0"]] else 0
+        ages <- seq(0, t0 - log(0.05) / v[["k"]], by = 0.05)
+        lr <- range(df$len[df$gear == pan$gear[i] & df$sex == pan$sex[i]])
+        z <- do.call(rbind, lapply(seq(floor(tr[1] - max(ages)), ceiling(tr[2])), function(cy)
+          data.frame(t = cy + ages, L = v[["linf"]] * (1 - exp(-v[["k"]] * (ages - t0))), cohort = cy)))
+        z <- z[z$t >= tr[1] & z$t <= tr[2] & z$L >= lr[1] & z$L <= lr[2], ]
+        if (nrow(z)) cbind(panel = pan$panel[i], z)
+      }))
+      if (!is.null(co) && nrow(co)) {
+        co$panel <- factor(co$panel, levels = pl)
+        p <- p + ggplot2::geom_line(data = co, ggplot2::aes(x = .data$L, y = .data$t, group = .data$cohort), colour = "grey40",
+                                    linetype = 2, linewidth = 0.25)
+      }
+    }
+  }
+  p
+}
+
+#' Growth-type groups of a FLacc model
+#'
+#' The mean length at age of each growth-type group (FLicc's `plot_growth()`, Hordyk et al. 2015, Fig. 1), for the
+#' fitted growth of a FLacc model (von Bertalanffy, two-phase or Richards/Schnute) or its inputs, by sex: one curve
+#' per group (shade = share of recruits), the band of length at age within groups (+/- 1.96 SD) and reference lines:
+#' Linf, the Linf of the largest group, L50 and the largest observed fish of each gear (gear colours). Fish above the
+#' largest group's band are hard for the model to produce.
+#' @param x a `flacc_fit` or FLacc data (with `settings` for its growth-type groups).
+#' @param sex `"both"` (panels), `"F"` or `"M"`.
+#' @param lfd optional `FLQuants` of length compositions for the largest fish (default: the data's).
+#' @param maxage oldest age shown (default the plus group).
+#' @param settings FLacc settings for data (`ngtg`, `maxsd`, ...).
+#' @return a ggplot.
+#' @export
+plot_gtg_flacc <- function(x, sex = c("both", "F", "M"), lfd = NULL, maxage = NULL, settings = list()) {
+  sex <- match.arg(sex); fl <- flacc_as_fitlike(x, settings); s <- fl$setup; b <- fl$data$biol
+  sx_all <- b$sexes %||% "unique"; ii <- if (sex == "both" || length(sx_all) == 1) seq_along(sx_all) else match(sex, sx_all)
+  maxage <- maxage %||% max(b$ages); age <- seq(0, maxage + 1, length.out = 200)
+  gt <- s$gtgs[[1]] %||% s$gtg
+  cur <- do.call(rbind, lapply(ii, function(i) { G <- flacc_grw(fl, i); g <- s$gtgs[[i]] %||% gt
+    cvb <- G$cv(age) * sqrt(max(1 - s$rho^2, 0))
+    do.call(rbind, lapply(seq_len(g$n), function(k) {
+      Lg <- G$L(age, G$linf * (1 + cvb * g$z[k]))
+      data.frame(sex = sx_all[i], group = k, age = age, L = Lg, lo = Lg * (1 - 1.96 * s$rho * G$cv(age)),
+                 hi = Lg * (1 + 1.96 * s$rho * G$cv(age)), w = g$w[k] / max(g$w), central = k == which.min(abs(g$z))) })) }))
+  lfd <- lfd %||% flacc_obs_flr(fl)$lencomp
+  ref <- do.call(rbind, lapply(ii, function(i) { G <- flacc_grw(fl, i); bs <- if (length(sx_all) > 1) b$bs[[i]] else b
+    top <- max(cur$hi[cur$sex == sx_all[i] & cur$group == max(cur$group[cur$sex == sx_all[i]])])
+    data.frame(sex = sx_all[i], what = c("Linf", "upper band, largest group", "L50"),
+               L = c(G$linf, top, bs$L50 %||% b$L50 %||% NA), col = c("black", "#D6604D", "darkgreen")) }))
+  lm <- do.call(rbind, lapply(names(lfd), function(g) {
+    q <- FLCore::areaSums(FLCore::seasonSums(FLCore::iter(lfd[[g]], 1))); L <- as.numeric(dimnames(q)[[1]])
+    un <- dimnames(q)$unit
+    do.call(rbind, lapply(seq_along(un), function(u) { n <- apply(q@.Data[, , u, , , , drop = FALSE], 1, sum)
+      if (!any(n > 0)) return(NULL)
+      sxs <- if (un[u] %in% sx_all) un[u] else sx_all[ii]
+      data.frame(sex = sxs, gear = g, L = max(L[n > 0]) + (if (length(L) > 1) diff(L)[1] else 1)) })) }))
+  lm <- lm[lm$sex %in% sx_all[ii], ]; lm <- stats::aggregate(L ~ sex + gear, data = lm, FUN = max)
+  cols <- flacc_gear_cols(names(lfd))
+  p <- ggplot2::ggplot(cur, ggplot2::aes(.data$age, .data$L, group = .data$group)) +
+    ggplot2::geom_ribbon(data = cur[cur$central, ], ggplot2::aes(ymin = .data$lo, ymax = .data$hi), fill = "grey85", colour = NA) +
+    ggplot2::geom_line(ggplot2::aes(alpha = .data$w), colour = "grey20", linewidth = 0.5) +
+    ggplot2::geom_line(data = cur[cur$central, ], colour = "black", linewidth = 1.1) +
+    ggplot2::geom_hline(data = ref[is.finite(ref$L), ], ggplot2::aes(yintercept = .data$L), colour = ref$col[is.finite(ref$L)],
+                        linetype = c(2, 2, 3)[match(ref$what[is.finite(ref$L)], ref$what[1:3])]) +
+    ggplot2::geom_text(data = ref[is.finite(ref$L), ], ggplot2::aes(x = 0, y = .data$L, label = .data$what), inherit.aes = FALSE,
+                       hjust = 0, vjust = -0.3, size = 2.8, colour = ref$col[is.finite(ref$L)]) +
+    ggplot2::geom_hline(data = lm, ggplot2::aes(yintercept = .data$L, colour = .data$gear), linewidth = 0.5) +
+    ggplot2::scale_colour_manual(values = cols, name = "Largest fish") + ggplot2::scale_alpha(range = c(0.25, 1), guide = "none") +
+    ggplot2::labs(x = "Age (years)", y = "Length (cm)",
+                  title = sprintf("Growth-type groups: %d per sex, CV of length at age %.2f-%.2f (band: within-group 95%%)",
+                                  gt$n, min(G_cv <- unlist(lapply(ii, function(i) flacc_grw(fl, i)$cv1))), max(G_cv))) +
+    ggplot2::theme_bw() + ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "bottom",
+                                         plot.title = ggplot2::element_text(size = 10))
+  if (length(ii) > 1) p <- p + ggplot2::facet_wrap(~sex)
+  p
+}
+
+#' Vulnerable biomass by gear, with the indices scaled to it
+#'
+#' Biomass vulnerable to each gear by year, one colour per gear. For a gear with an index, at the index's sampling
+#' time and with the model's index definition (so that the expected index is q times this curve); for the other gears
+#' at mid-year with catch weights. With `obs = TRUE`, each observed index divided by its catchability (q) is drawn as
+#' points in the colour of its gear, with 95% intervals from its standard error, so fits and trends of the indices
+#' can be read against the biomass that each fleet sees.
+#' @param fit a `flacc_fit`.
+#' @param gears gears to show (default all).
+#' @param obs add the scaled indices.
+#' @param rel divide each curve (and its index) by its mean, to compare trends.
+#' @param facet one panel per gear (default) or all in one.
+#' @return a ggplot (the data as attribute `"vb_data"`).
+#' @export
+plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TRUE) {
+  r <- flacc_full_report(fit); s <- fit$setup; d <- fit$data; yrs <- d$years; ny <- s$ny; nse <- s$nse %||% 1
+  gears <- gears %||% d$gears; cols <- flacc_gear_cols(d$gears)
+  N_at <- function(y, tau) { q <- min(nse, floor(tau * nse) + 1); as.numeric(r$Nse[[y]][[q]]) * exp(-as.numeric(r$Zse[[y]][[q]]) * (tau - (q - 1) / nse)) }
+  key <- function(t) sprintf("%.6f", t)
+  PLt <- function(t) { P <- r$PL[[s$key(t)]]; if (is.null(P)) stop("no length key at time ", t); P }
+  ix_of <- function(g) { i <- unname(which(vapply(s$idx, function(z) identical(z$sel, g), TRUE))); if (length(i)) i[1] else NA }
+  vb <- do.call(rbind, lapply(gears, function(g) {
+    j <- match(g, d$gears); i <- ix_of(g)
+    tau <- if (is.na(i)) 0.5 else s$idx[[i]]$tau
+    w <- if (is.na(i)) as.numeric(r$cwt_v) else if (identical(s$idx[[i]]$units, "numbers")) 1 else as.numeric(r$wt_v)
+    P <- PLt(tau)
+    v <- vapply(seq_len(ny), function(y) sum(N_at(y, tau) * as.vector(P %*% sel_at(r, j, y)) * w), 0)
+    data.frame(gear = g, year = yrs, vb = v, index = !is.na(i), units = if (!is.na(i) && identical(s$idx[[i]]$units, "numbers")) "numbers" else "biomass")
+  }))
+  ob <- if (obs) do.call(rbind, lapply(seq_along(s$idx), function(i) { ix <- s$idx[[i]]
+    if (!ix$sel %in% gears) return(NULL); q <- as.numeric(r$q[s$sets.q[i]]); ok <- !is.na(ix$obs)
+    se <- (ix$se_use %||% ix$se %||% rep(0, ny))[ok]
+    data.frame(gear = ix$sel, index = ix$name %||% ix$sel, year = yrs[ok], o = ix$obs[ok] / q,
+               lo = ix$obs[ok] / q * exp(-1.96 * se), hi = ix$obs[ok] / q * exp(1.96 * se)) })) else NULL
+  if (rel) {
+    mu <- tapply(vb$vb, vb$gear, mean); vb$vb <- vb$vb / mu[vb$gear]
+    if (!is.null(ob)) { k <- mu[ob$gear]; ob$o <- ob$o / k; ob$lo <- ob$lo / k; ob$hi <- ob$hi / k }
+  }
+  vb$gear <- factor(vb$gear, levels = gears)
+  p <- ggplot2::ggplot(vb, ggplot2::aes(.data$year, .data$vb, colour = .data$gear)) + ggplot2::geom_line(linewidth = 0.8)
+  if (!is.null(ob) && nrow(ob)) {
+    ob$gear <- factor(ob$gear, levels = gears)
+    p <- p + ggplot2::geom_linerange(data = ob, ggplot2::aes(y = .data$o, ymin = .data$lo, ymax = .data$hi), alpha = 0.6) +
+      ggplot2::geom_point(data = ob, ggplot2::aes(y = .data$o), shape = 21, fill = "white", size = 1.8, stroke = 0.8)
+  }
+  if (facet) p <- p + ggplot2::facet_wrap(~gear, scales = "free_y")
+  p <- p + ggplot2::scale_colour_manual(values = cols) + ggplot2::expand_limits(y = 0) +
+    ggplot2::labs(x = NULL, y = if (rel) "Vulnerable biomass / mean" else "Vulnerable biomass", colour = NULL,
+                  caption = if (obs) "Lines: vulnerable biomass (index gears at the survey time, as the expected index / q). Points: index / q, 95% interval." else NULL) +
+    ggplot2::theme_bw() + ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "bottom",
+                                         plot.caption = ggplot2::element_text(hjust = 0))
+  attr(p, "vb_data") <- list(vb = vb, obs = ob)
+  p
+}
