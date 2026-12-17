@@ -101,6 +101,7 @@ flacc_setup <- function(data, settings) {
   }
   row_sex <- rep(seq_len(ns), each = na * ng); row_age <- rep(rep(seq_len(na), ng), ns)
   ind <- lapply(seq_len(ns), function(i) as.numeric(row_sex == i))
+  sc <- flacc_sexchange_setup(settings$sex_change, names(bs), ages, ng, as.integer(settings$nseason %||% 1))
   wb <- rep(gtg$w, ns) * rep(b$sex_ratio %||% 1, each = ng)
   # aggregation of rows to ages: by sex code F, M, U (U = all sexes)
   Asex <- list()
@@ -288,7 +289,7 @@ flacc_setup <- function(data, settings) {
        sel_x = lapply(data$gears, function(g) { f <- data$sel_fun[[g]]
          if (sel_is_age(f)) data$biol$ages else data$Lmid }),   # SS3 size forms too: SS3 evaluates them at bin midpoints
        sel_scale = flacc_sel_scale(data),
-       src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age,
+       src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age, sc = sc,
        ind = ind, Asex = Asex, sexes = sx_names,
        fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
        Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
@@ -333,8 +334,9 @@ flacc_start <- function(data, settings = flacc_settings()) {
 }
 
 # equilibrium numbers per recruit by row for total mortality Z (vector over rows; nb blocks of na ages)
-eq_npr <- function(Z, na, nb, wb) {
+eq_npr <- function(Z, na, nb, wb, sc = NULL) {
   "[<-" <- RTMB::ADoverload("[<-")
+  if (!is.null(sc)) return(eq_npr_sc(Z, na, wb, sc))
   n <- Z * 0
   for (k in seq_len(nb)) {
     r <- (k - 1) * na
@@ -607,7 +609,7 @@ flacc_objective <- function(data, settings, s) {
         lapply(seq_len(s$ny), function(y) cwsel(sel_y[[j]][[y]], j, if (s$off$has[j]) seloj(j, y))))
       cwt_at <- function(f, y) if (is.null(cws_y[[f]])) cws[[f]] else cws_y[[f]][[y]]
     }
-    n0 <- eq_npr(M_at(1), s$na, s$nb, s$wb)
+    n0 <- eq_npr(M_at(1), s$na, s$nb, s$wb, s$sc)
     spr0 <- sum(n0 * fec_at(1)); SSB0 <- R0 * spr0
     # stock-recruitment: Beverton-Holt (steepness h) or smoothed hockey stick (Mesnil & Rochet 2010) with the
     # breakpoint at bp x SSB0, scaled so that R(SSB0) = R0
@@ -621,7 +623,7 @@ flacc_objective <- function(data, settings, s) {
     else function(S, R0x, S0x) 4 * h * R0x * S / (S0x * (1 - h) + S * (5 * h - 1))
     Z1 <- M_at(1)
     if (settings$init == "F") Z1 <- M_at(1) + exp(log_Finit) * vzf(1, 1)
-    N <- R0 * eq_npr(Z1, s$na, s$nb, s$wb)
+    N <- R0 * eq_npr(Z1, s$na, s$nb, s$wb, s$sc)
     # initial equilibrium at a recruitment offset (SS3 SR_regime block before the first year, InitEQ_Regime)
     if (!is.null(s$init_regime)) N <- N * exp(log_rinit)
     if (s$n_init > 0) {        # early deviations: initial numbers at ages 1..n_init (SS3 early devs)
@@ -687,13 +689,14 @@ flacc_objective <- function(data, settings, s) {
             Cps[y, q, f] <- cq; Cpred[y, f] <- Cpred[y, f] + cq
           }
           N <- N * exp(-Z * dur); Zsum <- Zsum + Z * dur; Fsum <- Fsum + Fq * dur
+          if (q < nse && !is.null(s$sc) && s$sc$seasonal) N <- sc_apply(N, s$sc)   # sex change at the next season's start
         }
         Ftot[y] <- sum(Fsum); Zall[[y]] <- Zsum; Fyear[y, ] <- Fsum
         surv <- N
       }
       nxt <- surv[s$src]
       nxt[s$plus_pos] <- nxt[s$plus_pos] + surv[s$plus_pos]
-      N <- nxt
+      N <- sc_apply(nxt, s$sc)          # sex change on ageing (none without settings$sex_change)
     }
     # numbers at time tau of year y (season start numbers decayed within the season)
     N_at <- function(y, tau) {
@@ -1287,4 +1290,74 @@ flacc_symbeta_terms <- function(data, settings, s, map) {
     i <- which(ok(eO, b$off_lo, b$off_hi) & is.finite(po) & po > 0); add("sel_off", i, b$off_lo[i], b$off_hi[i], po[i], "prior")
   }
   out
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# sex change (sequential hermaphroditism)
+# ---------------------------------------------------------------------------------------------------------------------
+
+# settings$sex_change = list(from = "M" (protandry, male to female; "F" protogyny), rate = by age 0..tmax (the fraction
+# of fish of that age that change sex; SS3's Herma_Trans), or a50, sd, asym (SS3: asym x pnorm((age - a50) / sd)),
+# timing = "age" (on ageing, once a year) or "season" (at the start of every season, SS3 hermaphroditism season -1)).
+# Fish entering age a change at the rate of age a - 1 (SS3). Rows: age fastest, then growth group, then sex.
+flacc_sexchange_setup <- function(x, sexes, ages, ng, nse = 1) {
+  if (is.null(x)) return(NULL)
+  if (length(sexes) != 2) stop("sex_change needs a two-sex life history")
+  from <- match(x$from %||% "M", sexes); if (is.na(from)) stop("sex_change$from must be one of ", paste(sexes, collapse = ", "))
+  to <- 3 - from; na <- length(ages)
+  rate <- if (!is.null(x$rate)) rep_len(as.numeric(x$rate), na) else (x$asym %||% 1) * stats::pnorm((ages - x$a50) / x$sd)
+  if (any(rate < 0 | rate > 1)) stop("sex_change rates must be in [0, 1]")
+  h <- c(0, rate[-na])                                     # by age index: entering age a changes at the rate of a - 1
+  seasonal <- identical(x$timing, "season") && nse > 1
+  # within-year (seasonal) changes in the equilibrium: at the rate of a - 1 as in the dynamics ("consistent"), or at the
+  # rate of a (eq = "ss3", SS3's equilibrium rule)
+  hw <- if (identical(x$eq, "ss3")) rate else h
+  rows <- function(sx) unlist(lapply(seq_len(ng), function(g) (sx - 1) * na * ng + (g - 1) * na + seq_len(na)))
+  list(from = rows(from), to = rows(to), h = rep(h, ng), hw = rep(hw, ng), rate = rate, seasonal = seasonal, nse = nse,
+       na = na, ng = ng, from_sex = sexes[from], to_sex = sexes[to])
+}
+
+# apply sex change to numbers N (rows): the changing fraction of the "from" rows moves to the matching "to" rows
+sc_apply <- function(N, sc, h = sc$h) {
+  if (is.null(sc)) return(N)
+  "[<-" <- RTMB::ADoverload("[<-")
+  tr <- N[sc$from] * h
+  N[sc$from] <- N[sc$from] - tr
+  N[sc$to] <- N[sc$to] + tr
+  N
+}
+
+# equilibrium numbers per recruit (start of the year) with sex change: per age, the year as a map of the two sexes
+# (nse seasons of Z / nse with the within-year changes between them), then ageing with the change on entry; the plus
+# group solved as a two-state system. Exact for the model's own dynamics. Works with numeric or AD Z.
+eq_npr_sc <- function(Z, na, wb, sc) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  n <- Z * 0; h <- sc$h; nse <- if (isTRUE(sc$seasonal)) sc$nse else 1
+  for (g in seq_len(sc$ng)) {
+    ix <- (g - 1) * na + seq_len(na)
+    rf <- sc$from[ix]; rt <- sc$to[ix]
+    kf <- (rf[1] - 1) %/% na + 1; kt <- (rt[1] - 1) %/% na + 1
+    ymap <- function(a) {                       # f' = mff f; t' = mtf f + mtt t over one year at age a
+      ef <- exp(-Z[rf[a]] / nse); et <- exp(-Z[rt[a]] / nse); hw <- sc$hw[ix[a]]
+      mff <- 1; mtf <- 0; mtt <- 1
+      for (q in seq_len(nse)) {
+        mff <- mff * ef; mtf <- mtf * et; mtt <- mtt * et
+        if (q < nse) { mtf <- mtf + hw * mff; mff <- mff * (1 - hw) }
+      }
+      list(ff = mff, tf = mtf, tt = mtt)
+    }
+    n[rf[1]] <- wb[kf]; n[rt[1]] <- wb[kt]
+    m <- ymap(1)
+    for (a in 2:na) {
+      ha <- h[ix[a]]; f0 <- n[rf[a - 1]]; t0 <- n[rt[a - 1]]
+      n[rf[a]] <- (1 - ha) * m$ff * f0
+      n[rt[a]] <- m$tf * f0 + m$tt * t0 + ha * m$ff * f0
+      if (a < na) m <- ymap(a)
+    }
+    mp <- ymap(na); hp <- h[ix[na]]
+    xf <- n[rf[na]] / (1 - (1 - hp) * mp$ff)
+    n[rf[na]] <- xf
+    n[rt[na]] <- (n[rt[na]] + (mp$tf + hp * mp$ff) * xf) / (1 - mp$tt)
+  }
+  n
 }

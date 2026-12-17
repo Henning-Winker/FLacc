@@ -379,6 +379,21 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
              sdi.est = FALSE, catch_wt = "selected")
   note("catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3")
   if (length(sel_tv)) st$sel_tv <- sel_tv
+  # sequential hermaphroditism (SS3 Herma_Trans by age): rates of the changing sex, per season; pooled to the year when
+  # the seasons are summed (1 - (1 - rate)^nseasons), else applied at the start of every season
+  egh <- rep$endgrowth
+  if (nsex == 2 && "Herma_Trans" %in% names(egh)) {
+    hs <- vapply(1:2, function(sx) { v <- egh$Herma_Trans[egh$Sex == sx & egh$Seas == 1]; sum(v[is.finite(v)]) }, 0)
+    if (any(hs > 0)) {
+      fsx <- which.max(hs); e <- egh[egh$Sex == fsx & egh$Seas == 1, ]; e <- e[order(e$int_Age), ]
+      hr <- ifelse(is.finite(e$Herma_Trans), e$Herma_Trans, 0)[seq_len(tmax + 1)]
+      seas_dyn <- nse > 1
+      st$sex_change <- list(from = c("F", "M")[fsx], rate = if (seas_dyn || rep$nseasons == 1) hr else 1 - (1 - hr)^rep$nseasons,
+                            timing = if (seas_dyn) "season" else "age", eq = "ss3")
+      note("sex change ", c("female to male", "male to female")[fsx], " (SS3 hermaphroditism): rate by age ",
+           paste(round(st$sex_change$rate, 3), collapse = ", "), if (!seas_dyn && rep$nseasons > 1) paste0(" (SS3's ", rep$nseasons, " seasonal changes pooled to the year)"))
+    }
+  }
   if (isTRUE(rep$SRRtype == 7)) {       # survival-based stock-recruitment (sharks)
     st$sr <- "survival"; st$sr.zfrac <- p$Value[p$Label == "SR_surv_zfrac"]; st$sr.beta <- p$Value[p$Label == "SR_surv_Beta"]
     note("survival-based stock-recruitment (SS3 SRR type 7): zfrac ", round(st$sr.zfrac, 3), ", beta ", round(st$sr.beta, 2), " (fixed)")

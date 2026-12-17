@@ -96,7 +96,7 @@ flacc_replay <- function(fit, r, pl, fmult, Fel = NULL) {
     SSB[y] <- sum(N * wt * mat); R[y] <- sum(N[s$age0])
     Fv <- 0; for (f in which(fmult != 0)) Fv <- Fv + fmult[f] * (if (is.null(Fel)) Fm[y, f] * as.numeric(vz_at(r, f, y)) else Fel[[y]][[f]])
     Z <- M + Fv; C[y] <- sum(Fv / Z * N * (1 - exp(-Z)) * cwt)
-    sv <- N * exp(-Z); nx <- sv[s$src]; nx[s$plus_pos] <- nx[s$plus_pos] + sv[s$plus_pos]; N <- nx
+    sv <- N * exp(-Z); nx <- sv[s$src]; nx[s$plus_pos] <- nx[s$plus_pos] + sv[s$plus_pos]; N <- sc_apply(nx, s$sc)
   }
   list(SSB = SSB, R = R, C = C)
 }

@@ -41,6 +41,12 @@
 #' * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
 #'   `h.prior = c(mean, SD)` on `h.bounds`.
 #' * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
+#' * `sex_change` (NULL): sequential hermaphroditism, `list(from = "M", rate = )` with the fraction of fish of each age
+#'   (0..tmax) that change sex (protandry from males, `from = "F"` protogyny), or `a50`, `sd`, `asym` (SS3:
+#'   asym x pnorm((age - a50) / sd)); `timing = "age"` (default: on ageing, once a year) or `"season"` (at the start of
+#'   every season with `nseason` > 1, as SS3's hermaphroditism season -1). Fish entering age a change at the rate of
+#'   age a - 1 (SS3). The equilibria (SSB0, initial state, reference points, forecasts) include it (with seasonal timing
+#'   `eq = "consistent"`, as the dynamics, or `"ss3"`, SS3's equilibrium rule); spawning output is that of the females.
 #' * `rec_main` (NULL): first and last year of the main recruitment deviations, the years `rec_sum0` applies to
 #'   (SS3 main period; default all deviation years).
 #' * `add_to_comp` (NULL): SS3 addtocomp, the constant added to observed and expected proportions of length and age
@@ -260,7 +266,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

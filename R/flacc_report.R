@@ -1,7 +1,8 @@
 # Equilibrium per-recruit and reference points (FLicc conventions) and FLR outputs.
 
 # numeric equilibrium numbers per recruit (plain R, same as eq_npr)
-eq_npr_num <- function(Z, na, nb, wb) {
+eq_npr_num <- function(Z, na, nb, wb, sc = NULL) {
+  if (!is.null(sc)) return(as.numeric(eq_npr_sc(as.numeric(Z), na, wb, sc)))
   n <- numeric(length(Z))
   for (g in seq_len(nb)) {
     r <- (g - 1) * na
@@ -32,12 +33,12 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01), fbar = FAL
   vz <- Reduce(`+`, Map(function(v, w) v * w, r$vz, sh))
   M_v <- s$M_v; wt_v <- r$wt_v %||% s$wt_v; mat_v <- r$mat_v %||% s$mat_v; cwt_v <- r$cwt_v %||% s$cwt_v
   pr <- t(vapply(Fseq, function(F) {
-    Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg)
+    Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc)
     c(YPR = sum(F * vz / Z * n * (1 - exp(-Z)) * cwt_v), SBPR = sum(n * wt_v * mat_v))
   }, numeric(2)))
   out <- list(Fseq = Fseq, YPR = pr[, "YPR"], SBPR = pr[, "SBPR"], spr0 = pr[1, "SBPR"], vz = vz, shares = sh)
   if (fbar) {   # total and partial Fbar at the (first) F, numbers-weighted at that F's equilibrium
-    F <- Fseq[1]; Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg)
+    F <- Fseq[1]; Z <- M_v + F * vz; n <- eq_npr_num(Z, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc)
     ages <- fit$data$biol$ages; ra <- row_ages(fit); fr <- flacc_fbar_ages(fit); ia <- ages >= fr[1] & ages <= fr[2]
     part <- vapply(seq_along(r$vz), function(f) mean(f_at_age(F * sh[f] * r$vz[[f]], n, ra, ages)[ia]), 0)
     out$fbar <- c(sum(part), part)

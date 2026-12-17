@@ -71,7 +71,7 @@ flacc_dynB0 <- function(fit, rec = c("stars", "trailing", "native"), rec_window 
       if (y > 1) { S <- sum(N * wt * mat); N[s$age0] <- qq[y] * sr(S) * s$wb }
       ssb[y] <- sum(N * wt * mat)
       Z <- if (fitted_F) Zfit[[y]] else M + Fc * pat[[y]]
-      surv <- N * exp(-Z); nxt <- surv[s$src]; nxt[s$plus_pos] <- nxt[s$plus_pos] + surv[s$plus_pos]; N <- nxt
+      surv <- N * exp(-Z); nxt <- surv[s$src]; nxt[s$plus_pos] <- nxt[s$plus_pos] + surv[s$plus_pos]; N <- sc_apply(nxt, s$sc)
     }
     ssb
   }

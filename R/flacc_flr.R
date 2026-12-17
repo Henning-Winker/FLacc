@@ -133,7 +133,7 @@ flacc_stock_from_arrays <- function(AA, fit, name = NULL) {
 # equilibrium Fbar (FLR definition: catch-consistent F at age, sexes combined) at summed apical F, for refpts
 flacc_eq_fbar_flr <- function(fit, d, F) {
   s <- fit$setup; k <- flacc_flr_keys(s, "combined")
-  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb)
+  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb, d$sc)
   CN <- F * d$vz / Z * n * (1 - exp(-Z))
   g <- flacc_flr_agg(n, n * exp(-Z), CN, CN * d$cwt, d$M, d$wt, d$mat, k)
   fr <- flacc_fbar_ages(fit); ia <- fit$data$biol$ages >= fr[1] & fit$data$biol$ages <= fr[2]

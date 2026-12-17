@@ -33,7 +33,7 @@ flacc_obj <- function(fit) {
 
 # per-recruit equilibrium for combined selectivity vz (per unit of summed apical F)
 fwd_eq <- function(F, d) {
-  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb)
+  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb, d$sc)
   c(YPR = sum(F * d$vz / Z * n * (1 - exp(-Z)) * d$cwt), SBPR = sum(n * d$wt * d$mat))
 }
 
@@ -70,13 +70,13 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target =
   vzf <- lapply(seq_len(nf), function(f) Reduce(`+`, lapply(yy, function(y) vz_at(r, f, y))) / length(yy))
   vz <- Reduce(`+`, Map(`*`, vzf, sh))
   surv <- r$Nall[[ny]] * exp(-r$Zall[[ny]])
-  N1 <- surv[s$src]; N1[s$plus_pos] <- N1[s$plus_pos] + surv[s$plus_pos]; N1[s$age0] <- 0
+  N1 <- surv[s$src]; N1[s$plus_pos] <- N1[s$plus_pos] + surv[s$plus_pos]; N1 <- sc_apply(N1, s$sc); N1[s$age0] <- 0
   # stock-recruitment of the last regime (R0 x multiplier, or the curve scaled)
   mR <- if (!is.null(r$rmult_y)) r$rmult_y[ny] else 1
   rtype <- st$rec_regime_type %||% "R0"
   d <- list(N1 = N1, vz = vz, vzf = vzf, sh = sh, M = as.numeric(r$M_v %||% s$M_v), wt = as.numeric(r$wt_v %||% s$wt_v),
             mat = as.numeric(r$mat_v %||% s$mat_v), cwt = as.numeric(r$cwt_v %||% s$cwt_v),
-            na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos,
+            na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos, sc = s$sc,
             sr = st$sr %||% "bevholt", h = r$h %||% fit$data$biol$h, R0 = r$R0, S0 = r$SSB0, mR = mR, rtype = rtype,
             gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, sigR = r$sigR %||% s$sigR, rdev = as.numeric(rdev %||% 0),
             R = as.numeric(r$R), SSB = as.numeric(r$SSB), Fyear = Fm, Cpred = r$Cpred)
@@ -110,7 +110,7 @@ fwd_srf <- function(S, d) {
 fwd_step <- function(F, N, d, ia, ra, ages) {
   Z <- d$M + F * d$vz; cn <- F * d$vz / Z * N * (1 - exp(-Z))
   fbar_u <- mean(f_at_age(d$vz, N, ra, ages)[ia])
-  surv <- N * exp(-Z); nxt <- surv[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + surv[d$plus_pos]; nxt[d$age0] <- 0
+  surv <- N * exp(-Z); nxt <- surv[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + surv[d$plus_pos]; nxt <- sc_apply(nxt, d$sc); nxt[d$age0] <- 0
   list(C = sum(cn * d$cwt), Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
 }
 
