@@ -173,7 +173,9 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
 #' @param units `"combined"` (default) or `"sex"` (unit F / M in two-sex models).
 #' @param seasons keep the model's seasons (default `TRUE`); `FALSE` aggregates to annual values.
 #' @param split `"catch"` or `"m"`, see above.
-#' @param blim,bthr Blim and Bthr as fractions of SSBmsy.
+#' @param blim,bthr Blim and Bthr as fractions of Btgt.
+#' @param target `NULL` (Btgt = SSBmsy, Ftgt = Fmsy) or an SSB/SSB0 proxy, e.g. 0.35: Btgt = 0.35 SSB0 and Ftgt the
+#'   Fbar that gives it at equilibrium (see [flacc_eqcurves()]); the MSY values are then kept as `Fmsy`, `Bmsy`, `MSY`.
 #' @param nyears years of the selectivity and fleet mix of the reference points.
 #' @param seed random seed of the draws.
 #' @param name stock name.
@@ -181,7 +183,7 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
 #' @seealso [flacc_flr_check()], [flacc2flr()]
 #' @export
 flacc2FLStockR <- function(fit, nsim = 1, units = c("combined", "sex"), seasons = TRUE, split = c("catch", "m"),
-                           blim = 0.3, bthr = 0.5, nyears = 3, seed = 1, name = NULL) {
+                           blim = 0.3, bthr = 0.5, nyears = 3, target = NULL, seed = 1, name = NULL) {
   if (!requireNamespace("FLCore", quietly = TRUE)) stop("flacc2FLStockR() needs FLCore")
   units <- match.arg(units); split <- match.arg(split)
   fit <- flacc_obj(fit); s <- fit$setup; yrs <- fit$data$years
@@ -192,13 +194,16 @@ flacc2FLStockR <- function(fit, nsim = 1, units = c("combined", "sex"), seasons 
     r <- tryCatch(fit$obj$report(pars[[i]]), error = function(e) NULL)
     if (is.null(r) || !all(is.finite(r$SSB))) next
     a <- flacc_stock_arrays(fit, r, units, seasons, split)
-    dr <- tryCatch(fwd_draw(fit, r, sel.years, yrs, NULL, fit$obj$env$parList(pars[[i]])$rdev), error = function(e) NULL)
+    dr <- tryCatch(fwd_draw(fit, r, sel.years, yrs, NULL, fit$obj$env$parList(pars[[i]])$rdev, target), error = function(e) NULL)
     if (is.null(dr)) next
     rp <- dr$rp
     AA[[length(AA) + 1]] <- a
-    RP[[length(RP) + 1]] <- c(Ftgt = flacc_eq_fbar_flr(fit, dr, rp[["Fmsy"]]), Btgt = rp[["SSBmsy"]], MSY = rp[["MSY"]],
+    RP[[length(RP) + 1]] <- c(Ftgt = flacc_eq_fbar_flr(fit, dr, rp[["Fmsy"]]), Btgt = rp[["SSBmsy"]],
+                              MSY = if (is.null(target)) rp[["MSY"]] else rp[["MSY0"]],
                               B0 = rp[["SSB0"]], R0 = rp[["R0"]], Blim = blim * rp[["SSBmsy"]], Bthr = bthr * rp[["SSBmsy"]],
-                              Fmsy_apical = rp[["Fmsy"]])
+                              Fmsy_apical = if (is.null(target)) rp[["Fmsy"]] else rp[["Fmsy0"]],
+                              if (!is.null(target)) c(Ytgt = rp[["MSY"]], Ftgt_apical = rp[["Fmsy"]],
+                                                      Fmsy = flacc_eq_fbar_flr(fit, dr, rp[["Fmsy0"]]), Bmsy = rp[["SSBmsy0"]]))
   }
   if (length(AA) < length(pars)) message("flacc2FLStockR: ", length(pars) - length(AA), " of ", length(pars), " draws dropped (invalid state)")
   fit$obj$fn(fit$opt$par)

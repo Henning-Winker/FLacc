@@ -177,9 +177,12 @@ plot_partial_impact <- function(x, refpts = NULL) {
 #' @param bref SSB/SSB0 proxies.
 #' @param nyears years of selectivity and fleet mix.
 #' @return list: `curve` (F apical, Fbar, SSB, SSB/SSB0, yield, yield/MSY, recruitment), `refs` (table of MSY, the
-#'   `pmsy` bound and the proxies: SSB/SSB0, SSB, Fbar, F apical, yield, yield/MSY).
+#'   `pmsy` bound and the proxies: SSB/SSB0, SSB, Fbar, F apical, yield, yield/MSY), and `btgt`: the Btgt proxy chosen
+#'   from `select`.
+#' @param select candidate SSB/SSB0 proxies for Btgt, most conservative first: the first whose equilibrium yield is at
+#'   least `pmsy` of MSY is chosen, otherwise the last (default SSB35, else SSB30; never below SSB30).
 #' @export
-flacc_eqcurves <- function(fit, pmsy = 0.95, bref = c(0.3, 0.35, 0.4), nyears = 3) {
+flacc_eqcurves <- function(fit, pmsy = 0.95, bref = c(0.3, 0.35, 0.4), nyears = 3, select = c(0.35, 0.3)) {
   r <- flacc_full_report(fit); yrs <- fit$data$years
   d <- fwd_draw(fit, r, utils::tail(yrs, nyears), yrs, NULL, (flacc_obj(fit))$obj$env$parList(fit$opt$par)$rdev)
   eq <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma)
@@ -197,7 +200,13 @@ flacc_eqcurves <- function(fit, pmsy = 0.95, bref = c(0.3, 0.35, 0.4), nyears = 
   bl <- eq(Fl)[["SSB"]] / d$S0e
   refs <- rbind(MSY = at_dep(d$rp[["SSBmsy"]] / d$S0e), at_dep(bl), do.call(rbind, lapply(bref, at_dep)))
   rownames(refs) <- c("MSY", sprintf("%g%% MSY (upper SSB)", 100 * pmsy), sprintf("SSB%g", 100 * bref))
-  list(curve = cv, refs = as.data.frame(refs), pmsy = pmsy, MSY = MSY, SSB0 = d$S0e, h = d$h)
+  refs <- as.data.frame(refs)
+  # Btgt proxy: the first of `select` (most conservative first) that still gives pmsy of MSY, never below the last
+  cand <- vapply(select, function(b) at_dep(b)[["Yrel"]], 0)
+  ok <- which(cand >= pmsy - 1e-9)
+  btgt <- if (length(ok)) select[ok[1]] else utils::tail(select, 1)
+  list(curve = cv, refs = refs, pmsy = pmsy, MSY = MSY, SSB0 = d$S0e, h = d$h,
+       btgt = c(btgt = btgt, at_dep(btgt)), select = select)
 }
 
 #' Plot equilibrium curves with the 95% MSY line
@@ -218,7 +227,10 @@ plot_eqcurves_flacc <- function(x, ...) {
       ggplot2::geom_vline(xintercept = rf[1, xr], colour = "darkgreen") +
       ggplot2::geom_vline(xintercept = rf[2, xr], colour = "#2166AC", linetype = 2) +
       ggplot2::geom_vline(xintercept = px[[xr]], colour = "grey50", linetype = 3) +
-      ggplot2::annotate("text", x = px[[xr]], y = 0.05, label = sprintf("%s\n%.0f%%", px$what, 100 * px$Yrel), size = 2.6, hjust = -0.05) +
+      (if (!is.null(e$btgt)) ggplot2::geom_vline(xintercept = e$btgt[[xr]], colour = "#E31A1C", linewidth = 0.8)) +
+      (if (!is.null(e$btgt)) ggplot2::annotate("text", x = e$btgt[[xr]], y = 0.45, label = sprintf("Btgt = SSB%g", 100 * e$btgt[["btgt"]]), colour = "#E31A1C", size = 3, hjust = -0.05)) +
+      ggplot2::annotate("text", x = px[[xr]], y = 0.06 + 0.1 * (seq_len(nrow(px)) - 1), label = sprintf("%s: %.1f%%", px$what, 100 * px$Yrel),
+                        size = 2.6, hjust = -0.05) +
       ggplot2::annotate("text", x = rf[1, xr], y = 1.03, label = "MSY", colour = "darkgreen", size = 3, hjust = -0.1) +
       ggplot2::annotate("text", x = rf[2, xr], y = e$pmsy - 0.05, label = sprintf("%g%% MSY", 100 * e$pmsy), colour = "#2166AC", size = 3, hjust = -0.1) +
       ggplot2::coord_cartesian(ylim = c(0, 1.08)) + ggplot2::labs(x = xl, y = "Equilibrium yield / MSY") + th
@@ -226,6 +238,7 @@ plot_eqcurves_flacc <- function(x, ...) {
   p1 <- base("dep", "SSB / SSB0", "dep") + ggplot2::coord_cartesian(xlim = c(0, 1), ylim = c(0, 1.08))
   p2 <- base("Fbar", "Fbar", "Fbar") + ggplot2::coord_cartesian(xlim = c(0, min(max(e$curve$Fbar), 3 * e$refs$Fbar[1])), ylim = c(0, 1.08))
   if (requireNamespace("patchwork", quietly = TRUE)) patchwork::wrap_plots(p1, p2) +
-    patchwork::plot_annotation(caption = sprintf("h = %.2f. Green: MSY; blue dashed: largest SSB/SSB0 with %g%% of MSY; grey: SSB/SSB0 proxies with their equilibrium yield.", e$h, 100 * e$pmsy))
+    patchwork::plot_annotation(caption = sprintf("h = %.2f. Green: MSY; blue dashed: largest SSB/SSB0 with %g%% of MSY; grey: SSB/SSB0 proxies with their equilibrium yield%s.", e$h, 100 * e$pmsy,
+                                                if (is.null(e$btgt)) "" else sprintf("; red: chosen Btgt = SSB%g", 100 * e$btgt[["btgt"]])))
   else p1
 }

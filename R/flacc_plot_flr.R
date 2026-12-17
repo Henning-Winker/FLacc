@@ -14,11 +14,18 @@ flacc_rich_colors <- function(n, alpha = 1) {
   b <- stats::dnorm(x, 0.25, 0.15) / max(stats::dnorm(x, 0.25, 0.15))
   grDevices::rgb(r, g, b, alpha = alpha)
 }
-flacc_sscol <- function(n, alpha = 1) {
+flacc_sscol <- function(n, alpha = 1, contrast = TRUE) {
   if (n == 1) return(grDevices::adjustcolor("blue", alpha))
   if (n == 2) return(grDevices::adjustcolor(c("blue", "red"), alpha))
   if (n == 3) return(grDevices::adjustcolor(c("blue", "darkgreen", "red"), alpha))
-  flacc_rich_colors(n + 1, alpha)[-1]
+  cl <- flacc_rich_colors(n + 1)[-1]
+  if (!contrast || n < 5) return(grDevices::adjustcolor(cl, alpha))
+  # contrast between neighbours (r4ss palette interleaved: 1, k+1, 2, k+2, ...) and light yellows darkened
+  k <- ceiling(n / 2); o <- as.vector(rbind(seq_len(k), k + seq_len(k)))[seq_len(2 * k)]; o <- o[o <= n]
+  cl <- cl[o]
+  rgb <- grDevices::col2rgb(cl) / 255; lum <- colSums(rgb * c(0.299, 0.587, 0.114))
+  dk <- lum > 0.6; rgb[, dk] <- rgb[, dk] * (0.6 / lum[dk])
+  grDevices::adjustcolor(grDevices::rgb(rgb[1, ], rgb[2, ], rgb[3, ]), alpha)
 }
 
 # one colour per gear (r4ss palette)

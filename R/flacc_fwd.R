@@ -47,8 +47,21 @@ fwd_refpts <- function(d) {
   c(Fmsy = Fmsy, MSY = e[1], SSBmsy = e[2], SSB0 = d$S0e, R0 = d$R0e)
 }
 
-# everything the projection needs from one report
-fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL) {
+# SSB/SSB0 proxy target of a draw (e.g. SSB35): Ftgt is the F giving SSB = btgt x SSB0 at equilibrium; returned under the
+# MSY names (Fmsy = Ftgt, MSY = yield at Ftgt, SSBmsy = Btgt) so the projection code is unchanged, with the MSY values
+# kept as Fmsy0, MSY0, SSBmsy0
+fwd_refpts_proxy <- function(d, btgt, rp = d$rp) {
+  eqS <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma)
+    c(SSB = R * e[["SBPR"]], Y = R * e[["YPR"]]) }
+  Fh <- 0.1; while (Fh < 50 && eqS(Fh)[["SSB"]] / d$S0e > btgt) Fh <- Fh * 1.5
+  Ft <- stats::uniroot(function(F) eqS(F)[["SSB"]] / d$S0e - btgt, c(0, Fh), tol = 1e-8)$root
+  e <- eqS(Ft)
+  c(Fmsy = Ft, MSY = e[["Y"]], SSBmsy = btgt * d$S0e, SSB0 = d$S0e, R0 = d$R0e,
+    Fmsy0 = rp[["Fmsy"]], MSY0 = rp[["MSY"]], SSBmsy0 = rp[["SSBmsy"]])
+}
+
+# everything the projection needs from one report; target: NULL (MSY) or a fraction of SSB0 (e.g. 0.35 for SSB35)
+fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target = NULL) {
   s <- fit$setup; ny <- s$ny; nf <- s$nf; st <- fit$settings
   yy <- match(sel.years, fit$data$years); ry <- match(rec.years, fit$data$years)
   Fm <- r$Fyear
@@ -71,6 +84,7 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL) {
   d$R0e <- d$R0 * mR; d$S0e <- d$S0 * mR                      # equilibrium of the current regime
   d$gm <- exp(mean(log(d$R[ry])))
   d$rp <- fwd_refpts(d)
+  if (!is.null(target)) d$rp <- fwd_refpts_proxy(d, target)
   d
 }
 
@@ -107,7 +121,7 @@ fwd_solveC <- function(C, N, d, ia, ra, ages, Fmax = 10) {
 # controls
 # ---------------------------------------------------------------------------------------------------------------------
 
-fwd_quants <- c("Catch", "F", "Fbar", "Fmsy", "Fsq", "Csq", "HCR", "Fadv")
+fwd_quants <- c("Catch", "F", "Fbar", "Fmsy", "Ftgt", "Fsq", "Csq", "HCR", "Fadv")
 
 fwd_check_ctrl <- function(cc, y0) {
   cc <- as.data.frame(cc, stringsAsFactors = FALSE)
@@ -122,7 +136,7 @@ fwd_check_ctrl <- function(cc, y0) {
 
 fwd_label <- function(cc) {
   z <- cc[nrow(cc), ]
-  switch(z$quant, Catch = paste("Catch", format(z$value, big.mark = ",")), Fmsy = paste0(z$value, " Fmsy"),
+  switch(z$quant, Catch = paste("Catch", format(z$value, big.mark = ",")), Fmsy = paste0(z$value, " Fmsy"), Ftgt = paste0(z$value, " Ftgt"),
          Fsq = paste0(z$value, " Fsq"), Csq = paste0(z$value, " Csq"), F = paste("F =", z$value), Fbar = paste("Fbar =", z$value),
          HCR = paste0("HCR (", z$value, " Fmsy)"), Fadv = if (z$value == 1) "Fadv" else paste0(z$value, " Fadv"))
 }
@@ -141,10 +155,13 @@ fwd_label <- function(cc) {
 #' * `"Fbar"`: total Fbar over [flacc_fbar_ages()] (numbers-weighted over growth groups and sexes at the start of the
 #'   year), converted to apical F year by year: Fbar is linear in the F multiplier for a fixed selectivity and fleet mix;
 #' * `"Fmsy"` (or `"F/Fmsy"`): multiplier of Fmsy of the draw;
+#' * `"Ftgt"`: multiplier of the target F of the MLE, an absolute apical F as in GFCM and ICES F options (so
+#'   P(F < Ftgt) is the probability over draws that the option is below each draw's target);
 #' * `"Fsq"`, `"Csq"`: multipliers of the status quo F or catch (mean of the last `nsq` years; catch as observed);
 #' * `"HCR"`: hockey-stick rule F = value x Fmsy x min(1, SSB / (btrigger x SSBmsy)), on the start-of-year SSB of each
 #'   draw, every year (feedback);
-#' * `"Fadv"`: the GFCM advice rule (FLRef's `applyAR()` with bmin = 0): Fadv = value x Fmsy x min(1, SSB / Btrigger),
+#' * `"Fadv"`: the GFCM advice rule (FLRef's `applyAR()` with bmin = 0): Fadv = value x Ftgt x min(1, SSB / Btrigger),
+#'   an absolute F from the MLE target (as GFCM's point estimate),
 #'   with SSB the median over draws at the start of the first `"Fadv"` year (projected under the controls of the years
 #'   before, e.g. Fsq or a catch in the intermediate year) and Btrigger = `hcr$btrigger` x SSBmsy (default 0.5, Bpa
 #'   in GFCM's convention); Fadv is then kept for the following years. The multiplier, SSB and Fadv as Fbar are in
@@ -153,7 +170,10 @@ fwd_label <- function(cc) {
 #' Selectivity, fleet F shares and biology are the means of `sel.years` (default the last `nsq` years); biology is not
 #' time-varying in FLacc (growth, M and maturity are fixed over years), so it needs no years of its own. Reference
 #' points are computed for each draw with the same selectivity and fleet mix, so F/Fmsy and SSB/SSBmsy are consistent
-#' with the projection.
+#' with the projection. With `target` (a fraction of SSB0, e.g. 0.35), the target is the SSB/SSB0 proxy instead of MSY:
+#' Btgt = target x SSB0 and Ftgt the F giving Btgt at equilibrium, for each draw; all "Fmsy" and "SSBmsy" quantities
+#' (controls, `F/Fmsy`, `SSB/SSBmsy`, HCR, Fadv, tables) then refer to Ftgt and Btgt, and the MSY values are kept in
+#' `refpts` as `Fmsy0`, `MSY0`, `SSBmsy0`. Tables and plots label them Ftgt and Btgt.
 #'
 #' Recruitment (`rec`): `"sr"` the fitted stock-recruitment curve (of the last regime) of the projected SSB, or
 #' `"geomean"` the geometric mean recruitment of `rec.years`. Deviations (`recdev`): `"ar1"` continues each draw's last
@@ -178,6 +198,7 @@ fwd_label <- function(cc) {
 #' @param sigR recruitment SD (default the fitted value).
 #' @param hcr `list(btrigger = 0.5)`: Btrigger as a fraction of SSBmsy for `"HCR"` and `"Fadv"` (GFCM: Btrigger = Bpa =
 #'   0.5 Btgt).
+#' @param target `NULL` (MSY) or the SSB/SSB0 proxy of the target, e.g. 0.35 (see [flacc_eqcurves()]).
 #' @param seed random seed.
 #' @return object of class `flacc_proj`: `ts` (scenario, year, quant, est, lci, uci, p.above), `iter` (draw x year
 #'   matrices by scenario), `hist` (the assessment years with intervals from the same draws), `scenarios`, `status`,
@@ -185,7 +206,7 @@ fwd_label <- function(cc) {
 #' @seealso [flacc_project()], [plot_flacc_projection()], [flacc_fwdtable()]
 #' @export
 flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recdev = c("ar1", "iid", "none"), nsq = 3,
-                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, hcr = list(btrigger = 0.5), seed = 123) {
+                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, hcr = list(btrigger = 0.5), target = NULL, seed = 123) {
   rec <- match.arg(rec); recdev <- match.arg(recdev)
   fit <- flacc_obj(fit); obj <- fit$obj; s <- fit$setup; yrs <- fit$data$years; y0 <- max(yrs)
   if (is.data.frame(fwdctrl)) fwdctrl <- list(fwdctrl)
@@ -211,7 +232,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
   dr <- lapply(pars, function(p) {
     r <- tryCatch(obj$report(p), error = function(e) NULL)
     if (is.null(r) || !all(is.finite(r$SSB))) return(NULL)
-    tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, obj$env$parList(p)$rdev), error = function(e) NULL)
+    tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, obj$env$parList(p)$rdev, target), error = function(e) NULL)
   })
   ok <- !vapply(dr, is.null, TRUE)
   if (!ok[1]) stop("the MLE draw failed")
@@ -257,8 +278,8 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
         if (!is.null(upto) && t == upto) { Sup[i] <- S; break }
         v <- cc$value[t]
         st0 <- fwd_step(1, N, d, ia, ra, ages)
-        F <- switch(cc$quant[t], F = v, Fbar = v / st0$fbar_u, Fmsy = v * rp[["Fmsy"]], Fsq = v * Fsq,
-                    HCR = v * rp[["Fmsy"]] * min(1, S / (btr * rp[["SSBmsy"]])), Fadv = v * fadv * rp[["Fmsy"]],
+        F <- switch(cc$quant[t], F = v, Fbar = v / st0$fbar_u, Fmsy = v * rp[["Fmsy"]], Ftgt = v * d1$rp[["Fmsy"]], Fsq = v * Fsq,
+                    HCR = v * rp[["Fmsy"]] * min(1, S / (btr * rp[["SSBmsy"]])), Fadv = v * fadv * d1$rp[["Fmsy"]],
                     Catch = fwd_solveC(v, N, d, ia, ra, ages), Csq = fwd_solveC(v * Csq_obs, N, d, ia, ra, ages))
         stp <- fwd_step(F, N, d, ia, ra, ages)
         out$SSB[i, t] <- S; out$`SSB/SSB0`[i, t] <- S / rp[["SSB0"]]; out$`SSB/SSBmsy`[i, t] <- S / rp[["SSBmsy"]]
@@ -298,6 +319,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
     c(mult = as.numeric(a), SSB = attr(a, "ssb"), year = attr(a, "year"), Btrigger = btr * d1$rp[["SSBmsy"]],
       Fadv_Fbar = as.numeric(a) * flacc_eq_fbar_flr(fit, d1, d1$rp[["Fmsy"]])) }))
   structure(list(ts = ts, hist = hist, iter = iter, scenarios = sc, fadv = fadv, ctrl = ctrl, tac.year = tac, last.year = y0,
+                 target = target,
                  refpts = c(rpm, Fmsy_MLE = d1$rp[["Fmsy"]], SSBmsy_MLE = d1$rp[["SSBmsy"]]),
                  status = list(year = y0, `SSB/SSBmsy` = hq$`SSB/SSBmsy`[, length(yrs)], `F/Fmsy` = hq$`F/Fmsy`[, length(yrs)]),
                  settings = list(ndraws = nd, rec = rec, recdev = recdev, rho = rho, sigR = sg, nsq = nsq, sel.years = sel.years,
@@ -362,6 +384,7 @@ flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits 
                PBtgt = round(100 * mean(it$`SSB/SSBmsy`[, jb] > 1), 1)) }))
   names(df) <- c("Basis", paste("Catch", eval.yr), paste("F/Fmsy", eval.yr), paste("Fbar", eval.yr), paste("SSB/SSBmsy", evalB),
                  paste("SSB/SSB0", evalB), "SSB change %", "P(SSB>Blim) %", "P(SSB>Bpa) %", "P(SSB>SSBmsy) %")
+  names(df) <- fwd_tgtlab(names(df), proj)
   rownames(df) <- NULL
   if (type == "gfcm") {
     # FLRef fwd2type1(): Basis, catch and Fbar in the advice year, SSB at the start of the next, change, P(SSB < Blim)
@@ -403,6 +426,12 @@ plot_flacc_projection <- function(proj, type = c("SSB/SSBmsy", "F/Fmsy", "Catch"
   refs <- rbind(refs, data.frame(quant = c("Catch", "SSB", "F"), value = proj$refpts[c("MSY", "SSBmsy", "Fmsy")],
                                  name = c("MSY", "SSBmsy", "Fmsy"), col = "darkgreen"))
   refs <- refs[refs$quant %in% type, ]; refs$quant <- factor(refs$quant, levels = type)
+  # SSB/SSB0 proxy target: Btgt and Ftgt in the labels
+  lv <- fwd_tgtlab(type, proj); refs$name <- fwd_tgtlab(refs$name, proj)
+  if (!is.null(proj$target)) refs$name[refs$name == "MSY"] <- "Y(Ftgt)"
+  ft$quant <- factor(fwd_tgtlab(as.character(ft$quant), proj), levels = lv)
+  pr$quant <- factor(fwd_tgtlab(as.character(pr$quant), proj), levels = lv)
+  refs$quant <- factor(fwd_tgtlab(as.character(refs$quant), proj), levels = lv)
   ggplot2::ggplot(mapping = ggplot2::aes(.data$year, .data$est)) +
     ggplot2::geom_ribbon(data = ft, ggplot2::aes(ymin = .data$lci, ymax = .data$uci), fill = "grey80") +
     ggplot2::geom_line(data = ft, linewidth = 0.7) +
@@ -426,4 +455,100 @@ print.flacc_proj <- function(x, ...) {
   cat("selectivity and fleet shares: mean of", paste(range(st$sel.years), collapse = "-"), "; Fbar ages", paste(st$fbar_ages, collapse = "-"), "\n")
   print(flacc_fwdtable(x))
   invisible(x)
+}
+
+# labels for a proxy target: SSBmsy -> Btgt, Fmsy -> Ftgt
+fwd_tgtlab <- function(x, proj) if (is.null(proj$target)) x else gsub("Fmsy", "Ftgt", gsub("SSBmsy", "Btgt", x))
+
+#' Kobe II strategy matrix of a FLacc forecast
+#'
+#' Probabilities by scenario (rows) and projection year (columns), as JABBA3's `jb3_kobematrix_gfcm()` and
+#' `jb3_kobematrix()`. GFCM format (`type = "gfcm"`): (a) P(F < Ftgt and SSB > Btgt), the green Kobe quadrant,
+#' (b) P(SSB > Bthr) and (c) the risk P(SSB < Blim). ICCAT format (`type = "iccat"`): P(F < Ftgt), P(SSB > Btgt) and both.
+#' Each draw is compared with its own reference points (Fmsy and SSBmsy, or Ftgt and Btgt with `target` in
+#' [flacc_fwd()]); SSB is at the start of the year and F is the F of the year. Use absolute F options (`"Ftgt"`,
+#' `"F"`, `"Fbar"`, `"Fsq"`, `"Fadv"`) rather than `"Fmsy"` multipliers, which make P(F < Ftgt) 0 or 100%.
+#' @param proj a `flacc_proj`.
+#' @param years projection years (default all).
+#' @param btgt,ftgt,bthr,blim reference points as multiples of the target (Btgt, Ftgt).
+#' @param type `"gfcm"` or `"iccat"`.
+#' @param percent probabilities in percent (integers).
+#' @return a list of data.frames (scenario, one column per year), class `flacc_k2sm`.
+#' @export
+flacc_kobematrix <- function(proj, years = NULL, btgt = 1, ftgt = 1, bthr = 0.5, blim = 0.25, type = c("gfcm", "iccat"),
+                             percent = TRUE) {
+  type <- match.arg(type)
+  py <- as.numeric(colnames(proj$iter[[1]]$SSB)); years <- years %||% py; j <- match(years, py)
+  if (anyNA(j)) stop("years not in the projection: ", paste(years[is.na(j)], collapse = ", "))
+  B <- if (is.null(proj$target)) "SSBmsy" else "Btgt"; Fn <- if (is.null(proj$target)) "Fmsy" else "Ftgt"
+  one <- function(f) {
+    m <- t(vapply(proj$iter, function(it) colMeans(f(it$`SSB/SSBmsy`[, j, drop = FALSE], it$`F/Fmsy`[, j, drop = FALSE] - 1e-8)),
+                  numeric(length(j))))
+    m <- if (percent) round(100 * m) else round(m, 3)
+    out <- data.frame(scenario = names(proj$iter), matrix(m, nrow = length(proj$iter)), check.names = FALSE)
+    names(out) <- c("scenario", years)
+    out
+  }
+  bl <- function(x, n) if (x == 1) n else paste0(x, " ", n)
+  if (type == "gfcm") {
+    out <- list(one(function(b, f) b > btgt & f < ftgt), one(function(b, f) b > bthr), one(function(b, f) b < blim))
+    names(out) <- c(sprintf("F < %s and SSB > %s", bl(ftgt, Fn), bl(btgt, B)), sprintf("SSB > Bthr (%s)", bl(bthr, B)),
+                    sprintf("SSB < Blim (%s)", bl(blim, B)))
+    rk <- c(FALSE, FALSE, TRUE)
+  } else {
+    out <- list(one(function(b, f) f < ftgt), one(function(b, f) b > btgt), one(function(b, f) b > btgt & f < ftgt))
+    names(out) <- c(sprintf("F < %s", bl(ftgt, Fn)), sprintf("SSB > %s", bl(btgt, B)), sprintf("F < %s and SSB > %s", bl(ftgt, Fn), bl(btgt, B)))
+    rk <- c(FALSE, FALSE, FALSE)
+  }
+  structure(out, class = c("flacc_k2sm", "list"), risk = rk, percent = percent)
+}
+
+#' @export
+print.flacc_k2sm <- function(x, ...) {
+  for (i in seq_along(x)) {
+    cat(letters[i], ") Probability that ", names(x)[i], if (isTRUE(attr(x, "percent"))) " (%)", "\n", sep = "")
+    print(as.data.frame(x[[i]]), row.names = FALSE); cat("\n")
+  }
+  invisible(x)
+}
+
+#' Plot a Kobe II strategy matrix
+#'
+#' Tiles by scenario and year with the probabilities printed, as JABBA3's `jbplot_kobematrix()`. With
+#' `colours = "kobe"` probabilities are shaded red (below 50%) to green (90% or more) and risks the other way round
+#' (green below 5%, red 50% or more); `"grey"` shades darker for higher values.
+#' @param x output of [flacc_kobematrix()] or a `flacc_proj` (then passed to it with `...`).
+#' @param colours `"kobe"` or `"grey"`.
+#' @param size text size.
+#' @param ... passed to [flacc_kobematrix()].
+#' @return a ggplot.
+#' @export
+plot_flacc_kobematrix <- function(x, colours = c("kobe", "grey"), size = 3, ...) {
+  colours <- match.arg(colours)
+  k <- if (inherits(x, "flacc_k2sm")) x else flacc_kobematrix(x, ...)
+  pc <- isTRUE(attr(k, "percent")); rk <- attr(k, "risk")
+  df <- do.call(rbind, lapply(seq_along(k), function(i) {
+    d <- k[[i]]; yr <- names(d)[-1]; v <- unlist(d[-1]); if (!pc) v <- 100 * v
+    data.frame(row = rep(d$scenario, length(yr)), year = rep(yr, each = nrow(d)), p = as.numeric(v),
+               panel = paste0(letters[i], ") P(", names(k)[i], ")"), risk = rk[i])
+  }))
+  df$row <- factor(df$row, levels = rev(k[[1]]$scenario)); df$year <- factor(df$year, levels = names(k[[1]])[-1])
+  df$panel <- factor(df$panel, levels = unique(df$panel))
+  # classes as JABBA3: probabilities 0-50-60-70-80-90-100, risks 0-5-10-20-30-40-50-100
+  br <- c(0, 50, 60, 70, 80, 90, Inf); rbr <- c(0, 5, 10, 20, 30, 40, 50, Inf)
+  df$cls <- ifelse(df$risk, (as.numeric(cut(df$p, rbr, right = FALSE)) - 1) / (length(rbr) - 2),
+                   (as.numeric(cut(df$p, br, right = FALSE)) - 1) / (length(br) - 2))
+  kc <- grDevices::colorRampPalette(c("#d7191c", "#fdae61", "#ffffbf", "#a6d96a", "#1a9641"))(101)
+  gr <- grDevices::grey(seq(1, 0.35, length.out = 101))
+  good <- ifelse(df$risk, 1 - df$cls, df$cls)
+  fill <- if (colours == "kobe") kc[1 + round(100 * good)] else gr[1 + round(100 * df$cls)]
+  txt <- if (colours == "grey") ifelse(df$cls > 0.6, "white", "black") else "black"
+  ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$row)) +
+    ggplot2::geom_tile(fill = fill, colour = "grey60") +
+    ggplot2::geom_text(ggplot2::aes(label = paste0(round(.data$p), "%")), colour = txt, size = size) +
+    ggplot2::facet_wrap(~panel, ncol = 1, scales = "free_y") +
+    ggplot2::scale_x_discrete(position = "top", expand = c(0, 0)) + ggplot2::scale_y_discrete(expand = c(0, 0)) +
+    ggplot2::labs(x = NULL, y = NULL) + ggplot2::theme_bw() +
+    ggplot2::theme(panel.grid = ggplot2::element_blank(), strip.background = ggplot2::element_blank(),
+                   strip.text = ggplot2::element_text(hjust = 0, face = "bold"))
 }
