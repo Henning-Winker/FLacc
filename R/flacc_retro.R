@@ -111,10 +111,12 @@ flacc_retro <- function(fit, peels = 0:5, ..., se = FALSE, cores = 1, fast = FAL
 #' @param ... passed to [fit_flacc()], e.g. `newton = 0`.
 #' @param cores refit in parallel on this many cores (forked processes; not on Windows).
 #' @param fast faster refits (relative tolerance 1e-4 and 2 Newton steps, finished normally if not converged), as in [flacc_retro()].
+#' @param min_gain a run whose objective is lower than the fit's by more than this is reported, and its estimates kept.
 #' @return data frame by run: objective, max gradient, convergence, SSB/SSB0 in the last year,
-#'   and the difference in objective to the original fit.
+#'   and the difference in objective to the original fit. If a run found a lower objective (by more than `min_gain`),
+#'   attribute `"best"` holds its estimates, to refit from with `update_flacc(fit, start = attr(jt, "best"))`.
 #' @export
-flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, fast = FALSE) {
+flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, fast = FALSE, min_gain = 0.01) {
   set.seed(seed); ny <- length(fit$data$years); pf <- fit$opt$par
   a <- utils::modifyList(fit$args[c("sel_fixed", "sel_init", "map", "control", "newton")], list(...))
   starts <- lapply(seq_len(n), function(i) {
@@ -126,12 +128,20 @@ flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, fast =
     }  # jitter the estimated parameters only
     st
   })
-  do.call(rbind, flacc_lapply(seq_len(n), cores, function(i) {
+  rr <- flacc_lapply(seq_len(n), cores, function(i) {
     f <- tryCatch(flacc_fit_fast(c(list(data = fit$data, settings = fit$settings, start = starts[[i]], se = FALSE), a), fast), error = function(e) NULL)
-    if (is.null(f)) return(data.frame(run = i, nll = NA, maxgrad = NA, conv = NA, dep = NA, dnll = NA))
-    data.frame(run = i, nll = f$opt$objective, maxgrad = f$maxgrad_free %||% f$maxgrad, conv = f$opt$convergence,
-               dep = f$report$SSB[ny] / f$report$SSB0, dnll = f$opt$objective - fit$opt$objective)
-  }))
+    if (is.null(f)) return(list(tab = data.frame(run = i, nll = NA, maxgrad = NA, conv = NA, dep = NA, dnll = NA), par = NULL))
+    list(tab = data.frame(run = i, nll = f$opt$objective, maxgrad = f$maxgrad_free %||% f$maxgrad, conv = f$opt$convergence,
+                          dep = f$report$SSB[ny] / f$report$SSB0, dnll = f$opt$objective - fit$opt$objective), par = f$par)
+  })
+  out <- do.call(rbind, lapply(rr, `[[`, "tab"))
+  # a better optimum: its estimates, to refit from (update_flacc(fit, start = attr(jt, "best")))
+  ib <- which.min(out$nll)
+  if (length(ib) && isTRUE(out$dnll[ib] < -min_gain)) {
+    attr(out, "best") <- rr[[ib]]$par
+    message("flacc_jitter: run ", ib, " is ", signif(-out$dnll[ib], 3), " below the fit; refit with update_flacc(fit, start = attr(<jitter>, \"best\"))")
+  }
+  out
 }
 
 #' Likelihood profile
