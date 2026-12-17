@@ -102,6 +102,9 @@ flacc_flr <- function(fit) {
   FLCore::catch(stk) <- FLCore::computeCatch(stk); FLCore::landings(stk) <- FLCore::computeLandings(stk)
   FLCore::discards(stk) <- FLCore::computeDiscards(stk); FLCore::stock(stk) <- FLCore::computeStock(stk)
   FLCore::range(stk, c("minfbar", "maxfbar")) <- flacc_fbar_ages(fit)
+  # the stock as flacc2FLStockR() builds it (annual, unit = sex): SSB, catch, recruitment and survival as in the model
+  stk2 <- tryCatch(flacc_stock_from_arrays(list(flacc_stock_arrays(fit, r, "sex", seasons = FALSE)), fit), error = function(e) NULL)
+  if (!is.null(stk2)) { stk <- stk2; out$stock.n <- FLCore::stock.n(stk); out$harvest <- FLCore::harvest(stk) }
   out$stock <- stk
   if (!is.null(fit$refpts)) out$refpts <- FLCore::FLPar(fit$refpts)
   out

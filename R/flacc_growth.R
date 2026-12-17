@@ -54,26 +54,41 @@ flacc_timing <- function(timing = "continuous", nodes = 12) {
 # outside; pattern "length" interpolates in mean length at age (SS3 CV_Growth_Pattern 0), "age" in age
 # (pattern 1). `aa` = age at the time of the sample (age + tau). Smooth clamp, so it works for AD growth.
 # cvp = list(A = c(A1, A2), pattern); NULL or cv1 == cv2: constant CV.
-cv_at_age <- function(aa, linf, k, t0, cv1, cv2, cvp) {
+cv_at_age <- function(aa, linf, k, t0, cv1, cv2, cvp, k2 = NULL, a2 = Inf, linf2 = linf, p = NULL, ps = 1) {
   if (is.null(cvp)) return(cv1 + 0 * aa)
-  x <- function(a) if (identical(cvp$pattern, "age")) a + 0 * linf else linf * (1 - exp(-k * (a - t0)))
+  x <- function(a) if (identical(cvp$pattern, "age")) a + 0 * linf else vb_mu(a, linf, k, t0, k2, a2, linf2, p, ps)
   w <- (x(aa) - x(cvp$A[1])) / (x(cvp$A[2]) - x(cvp$A[1]))
   sab <- function(v) sqrt(v * v + 1e-10)
   w <- 0.5 * (w + sab(w)); w <- 1 - 0.5 * ((1 - w) + sab(1 - w))
   cv1 + w * (cv2 - cv1)
 }
 
+# Mean length at age: von Bertalanffy, with an optional change of the growth rate at age a2 (two-phase
+# growth, as SS3's age-specific K): from a2 on L(a) = Linf2 + (L(a2) - Linf2) exp(-k2 (a - a2)), with Linf2 = Linf
+# unless a second asymptote is given (biphasic growth, e.g. slower growth after maturity); continuous in length. `a` and `a2` are constants (ages), the parameters may be AD.
+vb_mu <- function(a, linf, k, t0, k2 = NULL, a2 = Inf, linf2 = linf, p = NULL, ps = 1) {
+  # Richards (Schnute) shape: L = Linf (1 - ps exp(-k (a - t0)))^p; p = 1 von Bertalanffy, p > 1 sigmoid; Schnute's
+  # negative b (p = 1/b < 0) needs ps = -1: L = Linf (1 + exp(-k (a - t0)))^p
+  vb <- function(x) { b <- 1 - ps * exp(-k * (x - t0)); if (is.null(p)) b else (0.5 * (b + sqrt(b * b + 1e-8)))^p }
+  L <- linf * vb(a)
+  if (is.null(k2) || !any(is.finite(a2))) return(L)
+  w <- as.numeric(a >= a2)                      # 0 where a2 is Inf (no change)
+  a2f <- ifelse(is.finite(a2), a2, 0)           # finite stand-in where w = 0
+  Ls <- linf * vb(a2f)
+  L * (1 - w) + (linf2 + (Ls - linf2) * exp(-k2 * pmax(a - a2f, 0))) * w
+}
+
 # Probability of length (bins with lower bounds LB; first open below, last open above) at age
 # a + tau for each growth group: matrix [(age, group), length], ages fastest. With cv2 and cvp, the CV
 # changes with age (cv_at_age()); the growth-group split (between / within) keeps its proportions.
-pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL) {
+pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, k2 = NULL, a2 = Inf, l2m = 1, p = NULL, ps = 1) {
   na <- length(ages); nl <- length(LB)
   out <- matrix(0, na * gtg$n, nl)
   ub <- c(LB[-1], Inf); lb <- c(-Inf, LB[-1])
-  f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp) / gtg$cv
+  f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp, k2, a2, linf * l2m, p, ps) / gtg$cv
   for (g in seq_len(gtg$n)) {
     linf_g <- linf * (1 + gtg$cv_between * f * gtg$z[g])
-    mu <- pmax(linf_g * (1 - exp(-k * (ages + tau - t0))), 1e-3)
+    mu <- pmax(vb_mu(ages + tau, linf_g, k, t0, k2, a2, linf_g * l2m, p, ps), 1e-3)
     sd <- gtg$cv_res * f * mu
     rows <- (g - 1) * na + seq_len(na)
     out[rows, ] <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
@@ -87,23 +102,28 @@ pla_sex <- function(LB, ages, gtgs, growth, tau, cvp = NULL) {
   do.call(rbind, lapply(seq_along(growth), function(s) {
     g <- growth[[s]]
     pla_matrix(LB, ages, gtgs[[s]], g[["linf"]], g[["k"]], g[["t0"]], tau,
-               cv2 = if ("cv2" %in% names(g)) g[["cv2"]] else NULL, cvp = cvp)
+               cv2 = if ("cv2" %in% names(g)) g[["cv2"]] else NULL, cvp = cvp,
+               k2 = if ("k2" %in% names(g)) g[["k2"]] else NULL, a2 = if ("a2" %in% names(g)) g[["a2"]] else Inf,
+               l2m = if ("l2m" %in% names(g)) g[["l2m"]] else 1, p = if ("p" %in% names(g)) g[["p"]] else NULL, ps = if ("ps" %in% names(g)) g[["ps"]] else 1)
   }))
 }
 
 # AD version of pla_sex() for estimated growth: Linf, k, t0, CV (young) and CV old by sex are (AD) vectors
 # of length ns; z are the standardised group positions, rho = cv_res / cv (within-group share, fixed).
 # Infinite bin limits are replaced by large finite ones (pnorm at Inf has an undefined AD derivative).
-pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau, cv2 = cv, cvp = NULL) {
+pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau, cv2 = cv, cvp = NULL, k2 = NULL, a2 = rep(Inf, length(linf)),
+                   l2m = NULL, p = NULL, ps = rep(1, length(linf))) {
   "c" <- RTMB::ADoverload("c")
   na <- length(ages); ng <- length(z); nl <- length(LB)
   ub <- c(LB[-1], 1e6); lb <- c(-1e6, LB[-1])
   mu <- sd <- NULL
   for (s in seq_along(linf)) {
-    cva <- rep(cv_at_age(ages + tau, linf[s], k[s], t0[s], cv[s], cv2[s], cvp), ng)
+    k2s <- if (is.finite(a2[s])) k2[s] else NULL
+    l2s <- if (is.null(l2m)) linf[s] else linf[s] * l2m[s]; pp <- if (is.null(p)) NULL else p[s]
+    cva <- rep(cv_at_age(ages + tau, linf[s], k[s], t0[s], cv[s], cv2[s], cvp, k2s, a2[s], l2s, pp, ps[s]), ng)
     cvb <- cva * sqrt(max(1 - rho^2, 0))
     linf_g <- linf[s] * (1 + cvb * rep(z, each = na))
-    m <- linf_g * (1 - exp(-k[s] * (rep(ages, ng) + tau - t0[s])))
+    m <- vb_mu(rep(ages, ng) + tau, linf_g, k[s], t0[s], k2s, a2[s], if (is.null(l2m)) linf_g else linf_g * l2m[s], pp, ps[s])
     m <- softfloor(m)                           # smooth floor at ~1e-3
     mu <- if (is.null(mu)) m else c(mu, m)
     sdv <- rho * cva * m
@@ -162,4 +182,23 @@ flacc_growth_pars <- function(linf, k, t0, x = NULL, sex_offset = isTRUE(x$sex_o
   if (so) { ll <- c(ll[1], ll[2] - ll[1]); lk <- c(lk[1], lk[2] - lk[1]) }
   lL1 <- log(vb_t0_to_L1(linf, k, t0, A1)); if (L1_shared) lL1[] <- lL1[1]
   list(log_linf = ll, log_k = lk, t0 = t0, log_L1 = lL1)
+}
+
+
+#' Convert SS3 Richards (Schnute) growth to FLacc's form
+#'
+#' SS3's growth model 2: L(a) = (L1^b + (L2^b - L1^b) (1 - exp(-K (a - A1))) / (1 - exp(-K (A2 - A1))))^(1/b), with L1
+#' and L2 the lengths at ages A1 and A2 (`Growth_Age_for_L1`, `Growth_Age_for_L2`) and b the Richards coefficient.
+#' The same curve in FLacc: L(a) = Linf (1 - s exp(-K (a - t0)))^p with p = 1/b and s = sign(b), i.e. settings
+#' `rp = p` (negative for b < 0) and life-history `linf`, `k`, `t0`. Vectorised (e.g. by sex).
+#' @param L1,L2 lengths at the reference ages A1 and A2.
+#' @param A1,A2 reference ages.
+#' @param K growth coefficient.
+#' @param b Richards coefficient (1 = von Bertalanffy).
+#' @return a data.frame with `linf`, `k`, `t0` and `rp`.
+#' @export
+ss3_richards_to_flacc <- function(L1, L2, A1, A2, K, b) {
+  B <- (L2^b - L1^b) / (1 - exp(-K * (A2 - A1)))
+  Lb <- L1^b + B                                            # Linf^b
+  data.frame(linf = Lb^(1 / b), k = K, t0 = A1 + log(abs(B) / Lb) / K, rp = 1 / b)
 }

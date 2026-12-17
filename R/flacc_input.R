@@ -62,13 +62,25 @@ flacc_input_type <- function(x) {
 #' Fit FLacc to a `flacc_input`
 #' @param inp a [flacc_input()] result.
 #' @param settings settings overriding those of `inp`.
-#' @param ... passed to [fit_flacc()].
+#' @param sel_devs `"estimate"` (default) or `"fixed"`: with an SS3 report as input ([ss3rep_to_flacc()]), fix the
+#'   time-varying selectivity deviations at SS3's estimates (with `sel = "fixed"`: SS3's selectivity in every year,
+#'   the SS3 approximation).
+#' @param ... passed to [fit_flacc()] (`settings` and `sel_devs` are matched by full name only).
 #' @return a `flacc_fit`.
 #' @export
-fit_flacc_input <- function(inp, settings = list(), ...) {
+fit_flacc_input <- function(inp, ..., settings = list(), sel_devs = c("estimate", "fixed")) {
   stopifnot(inherits(inp, "flacc_input"))
-  fit_flacc(inp$data, settings = utils::modifyList(inp$settings %||% list(), settings), sel_fixed = inp$sel_fixed,
-            sel_init = inp$sel_init, ...)
+  sel_devs <- match.arg(sel_devs)
+  st <- utils::modifyList(inp$settings %||% list(), settings)
+  a <- list(...)
+  if (sel_devs == "fixed" && length(inp$sel_devs)) {
+    s <- flacc_setup(inp$data, flacc_settings(st))
+    dv <- unlist(lapply(names(st$sel_tv), function(g) lapply(inp$sel_devs[[g]], as.numeric)))
+    if (length(dv) != s$ntv) stop("SS3 selectivity deviations (", length(dv), ") do not match sel_tv (", s$ntv, ")")
+    a$start <- a$start %||% list(); a$start$sel_dev <- dv   # only the deviations; other start values from fit_flacc() (e.g. settings$dm_lntheta)
+    a$map <- utils::modifyList(a$map %||% list(), list(sel_dev = factor(rep(NA, s$ntv))))
+  }
+  do.call(fit_flacc, c(list(data = inp$data, settings = st, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init), a))
 }
 
 #' @export

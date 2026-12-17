@@ -267,6 +267,18 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   st <- list(sigR = sigrow$INIT %||% 0.6, catch.sd = if (is.finite(catch_se)) catch_se else 0.05,
              obs_model = "mn", ngtg = max(1, ctl$N_platoon %||% 1))
   if ((ctl$N_platoon %||% 1) > 1) note("platoons: ngtg = ", ctl$N_platoon)
+  # F method (SS3 F_Method 2 parameters, 3 hybrid, 4 by fleet): fleets with F as parameters kept, others hybrid
+  fmeth <- ctl$F_Method %||% 2
+  if (fmeth == 3) st$F_method <- "hybrid"
+  if (fmeth %in% c(1, 2)) st$F_method <- "parameter"
+  if (fmeth == 4) {
+    fp <- ctl$F_4_Fleet_Parms
+    pf <- if (is.null(fp) || !nrow(fp)) integer(0) else as.integer(fp[[1]][as.numeric(fp[[3]]) != 99])
+    st$F_method <- "auto"; st$F_param_fleets <- fnames[intersect(pf, fish)]
+    note("F method 4: F as parameters for ", if (length(st$F_param_fleets)) paste(st$F_param_fleets, collapse = ", ") else "no fleet",
+         ", hybrid for the rest")
+  }
+  if (!is.null(ctl$F_iter)) st$hybrid_iter <- max(4L, as.integer(ctl$F_iter) + 2L)
   if (cv_two) { st$cvl_ages <- c(A1, min(A2, dat$Nages)); st$cvl_pattern <- if (cvpat %in% c(1, 3)) "age" else "length" }
   if (h_est) {
     st$est_h <- TRUE; st$h.bounds <- c(max(0.2, hrow$LO), min(1, hrow$HI))

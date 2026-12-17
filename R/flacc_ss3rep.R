@@ -70,7 +70,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
     do.call(rbind, out)
   }
   ld <- do.call(rbind, lapply(seq_along(d$comps), comp_rows))
-  ghost <- if (!is.null(ld) && length(peel_years)) ld[ld$Yr %in% peel_years, ] else ld[0, ]
+  ghost <- if (!is.null(ld) && length(peel_years)) ld[ld$Yr %in% peel_years, ] else if (!is.null(ld)) ld[0, ] else data.frame()
   if (nrow(ghost)) ghost$Fleet <- -ghost$Fleet
   if (!is.null(ld)) ld <- ld[!(ld$Yr %in% peel_years), ]
   # conditional age at length (ALK) and age compositions
@@ -88,19 +88,25 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
     ca <- d$caas[[k]]; ea <- r$Ecaa[[k]]; if (is.null(ea)) return(NULL)
     do.call(rbind, lapply(intersect(c("U", "F", "M"), names(ea)), function(code) {
       o <- ca$obs[, code]; if (sum(o) <= 0) return(NULL); e <- ea[[code]] / sum(ea[[code]])
-      data.frame(Yr = yrs[ca$y], Month = 7, Seas = 1, Fleet = fid(ca$gear), Area = 1, Sexes = if (code == "U") 0 else code, Kind = "AGE",
+      mo <- if (identical(ca$timing$type, "point")) 1 + 12 * ca$timing$tau else 7
+      data.frame(Yr = yrs[ca$y], Month = mo, Seas = 1, Fleet = fid(ca$gear), Area = 1, Sexes = if (code == "U") 0 else code, Kind = "AGE",
                  Part = 0, Ageerr = 1, Sex = if (code == "M") 2 else 1, Lbin_lo = -1, Lbin_hi = -1, Bin = abins,
-                 Obs = o / sum(o), Exp = e, Nsamp_adj = ca$ess, Nsamp_in = ca$ess, Like = 0, Used = "yes")
+                 Obs = o / sum(o), Exp = e, Pearson = (o / sum(o) - e) / sqrt(pmax(e * (1 - e), 1e-12) / ca$ess),
+                 Nsamp_adj = ca$ess, Nsamp_in = ca$ess, Like = 0, Used = "yes",
+                 ghost = isTRUE(ca$ghost) || peeled(yrs[ca$y]))
     }))
   }))
+  # ghost age compositions (peeled years): SS3 ghostagedbase, negative fleet
+  ghost_aged <- if (!is.null(aged) && any(aged$ghost)) { g <- aged[aged$ghost, ]; g$Fleet <- -g$Fleet; g$ghost <- NULL; g } else data.frame()
+  if (!is.null(aged)) { aged <- aged[!aged$ghost, ]; aged$ghost <- NULL }
   # catch, time series
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f)
     data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = 1, Yr = yrs, Seas = 1, Time = yrs + 0.5,
-               Obs = d$C[, f], Exp = r$Cpred[, f], se = fit$settings$catch.sd, F = Fm[, f], Like = 0,
+               Obs = d$C[, f], Exp = r$Cpred[, f], se = flacc_catch_sd(fit$settings$catch.sd, d$fleets)[f], F = Fm[, f], Like = 0,
                ret_bio = r$Cpred[, f], dead_bio = r$Cpred[, f])))
   wt <- r$wt_v %||% s$wt_v
   ts <- data.frame(Area = 1, Yr = c(yrs[1] - 2, yrs[1] - 1, yrs), Era = c("VIRG", "INIT", rep("TIME", ny)), Seas = 1,
-                   Bio_all = c(NA, NA, vapply(r$Nall, function(n) sum(n * wt), 0)), SpawnBio = c(r$SSB0, r$SSB[1], r$SSB),
+                   Bio_all = c(NA, NA, vapply(seq_len(ny), function(y) sum(r$Nall[[y]] * (if (!is.null(r$wt_y)) r$wt_y[y, ] else wt)), 0)), SpawnBio = c(r$SSB0, r$SSB[1], r$SSB),
                    Recruit_0 = c(r$R0, r$R[1], r$R))
   ts$Bio_all[1:2] <- r$SSB0 / max(r$SSB0, 1e-30) * ts$Bio_all[3]
   ra <- row_ages(fit); a1 <- ra >= 1
@@ -160,29 +166,66 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   rownames(dq) <- dq$Label
   # selectivity at length (end year), growth and biology at age, parameters, recruitment deviations
   lmid <- d$Lmid
-  sizeselex <- do.call(rbind, lapply(seq_along(d$gears), function(j) {
+  sel_age <- s$sel_age %||% rep(FALSE, length(d$gears))
+  sizeselex <- do.call(rbind, lapply(which(!sel_age), function(j) {
     yy <- if (!is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]])) seq_len(ny) else c(1, ny)
     do.call(rbind, lapply(rev(yy), function(y) {
       m <- matrix(as.numeric(sel_at(r, j, y)), 1, dimnames = list(NULL, format(lmid, trim = TRUE)))
       data.frame(Factor = "Lsel", Fleet = fid(d$gears[j]), Yr = yrs[y], Sex = 1, Label = paste0(yrs[y], "_", fid(d$gears[j]), "_Lsel"), m, check.names = FALSE)
     }))
   }))
+  # selectivity at age (SS3 ageselex, factors Asel and Asel2): directly for gears with selectivity at age; for
+  # gears at length, the mean vulnerability at age (rows of that age, mid-year length keys)
+  rix <- s$row_age; key5 <- s$key(0.5); P5 <- (r$PL %||% s$P)[[key5]]
+  asel_of <- function(j, y) {
+    if (sel_age[j]) return(as.numeric(sel_at(r, j, y)))
+    v <- as.numeric(P5 %*% sel_at(r, j, y)); as.numeric(tapply(v, rix, mean))
+  }
+  ageselex <- do.call(rbind, lapply(seq_along(d$gears), function(j) {
+    yy <- if (!is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]])) seq_len(ny) else c(1, ny)
+    do.call(rbind, lapply(rev(yy), function(y) {
+      m <- matrix(asel_of(j, y), 1, dimnames = list(NULL, as.character(b$ages)))
+      rbind(data.frame(Factor = "Asel", Fleet = fid(d$gears[j]), Yr = yrs[y], Seas = 1, Sex = 1, Morph = 1,
+                       Label = paste0(yrs[y], "_", fid(d$gears[j]), "Asel"), m, check.names = FALSE),
+            data.frame(Factor = "Asel2", Fleet = fid(d$gears[j]), Yr = yrs[y], Seas = 1, Sex = 1, Morph = 1,
+                       Label = paste0(yrs[y], "_", fid(d$gears[j]), "Asel2"), m, check.names = FALSE))
+    }))
+  }))
+  # empirical weight at age (SS3 wtatage: fleet 0 stock, -2 spawning output, 1.. fleets)
+  wtatage <- NULL
+  if (!is.null(d$wtatage)) {
+    wrow <- function(m, fl) data.frame(year = yrs, seas = 1, sex = 1, bio_pattern = 1, birthseas = 1, fleet = fl, m, check.names = FALSE)
+    wtatage <- rbind(wrow(d$wtatage$spawn, -2), wrow(d$wtatage$stock, 0),
+                     do.call(rbind, lapply(d$fleets, function(f) wrow(d$wtatage$catch[[f]], fid(f)))))
+  }
   sexes <- if (ns == 2) 1:2 else 1
   # growth by sex as fitted (estimated or input), CV young / old
   grw <- function(sx) {
     g0 <- fit$setup$growth0[[sx]]; rv <- function(nm, d) { v <- r[[nm]]; if (length(v) >= sx) as.numeric(v[sx]) else d }
-    list(linf = rv("linf", g0[["linf"]]), k = rv("k", g0[["k"]]), t0 = rv("t0", g0[["t0"]]), cv1 = rv("cvl", g0[["cv"]]),
+    G <- list(linf = rv("linf", g0[["linf"]]), k = rv("k", g0[["k"]]), t0 = rv("t0", g0[["t0"]]), cv1 = rv("cvl", g0[["cv"]]),
          cv2 = rv("cvl2", if ("cv2" %in% names(g0)) g0[["cv2"]] else g0[["cv"]]))
+    # two-phase (k_change) and Richards/Schnute shape as fitted; von Bertalanffy otherwise
+    G$k2 <- if (!is.null(r$k2) && length(r$k2) >= sx) as.numeric(r$k2[sx]) else NULL
+    G$a2 <- if (!is.null(r$a2) && length(r$a2) >= sx) as.numeric(r$a2[sx]) else Inf
+    G$linf2 <- if (!is.null(r$linf2) && length(r$linf2) >= sx) as.numeric(r$linf2[sx]) else G$linf
+    G$p <- if (isTRUE(s$use_rp) && length(r$rp_rep) >= sx) as.numeric(r$rp_rep[sx]) else NULL
+    G$ps <- if (!is.null(G$p)) sign(as.numeric(r$rp_rep[sx])) else 1
+    G$L <- function(a) as.numeric(vb_mu(a, G$linf, G$k, G$t0, G$k2, G$a2, G$linf2, G$p, G$ps))
+    G
   }
   endgrowth <- do.call(rbind, lapply(sexes, function(sx) {
     bs <- if (ns == 2) b$bs[[sx]] else b; G <- grw(sx)
-    La <- G$linf * (1 - exp(-G$k * (b$ages + 0.5 - G$t0))); Lb <- G$linf * (1 - exp(-G$k * (b$ages - G$t0)))
-    cvb <- cv_at_age(b$ages, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp)
-    cvm <- cv_at_age(b$ages + 0.5, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp)
+    wbm <- if (!is.null(r$wt_y)) {          # benchmark weights of the fit (mean over bio.years), by age
+      k <- s$row_sex == sx; mm <- function(v) as.numeric(tapply(as.numeric(v)[k], rix[k], mean))
+      list(wt = mm(r$wt_v), cwt = mm(r$cwt_v), mat = mm(r$mat_v))
+    } else list(wt = bs$wt_a, cwt = bs$cwt_a %||% bs$wt_a, mat = bs$mat_a)
+    La <- G$L(b$ages + 0.5); Lb <- G$L(b$ages)
+    cvb <- cv_at_age(b$ages, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp, G$k2, G$a2, G$linf2, G$p, G$ps)
+    cvm <- cv_at_age(b$ages + 0.5, G$linf, G$k, G$t0, G$cv1, G$cv2, fit$setup$cvp, G$k2, G$a2, G$linf2, G$p, G$ps)
     data.frame(Seas = 1, Morph = sx, Sex = sx, int_Age = b$ages, Real_Age = b$ages + 0.5, Age_Beg = b$ages, Age_Mid = b$ages + 0.5,
                M = bs$M_a %||% rep(b$M %||% NA, length(b$ages)), Len_Beg = Lb, Len_Mid = La,
                SD_Beg = Lb * cvb, SD_Mid = La * cvm,
-               Wt_Beg = bs$wt_a, Wt_Mid = bs$cwt_a %||% bs$wt_a, Len_Mat = 1, Age_Mat = bs$mat_a, `Mat*Fecund` = bs$mat_a * bs$wt_a,
+               Wt_Beg = wbm$wt, Wt_Mid = wbm$cwt, Len_Mat = 1, Age_Mat = wbm$mat, `Mat*Fecund` = wbm$mat * wbm$wt,
                check.names = FALSE)
   }))
   pl <- fit$par %||% fit$obj$env$parList(fit$obj$env$last.par.best); sdp <- if (!is.null(fit$sdrep)) summary(fit$sdrep, "fixed") else NULL
@@ -214,8 +257,8 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   }
   gp <- do.call(rbind, lapply(sexes, function(sx) {
     bs <- if (ns == 2) b$bs[[sx]] else b; G <- grw(sx); A <- fit$setup$cvp$A %||% c(0, max(b$ages))
-    data.frame(Count = 1, Yr = yrs[ny], Sex = sx, Platoon = 1, A1 = A[1], A2 = A[2], L_a_A1 = G$linf * (1 - exp(-G$k * (A[1] - G$t0))),
-               L_a_A2 = G$linf * (1 - exp(-G$k * (A[2] - G$t0))), K = G$k, A_a_L0 = G$t0, Linf = G$linf,
+    data.frame(Count = 1, Yr = yrs[ny], Sex = sx, Platoon = 1, A1 = A[1], A2 = A[2], L_a_A1 = G$L(A[1]),
+               L_a_A2 = G$L(A[2]), K = G$k, A_a_L0 = G$t0, Linf = G$linf,
                CVmin = G$cv1, CVmax = G$cv2,
                natM_amin = NA, natM_max = NA, M_age0 = NA, M_nages = NA, WtLen1 = bs$a %||% NA, WtLen2 = bs$b %||% NA,
                Mat1 = bs$L50 %||% NA, Mat2 = if (!is.null(bs$L50) && !is.null(bs$L95)) -log(19) / (bs$L95 - bs$L50) else NA)
@@ -233,8 +276,9 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
     F_report_basis = "_abs_F;_with_F=Fbar", F_std_basis = "_abs_F", Bratio_label = "B/B_0", SBzero = r$SSB0,
     exploitation = exploitation, equil_yield = equil, Growth_Parameters = gp, recruit = recruit, catage = catage, M_at_age = M_at_age,
     cpue = cpue, lendbase = ld %||% data.frame(), ghostlendbase = ghost, agedbase = aged %||% data.frame(),
-    condbase = cond %||% data.frame(), sizedbase = data.frame(), ghostagedbase = data.frame(), ghostcondbase = data.frame(),
-    catch = catch, timeseries = ts, derived_quants = dq, CoVar = cov_tab, sizeselex = sizeselex, endgrowth = endgrowth,
+    condbase = cond %||% data.frame(), sizedbase = data.frame(), ghostagedbase = ghost_aged, ghostcondbase = data.frame(),
+    catch = catch, timeseries = ts, derived_quants = dq, CoVar = cov_tab, sizeselex = sizeselex %||% data.frame(), endgrowth = endgrowth,
+    ageselex = ageselex, wtatage = wtatage, wtatage_switch = !is.null(wtatage), Empirical_wt_at_age = as.numeric(!is.null(wtatage)),
     parameters = pars, recruitpars = recruitpars, sigma_R_in = r$sigR, SRRtype = if (identical(fit$settings$sr, "hockey")) 8 else 3,
     Length_comp_error_controls = data.frame(Fleet = ft$id, CompError = if (identical(fit$settings$obs_model, "dm")) 1 else 0),
     flacc_refpts = rp, flacc_fbar = fb),
