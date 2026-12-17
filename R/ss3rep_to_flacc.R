@@ -143,7 +143,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   Ls <- as.numeric(names(ss)[lcols])
   linf_ref <- max(rep$Growth_Parameters$Linf)
   binw <- stats::median(diff(rep$lbinspop))
-  sel_tv <- list(); sel_devs <- list(); sel_bnd <- list()
+  sel_tv <- list(); sel_devs <- list(); sel_bnd <- list(); sel_sex <- list()
   for (g in gears) {
     f <- match(g, fnames)
     sa <- ss3_sel_age(rep$parameters, g, f)
@@ -163,7 +163,13 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     if (!is.null(sz)) {
       sel_fun[g] <- sz$sel_fun; sel_ss3[[g]] <- sz$pars; sel_fix[[g]] <- sz$pars[sz$fixed]; sel_src[g] <- "SS3 size parameters"
       if (all(is.finite(unlist(sz$bounds)))) sel_bnd[[g]] <- sz$bounds
-      sel_rmse[g] <- sqrt(mean((sel_flacc(rep$lbinspop + binw / 2, sz$sel_fun, sz$pars)[seq_along(sc)] - sc / max(sc))^2))
+      # SS3 sex offsets of the double normal (male offsets from the female curve, or female offsets from the male one)
+      so <- if (nsex == 2 && sz$sel_fun == "ss3_dnormal") ss3_sel_offsets(rep$parameters, g, f) else NULL
+      if (!is.null(so)) { sel_sex[[g]] <- so
+        note("fleet ", g, ": SS3 ", if (so$sex == "M") "male" else "female", " selectivity offsets (", paste(round(so$off, 3), collapse = ", "), ")") }
+      cf <- sel_flacc(Ls, sz$sel_fun, sz$pars)
+      if (!is.null(so) && so$sex == "F") cf <- so$off[5] * ss3_dnormal(Ls, sz$pars + c(so$off[1], 0, so$off[2], so$off[3], 0, so$off[4]))
+      sel_rmse[g] <- sqrt(mean((cf - sc)^2))   # against SS3's female curve, at SS3's bin midpoints (sizeselex)
       if (length(sz$tv)) { sel_tv[[g]] <- sz$tv; sel_devs[[g]] <- sz$devs }
       next
     }
@@ -180,6 +186,20 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     }
     ac <- agecurve(f)
     if (!is.null(ac) && min(ac[-1]) < 0.99) note("fleet ", g, ": age-based selectivity in SS3 not represented")
+  }
+  # catch fleets without length data whose selectivity mirrors a gear's (SS3 size pattern 5; same curve for both
+  # sexes): their catch is added to that gear's fleet (the same dynamics as two fleets with one selectivity)
+  for (f in fish) {
+    nm <- fnames[f]; if (nm %in% gears) next
+    cf <- function(ff, sx) { d <- ss_all[ss_all$Factor == "Lsel" & ss_all$Fleet == ff & ss_all$Sex == sx & ss_all$Yr <= rep$endyr, ]
+      if (!nrow(d)) NULL else as.numeric(d[which.max(d$Yr), lcols]) }
+    mir <- NA
+    for (g in gears) { ok <- TRUE
+      for (sx in seq_len(nsex)) { a <- cf(f, sx); b <- cf(match(g, fnames), sx); if (is.null(a) || is.null(b) || max(abs(a - b)) > 1e-4) ok <- FALSE }
+      if (ok) { mir <- g; break } }
+    if (is.na(mir)) next
+    catch[[mir]] <- catch[[mir]] + catch[[nm]]; catch <- catch[setdiff(names(catch), nm)]; fish <- setdiff(fish, f)
+    note("fleet ", nm, ": no length data, selectivity mirrors ", mir, " (SS3 pattern 5): catch added to ", mir)
   }
   # indices
   cp <- rep$cpue; indices <- list(); index.sel <- c(); index.units <- c(); index.time <- c()
@@ -299,7 +319,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   # SE of their discard data
   csd <- vapply(fish, function(f) {
     d <- rep$catch[rep$catch$Fleet == f & rep$catch$Yr %in% years, ]
-    if (any(d$Like == "BYCATCH")) {
+    if (isTRUE(any(d$Like == "BYCATCH", na.rm = TRUE))) {
       # SS3 discard SD is in catch units (CV x observation): median CV
       dd <- rep$discard; dd <- if (!is.null(dd) && nrow(dd)) dd[dd$Fleet == f & dd$Obs > 0, ] else NULL
       sc <- if (!is.null(dd) && nrow(dd)) intersect(c("Std_use", "Std_in"), names(dd)) else character(0)
@@ -314,6 +334,25 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   st <- list(sigR = sigR, catch.sd = if (length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE)
   if (length(sel_tv)) st$sel_tv <- sel_tv
+  if (length(sel_sex)) st$sel_sex <- sel_sex
+  # settlement after January (SS3 Settle_Month)
+  rd <- rep$recruitment_dist$recruit_dist
+  if (is.data.frame(rd) && "Settle_Month" %in% names(rd) && nrow(rd)) {
+    sm <- suppressWarnings(as.numeric(as.character(rd$Settle_Month)))
+    w <- rowSums(rd[, grep("^recr_dist", names(rd)), drop = FALSE], na.rm = TRUE)
+    sm <- sm[if (any(w > 0)) which.max(w) else 1]
+    if (is.finite(sm) && sm > 1) { st$settle <- (sm - 1) / 12; note("settlement in month ", sm, ": settle = ", round(st$settle, 3), " (age-0 M and F scaled by 1 - settle)") }
+  }
+  # recruitment offset of the initial equilibrium (SS3 SR_regime block in a year before the first model year)
+  ir <- grep("^SR_regime_BLK[0-9]+(add|repl|mult)_[0-9]+$", p$Label)
+  ir <- ir[as.numeric(sub(".*_", "", p$Label[ir])) < years[1]]
+  if (length(ir)) { ir <- ir[1]
+    # fixed at SS3's estimate: SS3 pins it with the initial equilibrium catch, which FLacc does not fit (its initial
+    # F is fixed at SS3's); est = TRUE in settings frees it (normal prior)
+    psd <- suppressWarnings(as.numeric(p$Pr_SD[ir])); pm <- suppressWarnings(as.numeric(p$Prior[ir]))
+    st$init_regime <- list(start = p$Value[ir], est = FALSE, prior = if (is.finite(pm)) pm else 0, sd = if (is.finite(psd) && psd > 0) psd else 1)
+    note("initial equilibrium at SS3's recruitment regime offset ", round(p$Value[ir], 3), " (fixed, as the initial F)")
+  }
   # Dirichlet-multinomial as in SS3: ln(theta) by fleet from the composition fit summaries (err_method 1 linear, 2 saturating)
   if (comp_error == "dm") {
     dmt <- do.call(rbind, lapply(c("Length_Comp_Fit_Summary", "Age_Comp_Fit_Summary"), function(k) {
@@ -507,4 +546,16 @@ ss3_sel_age <- function(p, g, f, what = c("age", "size")) {
   }
   list(sel_fun = fun, pars = pars, fixed = stats::setNames(fixed, names(pars)), tv = tv, devs = devs,
        bounds = list(lo = p$Min[r], hi = p$Max[r]))
+}
+
+# SS3 sex offsets of the double normal for gear g (fleet f): SzSel_Male_* (male offsets from the female curve) or
+# SzSel_Fem_* (female offsets from the male curve): peak, ascend, descend, final, scale
+ss3_sel_offsets <- function(p, g, f) {
+  for (sx in c("Male", "Fem")) {
+    labs <- paste0("SzSel_", sx, "_", c("Peak", "Ascend", "Descend", "Final", "Scale"), "_", g, "(", f, ")")
+    r <- match(labs, p$Label)
+    if (all(!is.na(r))) return(list(sex = if (sx == "Male") "M" else "F", off = p$Value[r], fixed = is.na(p$Phase[r]) | p$Phase[r] < 0,
+                                    lo = p$Min[r], hi = p$Max[r]))
+  }
+  NULL
 }

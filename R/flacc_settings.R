@@ -135,6 +135,20 @@
 #'   scale. Default mean 0.2 / h, from `h.prior` or the life-history h, so one steepness prior
 #'   serves both curves; without a CV the logit SD is 1.4.
 #'
+#' **Settlement and the initial state**
+#' * `settle` (0): time of settlement as a fraction of the year (SS3 (Settle_Month - 1) / 12). Age-0 fish are in the
+#'   stock after settlement only: their M and F are scaled by 1 - settle (dynamics, equilibria, reference points).
+#' * `init_regime` (NULL): recruitment offset of the initial equilibrium (SS3 SR_regime block before the first year),
+#'   `list(start = , est = TRUE, prior = 0, sd = )`: the initial numbers are multiplied by exp(offset), with a normal
+#'   prior on the offset.
+#'
+#' **Selectivity by sex**
+#' * `sel_sex` (NULL): sex offsets of the SS3 double normal (`ss3_dnormal`, `ss3_dnormal_age`) by gear, as SS3's male
+#'   (or female) selectivity offsets: `list(<gear> = list(sex = "M", off = c(peak, ascend, descend, final, scale),
+#'   fixed = , lo = , hi = ))`. The offset sex's curve has the gear's parameters plus the offsets on peak, ascending
+#'   and descending width and final, times the apical scale; the other sex has the gear's curve. Offsets are estimated
+#'   unless `fixed`. Set by [ss3rep_to_flacc()] from SS3's `SzSel_Male_*` / `SzSel_Fem_*` parameters.
+#'
 #' **Steepness**
 #' * `est_h` (FALSE): estimate Beverton-Holt steepness. As in FLSRTMB (`srrTMB(s.est = TRUE)`), h is
 #'   estimated on a bounded logit, h = lo + (hi - lo) plogis(theta), which keeps it inside
@@ -223,7 +237,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, settle = NULL, init_regime = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

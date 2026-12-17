@@ -89,11 +89,11 @@ ss3_rw <- function(x, p) {
   s
 }
 
-# SS3 double normal with joiners (size pattern 24 / age pattern 20), as r4ss doubleNorm24.fn(); x the length bins
-# (or ages), first = x[1]; AD-safe (abs, exp; the -999 switches of start / end by a smooth step).
+# SS3 double normal with joiners (size pattern 24 / age pattern 20), as r4ss doubleNorm24.fn(); x the length-bin
+# midpoints (as SS3 evaluates and reports size selectivity, sizeselex) or ages, first = x[1], last = x[n]; AD-safe (abs, exp; the -999 switches of start / end by a smooth step).
 ss3_dnormal <- function(x, p) {
   peak <- p[1]; upsel <- exp(p[3]); dnsel <- exp(p[4])
-  bw <- x[2] - x[1]; xl <- x[length(x)]
+  bw <- stats::median(diff(x)); xl <- x[length(x)]   # SS3: the regular bin width (a wider first bin does not count)
   peak2 <- peak + bw + (0.99 * xl - peak - bw) / (1 + exp(-p[2]))
   point1 <- 1 / (1 + exp(-p[5])); point2 <- 1 / (1 + exp(-p[6]))
   t1min <- exp(-(x[1] - peak)^2 / upsel); t2min <- exp(-(xl - peak2)^2 / dnsel)
