@@ -44,7 +44,7 @@
 #'   off, as in SS3.
 #' * `ss3_rw_age` (P1, ..., one per age 0:tmax): age pattern 17, the random walk over ages. The log selectivity is the
 #'   cumulative sum of the parameters (each the change from the previous age), scaled to a maximum of 1; -999 keeps the
-#'   previous age's value, and -1000 as the first parameter sets the selectivity at age 0 to zero, as in SS3.
+#'   previous age's value, and -1000 sets the selectivity at that age to zero (any age, as in SS3).
 #' @export
 sel_functions <- function() {
   data.frame(
@@ -73,20 +73,19 @@ sel_ss3_names$ss3_logistic_age <- sel_ss3_names$ss3_logistic; sel_ss3_names$ss3_
 sel_par_names <- function(sel_fun, n = NULL) if (sel_fun == "ss3_rw_age") paste0("P", seq_len(n)) else sel_ss3_names[[sel_fun]]
 
 # SS3 age pattern 17, random walk over ages: log selectivity = cumulative sum of the parameters, max 1; -999 = no
-# change from the previous age, first parameter -1000 = zero at age 0. AD-safe (smooth switches and maximum).
+# change from the previous age, -1000 = zero at that age. AD-safe (smooth switches and maximum).
 ss3_rw <- function(x, p) {
   n <- length(p)
   if (length(x) != n) stop("ss3_rw_age: one parameter per age (", length(x), " ages, ", n, " parameters)")
   u <- ad_step(-(p + 998.5))            # 1 for -999 or less: no change
-  z0 <- ad_step(-(p[1] + 999.5))        # 1 for a first parameter of -1000: zero at age 0
+  z <- ad_step(-(p + 999.5))            # 1 for -1000: selectivity zero at that age (SS3: any age)
   l <- p * 0; acc <- 0
   for (i in seq_len(n)) { acc <- acc + p[i] * (1 - u[i]); l[i] <- acc }
-  l[1] <- l[1] - 1000 * z0
+  l <- l - 1000 * z                     # zeroed ages do not count in the maximum
   # smooth maximum of l (log-sum-exp in passes of increasing sharpness, none over- or underflows)
   m <- l[n]; for (k in c(1, 20, 1000, 1e4)) m <- m + log(sum(exp(k * (l - m)))) / k
   s <- exp(l - m)
-  s[1] <- s[1] * (1 - z0)
-  s
+  s * (1 - z)
 }
 
 # SS3 double normal with joiners (size pattern 24 / age pattern 20), as r4ss doubleNorm24.fn(); x the length-bin

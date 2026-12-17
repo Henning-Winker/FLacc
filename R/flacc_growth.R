@@ -81,10 +81,22 @@ vb_mu <- function(a, linf, k, t0, k2 = NULL, a2 = Inf, linf2 = linf, p = NULL, p
 # Probability of length (bins with lower bounds LB; first open below, last open above) at age
 # a + tau for each growth group: matrix [(age, group), length], ages fastest. With cv2 and cvp, the CV
 # changes with age (cv_at_age()); the growth-group split (between / within) keeps its proportions.
-pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, k2 = NULL, a2 = Inf, l2m = 1, p = NULL, ps = 1) {
+pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, k2 = NULL, a2 = Inf, l2m = 1, p = NULL, ps = 1,
+                       laa = NULL) {
   na <- length(ages); nl <- length(LB)
   out <- matrix(0, na * gtg$n, nl)
   ub <- c(LB[-1], Inf); lb <- c(-Inf, LB[-1])
+  if (!is.null(laa)) {
+    # empirical growth (e.g. SS3's mean length and SD at age at the start and middle of the year): linear in time
+    # through (a, beg[a]), (a + 0.5, mid[a]), (a + 1, beg[a + 1]); one growth group
+    if (gtg$n > 1) stop("growth given as length at age (laa) needs one growth group (ngtg = 1)")
+    nx <- function(v) c(v[-1], v[na] + (v[na] - v[max(na - 1, 1)]))      # start of the next age (plus group: extrapolated)
+    lin <- function(b, m, n1) if (tau <= 0.5) b + (m - b) * tau / 0.5 else m + (n1 - m) * (tau - 0.5) / 0.5
+    mu <- pmax(lin(laa$beg, laa$mid, pmin(nx(laa$beg), pmax(laa$mid, nx(laa$beg)))), 1e-3)
+    sd <- pmax(lin(laa$sd_beg, laa$sd_mid, nx(laa$sd_beg)), 1e-4)
+    out[] <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
+    return(out)
+  }
   f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp, k2, a2, linf * l2m, p, ps) / gtg$cv
   for (g in seq_len(gtg$n)) {
     linf_g <- linf * (1 + gtg$cv_between * f * gtg$z[g])
@@ -104,7 +116,8 @@ pla_sex <- function(LB, ages, gtgs, growth, tau, cvp = NULL) {
     pla_matrix(LB, ages, gtgs[[s]], g[["linf"]], g[["k"]], g[["t0"]], tau,
                cv2 = if ("cv2" %in% names(g)) g[["cv2"]] else NULL, cvp = cvp,
                k2 = if ("k2" %in% names(g)) g[["k2"]] else NULL, a2 = if ("a2" %in% names(g)) g[["a2"]] else Inf,
-               l2m = if ("l2m" %in% names(g)) g[["l2m"]] else 1, p = if ("p" %in% names(g)) g[["p"]] else NULL, ps = if ("ps" %in% names(g)) g[["ps"]] else 1)
+               l2m = if ("l2m" %in% names(g)) g[["l2m"]] else 1, p = if ("p" %in% names(g)) g[["p"]] else NULL, ps = if ("ps" %in% names(g)) g[["ps"]] else 1,
+               laa = attr(g, "laa"))
   }))
 }
 

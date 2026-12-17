@@ -157,7 +157,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   if (!is.null(rp)) {
     tb <- attr(rp, "table"); fbu <- function(q) { v <- tb$Fbar[tb$quantity == q]; if (length(v)) v else NA_real_ }
     pbs <- flacc_prbrp(fit, Fseq = c(0, rp[["Fspr"]]))
-    sspr <- eq_recruit(pbs$SBPR[2], fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1) * pbs$SBPR[2]
+    sspr <- eq_recruit(pbs$SBPR[2], fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1, fit$settings$sr.zfrac, fit$settings$sr.beta) * pbs$SBPR[2]
     dq <- rbind(dq, data.frame(Label = c("SSB_unfished", "Recr_unfished", "Recr_Virgin", "SSB_MSY", "Dead_Catch_MSY", "annF_MSY", "SPR_MSY",
                                          "SSB_Btgt", "annF_Btgt", "SSB_SPR", "annF_SPR"),
                                Value = c(r$SSB0, r$R0, r$R0, rp[["SSBmsy"]], rp[["MSY"]], fbu("Fmsy"), rp[["SPRmsy"]],
@@ -250,7 +250,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
   equil <- NULL
   if (!is.null(rp)) {
     pb <- flacc_prbrp(fit, Fseq = seq(0, max(3 * rp[["Fmsy"]], rp[["Fcrash"]] %||% 0, na.rm = TRUE), length.out = 201))
-    Req <- eq_recruit(pb$SBPR, fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1)
+    Req <- eq_recruit(pb$SBPR, fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1, fit$settings$sr.zfrac, fit$settings$sr.beta)
     ratio <- fbu("Fmsy") / rp[["Fmsy"]]
     equil <- data.frame(SPRloop = 0, Iter = seq_along(pb$Fseq), F_report = pb$Fseq * ratio, F_std = pb$Fseq * ratio,
                         SPR = pb$SBPR / pb$spr0, SSB = Req * pb$SBPR, Tot_Catch = Req * pb$YPR, Recruits = Req)

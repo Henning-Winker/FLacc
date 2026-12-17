@@ -65,7 +65,8 @@ flacc_input_type <- function(x) {
 #' @param sel_devs `"estimate"` (default) or `"fixed"`: with an SS3 report as input ([ss3rep_to_flacc()]), fix the
 #'   time-varying selectivity deviations at SS3's estimates (with `sel = "fixed"`: SS3's selectivity in every year,
 #'   the SS3 approximation).
-#' @param ... passed to [fit_flacc()] (`settings` and `sel_devs` are matched by full name only).
+#' @param ... passed to [fit_flacc()] (`settings` and `sel_devs` are matched by full name only). Inputs from an SS3 report
+#'   carry SS3's R0, recruitment deviations and steepness as start values; `ss3_start = FALSE` starts from FLacc's defaults.
 #' @return a `flacc_fit`.
 #' @export
 fit_flacc_input <- function(inp, ..., settings = list(), sel_devs = c("estimate", "fixed")) {
@@ -73,11 +74,14 @@ fit_flacc_input <- function(inp, ..., settings = list(), sel_devs = c("estimate"
   sel_devs <- match.arg(sel_devs)
   st <- utils::modifyList(inp$settings %||% list(), settings)
   a <- list(...)
+  # start values carried by the input (SS3's estimates of R0 and the deviations), under any given start values
+  if (length(inp$start) && !isFALSE(a$ss3_start)) a$start <- utils::modifyList(inp$start, a$start %||% list())
+  a$ss3_start <- NULL
   if (sel_devs == "fixed" && length(inp$sel_devs)) {
     s <- flacc_setup(inp$data, flacc_settings(st))
     dv <- unlist(lapply(names(st$sel_tv), function(g) lapply(inp$sel_devs[[g]], as.numeric)))
     if (length(dv) != s$ntv) stop("SS3 selectivity deviations (", length(dv), ") do not match sel_tv (", s$ntv, ")")
-    a$start <- a$start %||% list(); a$start$sel_dev <- dv   # only the deviations; other start values from fit_flacc() (e.g. settings$dm_lntheta)
+    a$start <- a$start %||% list(); a$start$sel_dev <- dv   # the deviations; other start values from fit_flacc() (e.g. settings$dm_lntheta)
     a$map <- utils::modifyList(a$map %||% list(), list(sel_dev = factor(rep(NA, s$ntv))))
   }
   do.call(fit_flacc, c(list(data = inp$data, settings = st, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init), a))

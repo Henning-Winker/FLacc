@@ -38,7 +38,16 @@
 #'   or the last years) are better left out or kept short.
 #' * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
 #'   deviations), for a first year that is not in equilibrium.
-#' * `bias_adj`: SS3 bias-adjustment ramp `c(last_early_yr_nobias_adj, first_yr_fullbias_adj,
+#' * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
+#'   `h.prior = c(mean, SD)` on `h.bounds`.
+#' * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
+#' * `rec_main` (NULL): first and last year of the main recruitment deviations, the years `rec_sum0` applies to
+#'   (SS3 main period; default all deviation years).
+#' * `add_to_comp` (NULL): SS3 addtocomp, the constant added to observed and expected proportions of length and age
+#'   compositions before the likelihood: `list(len = c(<gear> = 0.001), age = c(<gear> = 0.001))` (or one value).
+#' * `bias_adj_init` (NULL): bias adjustment of the initial-age deviations by age 1, 2, ... (SS3: 0 before the first
+#'   year); default that of the first year.
+#' * `bias_adj`: a named vector by year (the bias adjustment of each year), or the SS3 bias-adjustment ramp `c(last_early_yr_nobias_adj, first_yr_fullbias_adj,
 #'   last_yr_fullbias_adj, first_recent_yr_nobias_adj, max_bias_adj)` (Methot and Taylor 2011): the
 #'   lognormal correction exp(dev - b_y sigR^2 / 2) uses b_y from the ramp; default `NULL` = full
 #'   correction in all years. See [flacc_biasramp()] for a ramp suggested by a fit.
@@ -125,7 +134,8 @@
 #' * `lambda.alk` (1): weight of the age-length likelihood.
 #'
 #' **Stock-recruitment**
-#' * `sr` ("bevholt"): "bevholt" (steepness h) or "hockey", a smoothed hockey stick (Mesnil &
+#' * `sr` ("bevholt"): "bevholt" (steepness h), "survival" (SS3's survival-based curve, SRR type 7, for low-fecundity
+#'   stocks such as sharks; `sr.zfrac` and `sr.beta` fixed), or "hockey", a smoothed hockey stick (Mesnil &
 #'   Rochet 2010) with the breakpoint at `bp` x SSB0, scaled so that R(SSB0) = R0; `hs.gamma` (0.1)
 #'   sets the smoothing as a fraction of the breakpoint. Its equivalent steepness R(0.2 SSB0)/R0
 #'   = min(1, 0.2 / bp) is reported as `h_eq`.
@@ -146,6 +156,10 @@
 #' **Settlement and the initial state**
 #' * `settle` (0): time of settlement as a fraction of the year (SS3 (Settle_Month - 1) / 12). Age-0 fish are in the
 #'   stock after settlement only: their M and F are scaled by 1 - settle (dynamics, equilibria, reference points).
+#' * `catch_wt` (`"age"`): catch weight at age. `"age"`: each row's mean weight at mid-year; `"selected"`: the mean weight
+#'   of the fish each fleet selects, from selectivity at length and weight at length through the mid-year length key (as
+#'   SS3); fleets with selectivity at age, empirical weight at age and explicit seasons keep the mean weight. Reference
+#'   points and forecasts use the catch-weighted mean over the fleets and the benchmark years.
 #' * `init_regime` (NULL): recruitment offset of the initial equilibrium (SS3 SR_regime block before the first year),
 #'   `list(start = , est = TRUE, prior = 0, sd = )`: the initial numbers are multiplied by exp(offset), with a normal
 #'   prior on the offset.
@@ -188,7 +202,8 @@
 #'     SS3's peak), else on the packed scale;
 #'   - `link`: SS3 dev_link. 3 = random walk, P(y) = P(y - 1) + dev(y) se from the first year;
 #'     23 = the same, keeping the last value after the last year (SS3 21-25). Deviations are N(0, 1)
-#'     (SS3 dev_PH > 0, dev_autocorr 0). Only the random walk is implemented.
+#'     (SS3 dev_PH > 0, dev_autocorr 0). 2 (or 22) = additive, P(y) = P + dev(y) se in the deviation years only
+#'     (SS3 _DEVadd_; 1, multiplicative, is read as additive on the parameter's scale).
 #'   E.g. the SS3 hake OTB peak: `list(OTB = list(par = 1, years = c(2002, 2024), se = 1.5, link = 23))`.
 #'   Several parameters of one gear: an unnamed list of specs, e.g. a block from 2013 on all three parameters of a
 #'   double normal: `list(net = lapply(1:3, function(k) list(par = k, years = c(2013, 2013), se = 5, link = 23)))`.
@@ -245,8 +260,8 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
-            sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
+            nseason = 1, season_F = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
             F_method = "auto", F_param_fleets = NULL, hybrid_iter = 6, comp_nodes = NULL)
@@ -261,7 +276,8 @@ flacc_settings <- function(...) {
   s$init <- match.arg(s$init, c("unfished", "F"))
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
-  s$sr <- match.arg(s$sr, c("bevholt", "hockey"))
+  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival"))
+  if (s$sr == "survival" && (is.null(s$sr.zfrac) || is.null(s$sr.beta))) stop("sr = 'survival' needs sr.zfrac and sr.beta")
   s$cvl_pattern <- match.arg(s$cvl_pattern, c("length", "age"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)

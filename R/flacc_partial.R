@@ -185,7 +185,7 @@ plot_partial_impact <- function(x, refpts = NULL) {
 flacc_eqcurves <- function(fit, pmsy = 0.95, bref = c(0.3, 0.35, 0.4), nyears = 3, select = c(0.35, 0.3)) {
   r <- flacc_full_report(fit); yrs <- fit$data$years
   d <- fwd_draw(fit, r, utils::tail(yrs, nyears), yrs, NULL, (flacc_obj(fit))$obj$env$parList(fit$opt$par)$rdev)
-  eq <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma)
+  eq <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta)
     c(F = F, SSB = R * e[["SBPR"]], Y = R * e[["YPR"]], R = R) }
   Fmax <- 0.05; while (Fmax < 20 && eq(Fmax)[["SSB"]] > 0.005 * d$S0e) Fmax <- Fmax * 1.5
   cv <- as.data.frame(t(vapply(seq(0, Fmax, length.out = 400), eq, numeric(4))))

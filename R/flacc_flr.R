@@ -79,9 +79,10 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
     if (nse == 1 || !seasons) {
       N <- as.numeric(r$Nall[[y]]); Z <- as.numeric(r$Zall[[y]])
       wty <- wt; maty <- mat
-      if (nse == 1 && !is.null(r$wt_y)) {
-        # empirical weight at age: the year's stock weight, spawning output and catch weight by fleet
-        wty <- as.numeric(r$wt_y[y, ]); maty <- ifelse(wty > 0, as.numeric(r$fec_y[y, ]) / wty, 0)
+      if (nse == 1 && !is.null(r$cwt_y)) {
+        # empirical weight at age: the year's stock weight, spawning output and catch weight by fleet (or the
+        # selected catch weight by fleet, settings$catch_wt = "selected")
+        if (!is.null(r$wt_y)) { wty <- as.numeric(r$wt_y[y, ]); maty <- ifelse(wty > 0, as.numeric(r$fec_y[y, ]) / wty, 0) }
         CN <- (Z - M) / Z * N * (1 - exp(-Z))
         CB <- Reduce(`+`, lapply(seq_along(r$cwt_y), function(f)
           as.numeric(r$Fyear[y, f] * vz_at(r, f, y)) / Z * N * (1 - exp(-Z)) * as.numeric(r$cwt_y[[f]][y, ])))
