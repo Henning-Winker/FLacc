@@ -52,6 +52,8 @@ flacc_fast_args <- function(a, fast) {
 # fit_flacc with the fast stage first; if the largest gradient is still above gtol, finish with the normal settings
 # from the fast estimates (internal)
 flacc_fit_fast <- function(args, fast = FALSE, gtol = 0.1) {
+  # refits of fits made before F_method existed keep F as parameters (same parameters as the full fit)
+  if (!is.null(args$settings) && is.null(args$settings$F_method)) args$settings$F_method <- "parameter"
   if (!isTRUE(fast)) return(do.call(fit_flacc, args))
   f <- tryCatch(do.call(fit_flacc, flacc_fast_args(args, TRUE)), error = function(e) NULL)
   g <- if (is.null(f)) Inf else f$maxgrad_free %||% f$maxgrad

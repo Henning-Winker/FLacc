@@ -181,6 +181,22 @@
 #' * `spr_ref` (40): SPR reference (%), as FLicc.
 #' * `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`).
 #'
+#' * `freeze_growth` (TRUE): when no growth parameter is estimated (including a fixed Richards/Schnute shape or
+#'   two-phase growth), the length keys and biology at length are computed once before fitting instead of inside
+#'   the likelihood at every evaluation (same results). FALSE keeps them in the tape.
+#' * `F_method` ("auto"): how fishing mortality is found, as SS3's F_Method. "parameter": a log F by fleet and year,
+#'   fitted to the catch (likelihood with `catch.sd`). "hybrid": F of each fleet and year solved from its catch inside
+#'   the model (Pope start, then `hybrid_iter` steps on the Baranov equation), no F parameters; much faster when catches
+#'   are taken as exact. "auto": the fleets in `F_param_fleets` (set from SS3 F_Method 4 by the converters) as
+#'   parameters, the others hybrid; without that list, the fleet with the largest catch as parameters and the others
+#'   hybrid when `catch.sd` <= 0.1 (with every fleet hybrid, the hake base did not converge). Fits made before this
+#'   setting existed used "parameter" throughout. Or a named vector by fleet
+#'   (`c(OTB = "parameter", LLS = "hybrid")`, unnamed fleets as parameters). Hybrid needs annual dynamics.
+#' * `comp_nodes` (NULL): within-year nodes of compositions sampled through the year (timing "continuous"); NULL keeps
+#'   the data's (12). With `znodes` set to the same number (e.g. 4, quarterly), each evaluation is cheaper.
+#' * `precondition` (TRUE): scale the parameters for the optimiser by the square root of the diagonal of the Hessian
+#'   at the start values (one Hessian before the search); fewer quasi-Newton iterations when parameters differ much
+#'   in curvature (hake base: 295 instead of over 20,000 iterations, same optimum).
 #' @param ... settings to change.
 #' @return a list.
 #' @export
@@ -199,7 +215,8 @@ flacc_settings <- function(...) {
             nseason = 1, season_F = NULL, sel_prior = NULL, sel_tv = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
-            spr_ref = 40, znodes = 12)
+            spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
+            F_method = "auto", F_param_fleets = NULL, hybrid_iter = 6, comp_nodes = NULL)
   u <- list(...)
   if (length(u) == 1 && is.list(u[[1]]) && is.null(names(u))) u <- u[[1]]
   bad <- setdiff(names(u), names(d))

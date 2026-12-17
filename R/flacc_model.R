@@ -250,7 +250,7 @@ flacc_setup <- function(data, settings) {
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age,
        ind = ind, Asex = Asex, sexes = sx_names,
-       fleet_gear = match(data$fleets, data$gears),
+       fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
        Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
        AE = data$ageing_error,
        sets.q = sets.q, sets.var = sets.var, nq = max(c(0, sets.q)), nv = max(c(0, sets.var)))
@@ -300,6 +300,88 @@ comp_nll <- function(o, p, n, settings, log_dm) {
   if (settings$obs_model == "mn") return(-sum(o * log(p)))
   a0 <- if (settings$dm_theta == "linear") exp(log_dm) * n else exp(log_dm)
   -(lgamma(a0) - lgamma(n + a0) + sum(lgamma(o + a0 * p) - lgamma(a0 * p)))
+}
+
+# Growth fixed (no growth parameter estimated, including Richards/Schnute shape and two-phase growth): compute the
+# length keys and the biology at length once from the parameter values, so the tape does not rebuild them at every
+# evaluation (about twice as fast). Same formulas as the in-tape branch of flacc_objective().
+# F method by fleet (SS3 F_Method 2 / 3 / 4): TRUE = hybrid (F solved from the catch inside the model), FALSE = F as a
+# parameter. settings$F_method: "parameter", "hybrid", "auto" (default) or a named vector by fleet. "auto": the fleet
+# split read from SS3 (settings$F_param_fleets, set by the SS3 converters) if given; otherwise the fleet with the
+# largest catch as parameters and the others hybrid, except fleets whose catch SD is above 0.1 (not meant to be exact). Hybrid needs annual dynamics (no seasons).
+flacc_F_method <- function(data, settings) {
+  fl <- data$fleets; fm <- settings$F_method %||% "auto"; nse <- as.integer(settings$nseason %||% 1)
+  out <- if (length(fm) > 1 || (!is.null(names(fm)) && length(fm) == 1 && names(fm) %in% fl)) {
+    v <- rep("parameter", length(fl)); names(v) <- fl
+    v[intersect(names(fm), fl)] <- fm[intersect(names(fm), fl)]; v == "hybrid"
+  } else switch(fm,
+    parameter = rep(FALSE, length(fl)),
+    hybrid = rep(TRUE, length(fl)),
+    auto = {
+      if (!is.null(settings$F_param_fleets)) !(fl %in% settings$F_param_fleets)
+      else {
+        # the fleet with the largest catch keeps F as parameters (SS3: high-F fleets do better as parameters; with
+        # every fleet hybrid the hake base did not converge), the others are hybrid if their catch is taken as exact
+        csd <- settings$catch.sd; h <- if (length(csd) == length(fl)) csd <= 0.1 else rep(csd[1] <= 0.1, length(fl))
+        h[which.max(colSums(data$C))] <- FALSE
+        h
+      }
+    },
+    stop("F_method: 'parameter', 'hybrid', 'auto' or a named vector by fleet"))
+  if (nse > 1 && any(out)) { warning("hybrid F needs annual dynamics: F as parameters with seasons", call. = FALSE); out[] <- FALSE }
+  stats::setNames(out, fl)
+}
+
+# Hybrid F (SS3 F_Method 3): F of the hybrid fleets solved from their catch in year y. Start from Pope's
+# approximation (catch / exploitable biomass at mid-year after half of M), then fixed-point steps
+# F <- F x C / C(F) on the Baranov catch equation, with the parameter fleets' F held at their values; a fixed number
+# of steps keeps it differentiable. F is capped smoothly at 10.
+hybrid_F <- function(Fy, N, M, vz, cwt, Cobs, hyb, niter = 6) {
+  "[<-" <- RTMB::ADoverload("[<-"); "c" <- RTMB::ADoverload("c")
+  nf <- length(vz); Nm <- N * exp(-0.5 * M)
+  cap <- function(x) 10 - softfloor(10 - x, 0, 1e-3) + 0 * x
+  for (f in which(hyb & Cobs <= 0)) Fy[f] <- 0 * Fy[f]          # no catch: no F
+  hc <- which(hyb & Cobs > 0)
+  for (f in hc) {
+    B <- sum(vz[[f]] * cwt * Nm)
+    Fy[f] <- cap(log(1 + Cobs[f] / B))                          # Pope-type start
+  }
+  for (it in seq_len(niter)) {
+    Z <- M; for (f in seq_len(nf)) Z <- Z + Fy[f] * vz[[f]]
+    surv <- N * (1 - exp(-Z)) / Z
+    for (f in hc) {
+      Cf <- Fy[f] * sum(vz[[f]] * surv * cwt)
+      Fy[f] <- cap(Fy[f] * Cobs[f] / (Cf + 1e-12))
+    }
+  }
+  Fy
+}
+
+# within-year sampling nodes of compositions taken through the year ("continuous" timing): fewer nodes (e.g. 4,
+# quarterly) make each evaluation cheaper; point timings (surveys) are kept
+flacc_comp_nodes <- function(data, nodes) {
+  re <- function(x) { if (identical(x$timing$type, "continuous")) x$timing <- flacc_timing("continuous", nodes); x }
+  for (k in c("comps", "alks", "caas")) if (!is.null(data[[k]])) data[[k]] <- lapply(data[[k]], re)
+  data
+}
+
+flacc_precompute_growth <- function(s, data, par) {
+  ns <- s$ns
+  if (s$sex_offset) { linf <- exp(par$log_linf[1] + c(0, par$log_linf[2])); k <- exp(par$log_k[1] + c(0, par$log_k[2])) }
+  else { linf <- exp(par$log_linf); k <- exp(par$log_k) }
+  t0 <- par$t0
+  if (s$gp_L1) { L1 <- exp(par$log_L1); if (s$L1_shared) L1 <- L1[rep(1, ns)]; t0 <- s$A1 + log(1 - L1 / linf) / k }
+  k2 <- k * exp(par$log_kmult); l2m <- exp(par$log_l2mult) + 0 * k
+  rp <- if (s$use_rp) s$rp_sign * exp(par$log_rp) else NULL
+  cvl <- exp(par$log_cvl); cvl2 <- if (s$two_cv) exp(par$log_cvl2) else cvl
+  PL <- stats::setNames(lapply(s$taus, function(t)
+    pla_ad(data$LB, data$biol$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m, rp, s$rp_sign)), s$key(s$taus))
+  PL <- lapply(PL, function(m) matrix(as.numeric(m), nrow(m), ncol(m)))
+  bio <- s$bio_rows(PL[[s$key(0)]], PL[[s$key(0.5)]])
+  s$P <- PL; s$tP <- lapply(PL, t)
+  s$wt_v <- as.numeric(bio$wt); s$cwt_v <- as.numeric(bio$cwt); s$mat_v <- as.numeric(bio$mat)
+  s$est_growth <- FALSE; s$growth_frozen <- TRUE
+  s
 }
 
 flacc_objective <- function(data, settings, s) {
@@ -451,7 +533,9 @@ flacc_objective <- function(data, settings, s) {
       }
       SSB[y] <- sum(N * wt_v * mat_v); R[y] <- sum(N[s$age0])
       if (nse == 1) {
-        Fy <- exp(log_F[y, ]); Ftot[y] <- sum(Fy)
+        Fy <- exp(log_F[y, ])
+        if (any(s$hybrid)) Fy <- hybrid_F(Fy, N, M_v, lapply(seq_len(nf), function(f) vzf(f, y)), cwt_v, data$C[y, ], s$hybrid, s$hyb_iter)
+        Ftot[y] <- sum(Fy)
         Z <- M_v
         for (f in seq_len(nf)) Z <- Z + Fy[f] * vzf(f, y)
         Nall[[y]] <- N; Zall[[y]] <- Z
@@ -714,6 +798,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
+  if (!is.null(settings$comp_nodes)) data <- flacc_comp_nodes(data, settings$comp_nodes)
   s <- flacc_setup(data, settings)
   par0 <- flacc_start(data, settings)
   if (length(start)) {  # start values of a different length (e.g. sel_dev of a fit without time-varying selectivity) are not used
@@ -767,7 +852,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     map$log_sdi <- factor(ifelse(est, seq_len(s$nv), NA))
   }
   fixF <- if (!is.null(s$Cseason)) matrix(aperm(s$Cseason, c(2, 1, 3)), ncol = s$nf) <= 0 else data$C <= 0
-  if (any(fixF)) { par$log_F[fixF] <- -20; mF <- seq_along(par$log_F); mF[fixF] <- NA; map$log_F <- factor(mF) }
+  if (is.null(s$Cseason) && any(s$hybrid)) fixF[, s$hybrid] <- TRUE        # hybrid fleets: F solved from the catch
+  if (any(fixF)) { par$log_F[fixF & !(col(fixF) %in% which(s$hybrid))] <- -20; mF <- seq_along(par$log_F); mF[fixF] <- NA; map$log_F <- factor(mF) }
   if (!is.null(sel_fixed)) {
     mS <- if (is.null(map$Sm)) seq_along(par$Sm) else as.integer(map$Sm)
     for (g in names(sel_fixed)) {
@@ -781,6 +867,10 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     }
     map$Sm <- factor(mS)
   }
+  # growth fixed: precompute the length keys and biology (settings$freeze_growth = FALSE keeps them in the tape)
+  gpn <- intersect(c("log_linf", "log_k", "t0", "log_L1", "log_cvl", "log_cvl2", "log_kmult", "log_l2mult", "log_rp"), names(par))
+  g_fixed <- all(vapply(gpn, function(nm) !is.null(map[[nm]]) && all(is.na(map[[nm]])), TRUE))
+  if (s$est_growth && g_fixed && !isFALSE(settings$freeze_growth)) s <- flacc_precompute_growth(s, data, par)
   # one tape; starting log q at its conditional estimate given the other start values
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, random = random, silent = silent)
   p0 <- obj$par
@@ -817,7 +907,24 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     }
   }
   p0 <- pmin(pmax(p0, lo), hi)
-  opt <- stats::nlminb(p0, obj$fn, obj$gr, control = control, lower = lo, upper = hi)
+  # hybrid F: a start whose stock cannot take the observed catch (F at the cap, SSB near zero) is a flat region for the
+  # optimiser; raise R0 in small steps until the catches are taken (SS3 starts hybrid fits from a large R0 for this)
+  if (any(s$hybrid) && any(pn == "log_R0")) {
+    crash <- function(p) { rr <- tryCatch(obj$report(p), error = function(e) NULL)
+      is.null(rr) || !all(is.finite(rr$SSB)) || min(rr$SSB / rr$SSB0) < 1e-3 || max(rr$Fyear) > 9.9 }
+    k <- 0
+    while (crash(p0) && k < 50) { p0[pn == "log_R0"] <- p0[pn == "log_R0"] + 0.02; k <- k + 1 }
+    if (k > 0) message("fit_flacc: hybrid F start: log R0 raised by ", 0.02 * k, " so that the catches can be taken")
+  }
+  # preconditioning: scale the parameters by the square root of the Hessian's diagonal at the start, so that the
+  # quasi-Newton steps are on comparable scales (log F, selectivity, deviations, q differ in curvature by orders of
+  # magnitude); settings$precondition = TRUE
+  psc <- 1
+  if (isTRUE(settings$precondition)) {
+    Hd <- tryCatch(diag(stats::optimHess(p0, obj$fn, obj$gr)), error = function(e) NULL)
+    if (!is.null(Hd) && all(is.finite(Hd))) psc <- sqrt(pmax(abs(Hd), 1e-6))
+  }
+  opt <- stats::nlminb(p0, obj$fn, obj$gr, scale = psc, control = control, lower = lo, upper = hi)
   # Newton steps only while the gradient is above newton_tol; the last Hessian is reused by sdreport
   H <- NULL
   for (i in seq_len(newton)) {

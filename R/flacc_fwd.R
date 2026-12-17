@@ -1,0 +1,391 @@
+# Stochastic forward projections of a FLacc fit (short-term forecasts), set up as JABBA3's jb3_fwd() / jb3_project():
+# forecast controls data.frame(year, value, quant), parameter draws from the fit's covariance (multivariate normal at
+# the MLE), recruitment from the stock-recruitment curve or the geometric mean with AR(1), iid or no deviations, and
+# common random numbers across scenarios. The projection uses the model's own state at the end of the last assessment
+# year (numbers by age, growth group and sex), so nothing is refitted: SS3 forecasts rerun the whole model for every
+# scenario, here each scenario takes seconds.
+
+# ---------------------------------------------------------------------------------------------------------------------
+# objective function of a saved fit (saved fits drop it: it holds pointers)
+# ---------------------------------------------------------------------------------------------------------------------
+
+#' Objective function of a fit
+#'
+#' Saved fits (`saveRDS`) lose their RTMB objective. This rebuilds it at the fitted parameters without optimising,
+#' for draws, forecasts and reports.
+#' @param fit a `flacc_fit`.
+#' @return the fit with `obj` restored.
+#' @export
+flacc_obj <- function(fit) {
+  if (!is.null(fit$obj) && !is.null(tryCatch(fit$obj$report(fit$opt$par), error = function(e) NULL))) return(fit)
+  st <- fit$settings
+  if (is.null(st$F_method)) st$F_method <- "parameter"          # fits made before F_method existed
+  g <- suppressWarnings(suppressMessages(fit_flacc(fit$data, st, start = fit$par %||% fit$obj$env$parList(fit$opt$par),
+              map = fit$args$map, sel_fixed = fit$args$sel_fixed, control = list(iter.max = 1, eval.max = 2), newton = 0, se = FALSE)))
+  if (length(g$obj$par) != length(fit$opt$par)) stop("rebuilt objective has ", length(g$obj$par), " parameters, the fit ", length(fit$opt$par))
+  fit$obj <- g$obj
+  fit
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# state, biology, selectivity and reference points of one parameter draw
+# ---------------------------------------------------------------------------------------------------------------------
+
+# per-recruit equilibrium for combined selectivity vz (per unit of summed apical F)
+fwd_eq <- function(F, d) {
+  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb)
+  c(YPR = sum(F * d$vz / Z * n * (1 - exp(-Z)) * d$cwt), SBPR = sum(n * d$wt * d$mat))
+}
+
+# MSY reference points of a draw for the forecast selectivity (Beverton-Holt or hockey stick as fitted)
+fwd_refpts <- function(d) {
+  y <- function(F) { e <- fwd_eq(F, d); eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma) * c(e[["YPR"]], e[["SBPR"]]) }
+  Fg <- c(seq(0, 1, by = 0.02), seq(1.1, 5, by = 0.1)); Yg <- vapply(Fg, function(F) y(F)[1], 0)
+  i <- which.max(Yg)
+  Fmsy <- if (i > 1 && i < length(Fg)) stats::optimize(function(F) -y(F)[1], Fg[c(i - 1, i + 1)], tol = 1e-6)$minimum else Fg[i]
+  e <- y(Fmsy)
+  c(Fmsy = Fmsy, MSY = e[1], SSBmsy = e[2], SSB0 = d$S0e, R0 = d$R0e)
+}
+
+# everything the projection needs from one report
+fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL) {
+  s <- fit$setup; ny <- s$ny; nf <- s$nf; st <- fit$settings
+  yy <- match(sel.years, fit$data$years); ry <- match(rec.years, fit$data$years)
+  Fm <- r$Fyear
+  sh <- if (!is.null(shares)) shares[fit$data$fleets] else colMeans(Fm[yy, , drop = FALSE])
+  sh <- sh / sum(sh)
+  vzf <- lapply(seq_len(nf), function(f) Reduce(`+`, lapply(yy, function(y) vz_at(r, f, y))) / length(yy))
+  vz <- Reduce(`+`, Map(`*`, vzf, sh))
+  surv <- r$Nall[[ny]] * exp(-r$Zall[[ny]])
+  N1 <- surv[s$src]; N1[s$plus_pos] <- N1[s$plus_pos] + surv[s$plus_pos]; N1[s$age0] <- 0
+  # stock-recruitment of the last regime (R0 x multiplier, or the curve scaled)
+  mR <- if (!is.null(r$rmult_y)) r$rmult_y[ny] else 1
+  rtype <- st$rec_regime_type %||% "R0"
+  d <- list(N1 = N1, vz = vz, vzf = vzf, sh = sh, M = as.numeric(r$M_v %||% s$M_v), wt = as.numeric(r$wt_v %||% s$wt_v),
+            mat = as.numeric(r$mat_v %||% s$mat_v), cwt = as.numeric(r$cwt_v %||% s$cwt_v),
+            na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos,
+            sr = st$sr %||% "bevholt", h = r$h %||% fit$data$biol$h, R0 = r$R0, S0 = r$SSB0, mR = mR, rtype = rtype,
+            gamma = st$hs.gamma %||% 0.1, sigR = r$sigR %||% s$sigR, rdev = as.numeric(rdev %||% 0),
+            R = as.numeric(r$R), SSB = as.numeric(r$SSB), Fyear = Fm, Cpred = r$Cpred)
+  d$bp <- r$bp %||% (0.2 / d$h)
+  d$R0e <- d$R0 * mR; d$S0e <- d$S0 * mR                      # equilibrium of the current regime
+  d$gm <- exp(mean(log(d$R[ry])))
+  d$rp <- fwd_refpts(d)
+  d
+}
+
+# recruitment from SSB (curve of the current regime), as in the model
+fwd_srf <- function(S, d) {
+  if (d$sr == "bevholt") {
+    R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
+    R <- 4 * d$h * R0 * S / (S0 * (1 - d$h) + S * (5 * d$h - 1))
+    if (d$rtype != "R0") R <- d$mR * R
+    return(R)
+  }
+  R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
+  Sb <- d$bp * S0; gm2 <- (d$gamma * Sb)^2 / 4                     # smoothed hockey stick: R0 g(S) / g(S0)
+  g <- function(x) x + sqrt(Sb^2 + gm2) - sqrt((x - Sb)^2 + gm2)
+  (if (d$rtype == "R0") 1 else d$mR) * R0 * g(S) / g(S0)
+}
+
+# catch, Fbar and next numbers for summed apical F = F applied to N
+fwd_step <- function(F, N, d, ia, ra, ages) {
+  Z <- d$M + F * d$vz; cn <- F * d$vz / Z * N * (1 - exp(-Z))
+  fbar_u <- mean(f_at_age(d$vz, N, ra, ages)[ia])
+  surv <- N * exp(-Z); nxt <- surv[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + surv[d$plus_pos]; nxt[d$age0] <- 0
+  list(C = sum(cn * d$cwt), Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
+}
+
+fwd_solveC <- function(C, N, d, ia, ra, ages, Fmax = 10) {
+  if (C <= 0) return(0)
+  f <- function(F) fwd_step(F, N, d, ia, ra, ages)$C - C
+  if (f(Fmax) < 0) return(Fmax)
+  stats::uniroot(f, c(0, Fmax), tol = 1e-8)$root
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# controls
+# ---------------------------------------------------------------------------------------------------------------------
+
+fwd_quants <- c("Catch", "F", "Fbar", "Fmsy", "Fsq", "Csq", "HCR")
+
+fwd_check_ctrl <- function(cc, y0) {
+  cc <- as.data.frame(cc, stringsAsFactors = FALSE)
+  if (!all(c("year", "value", "quant") %in% names(cc))) stop("a control needs columns year, value, quant")
+  cc$quant[cc$quant == "F/Fmsy"] <- "Fmsy"
+  bad <- setdiff(cc$quant, fwd_quants)
+  if (length(bad)) stop("quant must be one of ", paste(fwd_quants, collapse = ", "), "; not ", paste(bad, collapse = ", "))
+  cc <- cc[order(cc$year), ]
+  if (cc$year[1] != y0 + 1 || any(diff(cc$year) != 1)) stop("control years must run on from ", y0 + 1, " without gaps")
+  cc
+}
+
+fwd_label <- function(cc) {
+  z <- cc[nrow(cc), ]
+  switch(z$quant, Catch = paste("Catch", format(z$value, big.mark = ",")), Fmsy = paste0(z$value, " Fmsy"),
+         Fsq = paste0(z$value, " Fsq"), Csq = paste0(z$value, " Csq"), F = paste("F =", z$value), Fbar = paste("Fbar =", z$value),
+         HCR = paste0("HCR (", z$value, " Fmsy)"))
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# main function
+# ---------------------------------------------------------------------------------------------------------------------
+
+#' Stochastic forecasts of a FLacc fit
+#'
+#' Short-term forecasts from the fitted state at the end of the last assessment year, set up as JABBA3's `jb3_fwd()`.
+#' A forecast control is a `data.frame(year, value, quant)` with one row per projection year, from the year after the
+#' last assessment year; `quant` is one of
+#' * `"Catch"`: catch (weight, as the catch data), F solved from the Baranov equation;
+#' * `"F"`: summed apical F of the fleets (FLacc's F, the unit of `Fmsy` in [flacc_refpts()]);
+#' * `"Fbar"`: total Fbar over [flacc_fbar_ages()] (numbers-weighted over growth groups and sexes at the start of the
+#'   year), converted to apical F year by year: Fbar is linear in the F multiplier for a fixed selectivity and fleet mix;
+#' * `"Fmsy"` (or `"F/Fmsy"`): multiplier of Fmsy of the draw;
+#' * `"Fsq"`, `"Csq"`: multipliers of the status quo F or catch (mean of the last `nsq` years; catch as observed);
+#' * `"HCR"`: hockey-stick rule F = value x Fmsy x min(1, SSB / (btrigger x SSBmsy)), on the start-of-year SSB of each draw.
+#'
+#' Selectivity, fleet F shares and biology are the means of `sel.years` (default the last `nsq` years); biology is not
+#' time-varying in FLacc (growth, M and maturity are fixed over years), so it needs no years of its own. Reference
+#' points are computed for each draw with the same selectivity and fleet mix, so F/Fmsy and SSB/SSBmsy are consistent
+#' with the projection.
+#'
+#' Recruitment (`rec`): `"sr"` the fitted stock-recruitment curve (of the last regime) of the projected SSB, or
+#' `"geomean"` the geometric mean recruitment of `rec.years`. Deviations (`recdev`): `"ar1"` continues each draw's last
+#' estimated deviation with the lag-1 autocorrelation rho of the estimated deviations in `rec.years`,
+#' d_t+1 = rho d_t + e, e ~ N(0, sigR^2 (1 - rho^2)); `"iid"` draws N(0, sigR^2) (rho = 0); `"none"` sets deviations to
+#' zero. With the curve, deviations carry the model's bias correction (-0.5 sigR^2); the geometric mean is a median and
+#' takes none.
+#'
+#' Uncertainty: `ndraws` parameter draws from the multivariate normal of the fixed effects at the MLE (`sdrep$cov.fixed`;
+#' draw 1 is the MLE), each giving its own state, selectivity, stock-recruitment curve and reference points. All
+#' scenarios use the same draws and recruitment innovations (common random numbers), so they differ only by their
+#' controls.
+#' @param fit a `flacc_fit` with `sdrep` (for draws; otherwise MLE only).
+#' @param fwdctrl a control data.frame or a (named) list of them, one per scenario.
+#' @param ndraws number of draws (1: MLE only).
+#' @param rec "sr" or "geomean".
+#' @param recdev "ar1", "iid" or "none".
+#' @param nsq years for the status quo and default years of selectivity and fleet mix.
+#' @param sel.years years of selectivity and fleet F shares (default the last `nsq`).
+#' @param rec.years years of the geometric mean and of rho (default all years with estimated deviations).
+#' @param shares optional fleet F shares (named by fleet) instead of the mean of `sel.years`.
+#' @param sigR recruitment SD (default the fitted value).
+#' @param hcr list(btrigger = 1) for quant "HCR", as a fraction of SSBmsy.
+#' @param seed random seed.
+#' @return object of class `flacc_proj`: `ts` (scenario, year, quant, est, lci, uci, p.above), `iter` (draw x year
+#'   matrices by scenario), `hist` (the assessment years with intervals from the same draws), `scenarios`, `status`,
+#'   `refpts` (draw medians), `ctrl` and settings.
+#' @seealso [flacc_project()], [plot_flacc_projection()], [flacc_fwdtable()]
+#' @export
+flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recdev = c("ar1", "iid", "none"), nsq = 3,
+                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, hcr = list(btrigger = 1), seed = 123) {
+  rec <- match.arg(rec); recdev <- match.arg(recdev)
+  fit <- flacc_obj(fit); obj <- fit$obj; s <- fit$setup; yrs <- fit$data$years; y0 <- max(yrs)
+  if (is.data.frame(fwdctrl)) fwdctrl <- list(fwdctrl)
+  ctrl <- lapply(fwdctrl, fwd_check_ctrl, y0 = y0)
+  lab <- names(ctrl); if (is.null(lab)) lab <- rep("", length(ctrl))
+  lab[lab == ""] <- vapply(ctrl[lab == ""], fwd_label, ""); lab <- make.unique(lab); names(ctrl) <- lab
+  py <- ctrl[[1]]$year; np <- length(py)
+  if (any(vapply(ctrl, function(cc) !identical(cc$year, py), TRUE))) stop("all controls must cover the same years")
+  sel.years <- sel.years %||% utils::tail(yrs, nsq)
+  ron <- s$rec_on %||% rep(TRUE, length(yrs))
+  rec.years <- rec.years %||% yrs[ron]
+  # draws
+  set.seed(seed)
+  pars <- list(fit$opt$par)
+  if (ndraws > 1) {
+    if (is.null(fit$sdrep)) { warning("no sdreport: MLE only"); ndraws <- 1 }
+    else {
+      V <- fit$sdrep$cov.fixed; L <- tryCatch(chol(V), error = function(e) chol(V + diag(1e-8, nrow(V))))
+      Z <- matrix(stats::rnorm(length(fit$opt$par) * (ndraws - 1)), ndraws - 1)
+      for (i in 2:ndraws) pars[[i]] <- as.numeric(fit$opt$par + crossprod(L, Z[i - 1, ]))
+    }
+  }
+  dr <- lapply(pars, function(p) {
+    r <- tryCatch(obj$report(p), error = function(e) NULL)
+    if (is.null(r) || !all(is.finite(r$SSB))) return(NULL)
+    tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, obj$env$parList(p)$rdev), error = function(e) NULL)
+  })
+  ok <- !vapply(dr, is.null, TRUE)
+  if (!ok[1]) stop("the MLE draw failed")
+  if (any(!ok)) message("flacc_fwd: ", sum(!ok), " of ", length(dr), " draws dropped (invalid state)")
+  dr <- dr[ok]; nd <- length(dr)
+  # AR(1) of the estimated deviations (MLE), innovations shared by all scenarios
+  d1 <- dr[[1]]; iy <- match(rec.years, yrs)
+  dv <- d1$rdev; dv <- if (length(dv) == length(yrs)) dv[iy] else dv
+  rho <- if (recdev == "ar1" && length(dv) > 3) stats::acf(dv, lag.max = 1, plot = FALSE)$acf[2] else 0
+  sg <- sigR %||% d1$sigR
+  eps <- matrix(stats::rnorm(nd * np), nd, np)
+  last_dev <- vapply(dr, function(d) { v <- d$rdev; if (length(v) == length(yrs)) { k <- max(which(ron)); v[k] } else utils::tail(v, 1) }, 0)
+  devs <- matrix(0, nd, np)
+  if (recdev != "none") {
+    prev <- if (recdev == "ar1") last_dev else rep(0, nd)
+    for (t in seq_len(np)) { devs[, t] <- rho * prev + sqrt(1 - rho^2) * sg * eps[, t]; prev <- devs[, t] }
+  }
+  bias <- if (rec == "sr" && recdev != "none") 0.5 * sg^2 else 0
+  ages <- fit$data$biol$ages; ra <- row_ages(fit); fr <- flacc_fbar_ages(fit); ia <- ages >= fr[1] & ages <= fr[2]
+  Csq_obs <- mean(utils::tail(rowSums(fit$data$C), nsq))
+  # one scenario
+  run <- function(cc) {
+    q <- c("SSB", "SSB/SSB0", "SSB/SSBmsy", "Rec", "Catch", "F", "Fbar", "F/Fmsy", "B")
+    out <- stats::setNames(lapply(q, function(k) matrix(NA_real_, nd, np, dimnames = list(NULL, py))), q)
+    for (i in seq_len(nd)) {
+      d <- dr[[i]]; N <- d$N1; rp <- d$rp
+      Fsq <- mean(utils::tail(rowSums(d$Fyear), nsq))
+      for (t in seq_len(np)) {
+        S <- sum(N * d$wt * d$mat)
+        Rt <- (if (rec == "sr") fwd_srf(S, d) else d$gm) * exp(devs[i, t] - bias)
+        N[d$age0] <- Rt * d$wb; S <- sum(N * d$wt * d$mat)
+        v <- cc$value[t]
+        st0 <- fwd_step(1, N, d, ia, ra, ages)
+        F <- switch(cc$quant[t], F = v, Fbar = v / st0$fbar_u, Fmsy = v * rp[["Fmsy"]], Fsq = v * Fsq,
+                    HCR = v * rp[["Fmsy"]] * min(1, S / ((hcr$btrigger %||% 1) * rp[["SSBmsy"]])),
+                    Catch = fwd_solveC(v, N, d, ia, ra, ages), Csq = fwd_solveC(v * Csq_obs, N, d, ia, ra, ages))
+        stp <- fwd_step(F, N, d, ia, ra, ages)
+        out$SSB[i, t] <- S; out$`SSB/SSB0`[i, t] <- S / rp[["SSB0"]]; out$`SSB/SSBmsy`[i, t] <- S / rp[["SSBmsy"]]
+        out$Rec[i, t] <- Rt; out$Catch[i, t] <- stp$C; out$F[i, t] <- F; out$Fbar[i, t] <- stp$Fbar
+        out$`F/Fmsy`[i, t] <- F / rp[["Fmsy"]]; out$B[i, t] <- sum(N * d$wt)
+        N <- stp$next_N
+      }
+    }
+    out
+  }
+  iter <- lapply(ctrl, run)
+  # assessment years from the same draws (F/Fmsy and SSB/SSBmsy with each draw's reference points)
+  hq <- list(SSB = t(vapply(dr, function(d) d$SSB, numeric(length(yrs)))),
+             Rec = t(vapply(dr, function(d) d$R, numeric(length(yrs)))),
+             F = t(vapply(dr, function(d) rowSums(d$Fyear), numeric(length(yrs)))),
+             Catch = t(vapply(dr, function(d) rowSums(d$Cpred), numeric(length(yrs)))))
+  hq$`SSB/SSB0` <- hq$SSB / vapply(dr, function(d) d$rp[["SSB0"]], 0)
+  hq$`SSB/SSBmsy` <- hq$SSB / vapply(dr, function(d) d$rp[["SSBmsy"]], 0)
+  hq$`F/Fmsy` <- hq$F / vapply(dr, function(d) d$rp[["Fmsy"]], 0)
+  fbh <- flacc_fbar(fit); hq$Fbar <- matrix(fbh$Fbar, 1)   # MLE only
+  qs <- function(m, yy) { m <- matrix(m, ncol = length(yy)); z <- apply(m, 2, stats::quantile, c(0.025, 0.5, 0.975), na.rm = TRUE)
+    if (nrow(m) == 1) z[] <- rep(m[1, ], each = 3); z[2, ] <- m[1, ]; z }  # est = MLE draw, interval from draws
+  mk <- function(lst, yy, scen) do.call(rbind, lapply(names(lst), function(k) { z <- qs(lst[[k]], yy)
+    data.frame(scenario = scen, year = yy, quant = k, est = z[2, ], lci = z[1, ], uci = z[3, ],
+               p.above = if (k %in% c("SSB/SSBmsy", "F/Fmsy")) colMeans(matrix(lst[[k]], ncol = length(yy)) > 1) else NA) }))
+  ts <- do.call(rbind, lapply(names(iter), function(sc) mk(iter[[sc]], py, sc)))
+  hist <- mk(hq, yrs, "history")
+  rpm <- apply(do.call(rbind, lapply(dr, function(d) d$rp)), 2, stats::median)
+  last <- lapply(ctrl, function(cc) cc[nrow(cc), ])
+  sc <- data.frame(label = lab, quant = vapply(last, function(z) z$quant, ""), value = vapply(last, function(z) z$value, 0), row.names = NULL)
+  tac <- vapply(ctrl, function(cc) { k <- which(cc$quant != cc$quant[1] | cc$value != cc$value[1]); if (length(k)) cc$year[k[1]] else NA }, 0)
+  tac <- if (all(is.na(tac))) py[1] else min(tac, na.rm = TRUE)
+  structure(list(ts = ts, hist = hist, iter = iter, scenarios = sc, ctrl = ctrl, tac.year = tac, last.year = y0,
+                 refpts = c(rpm, Fmsy_MLE = d1$rp[["Fmsy"]], SSBmsy_MLE = d1$rp[["SSBmsy"]]),
+                 status = list(year = y0, `SSB/SSBmsy` = hq$`SSB/SSBmsy`[, length(yrs)], `F/Fmsy` = hq$`F/Fmsy`[, length(yrs)]),
+                 settings = list(ndraws = nd, rec = rec, recdev = recdev, rho = rho, sigR = sg, nsq = nsq, sel.years = sel.years,
+                                 rec.years = rec.years, shares = d1$sh, fbar_ages = fr, Csq = Csq_obs,
+                                 Fsq = mean(utils::tail(rowSums(d1$Fyear), nsq)), hcr = hcr)),
+            class = "flacc_proj")
+}
+
+#' Forecast scenarios of a FLacc fit
+#'
+#' Constant F/Fmsy (default) or constant catch scenarios, optionally after intermediate years at status quo F or catch,
+#' as JABBA3's `jb3_project()`; a wrapper around [flacc_fwd()].
+#' @param fit a `flacc_fit`.
+#' @param fmsy F/Fmsy multipliers, one scenario each.
+#' @param catch alternatively, constant catches.
+#' @param scenarios alternatively, a named list of `c(quant = value)`, e.g. `list(Fmsy = c(Fmsy = 1), Fsq = c(Fsq = 1),
+#'   "TAC 2000" = c(Catch = 2000))`.
+#' @param nyears projection years (including intermediate years).
+#' @param imp.years intermediate years before the scenarios.
+#' @param imp "Fsq" or "Csq" in the intermediate years; `imp.value` its multiplier (or catch for "Catch").
+#' @param ... further arguments of [flacc_fwd()].
+#' @return a `flacc_proj`.
+#' @export
+flacc_project <- function(fit, fmsy = c(0, 0.5, 0.75, 1, 1.25), catch = NULL, scenarios = NULL, nyears = 10,
+                          imp.years = 0, imp = c("Fsq", "Csq", "Catch"), imp.value = 1, ...) {
+  imp <- match.arg(imp); y0 <- max(fit$data$years); py <- y0 + seq_len(nyears)
+  if (is.null(scenarios)) {
+    scenarios <- if (!is.null(catch)) lapply(catch, function(v) c(Catch = v)) else lapply(fmsy, function(v) c(Fmsy = v))
+    names(scenarios) <- if (!is.null(names(catch %||% fmsy))) names(catch %||% fmsy) else
+      if (!is.null(catch)) paste("Catch", format(catch, big.mark = ",")) else paste0(fmsy, " Fmsy")
+  }
+  ctrl <- lapply(scenarios, function(z) data.frame(year = py, value = c(rep(imp.value, imp.years), rep(z[[1]], nyears - imp.years)),
+                                                    quant = c(rep(imp, imp.years), rep(names(z)[1], nyears - imp.years))))
+  flacc_fwd(fit, ctrl, ...)
+}
+
+#' Forecast table
+#'
+#' One row per scenario, as JABBA3's `jb3_fwdtable()`: catch, F/Fmsy and Fbar in the evaluation year, SSB/SSBmsy and
+#' SSB/SSB0 at the start of the following year, the change in SSB, and the probabilities of SSB above limit, threshold
+#' and target.
+#' @param proj a `flacc_proj`.
+#' @param eval.yr evaluation (TAC) year (default the TAC year of the projection).
+#' @param blim,bthr limit and threshold as fractions of SSBmsy (defaults 0.3 and 0.5, as JABBA3; give
+#'   `blim = c(SSB0 = 0.2)` for a fraction of SSB0).
+#' @param digits rounding.
+#' @return data frame.
+#' @export
+flacc_fwdtable <- function(proj, eval.yr = NULL, blim = 0.3, bthr = 0.5, digits = 3) {
+  py <- as.numeric(colnames(proj$iter[[1]]$SSB)); eval.yr <- eval.yr %||% proj$tac.year; evalB <- eval.yr + 1
+  if (!evalB %in% py) stop("projection too short: SSB in ", evalB, " needed")
+  j <- match(eval.yr, py); jb <- match(evalB, py)
+  rel <- function(it, b) if (!is.null(names(b)) && names(b)[1] == "SSB0") it$`SSB/SSB0`[, jb] / b[[1]] else it$`SSB/SSBmsy`[, jb] / b[[1]]
+  df <- do.call(rbind, lapply(names(proj$iter), function(sc) { it <- proj$iter[[sc]]
+    data.frame(Basis = sc, C = round(it$Catch[1, j], max(0, digits - 3)), Ff = round(it$`F/Fmsy`[1, j], digits),
+               Fbar = round(it$Fbar[1, j], digits), B = round(it$`SSB/SSBmsy`[1, jb], digits), B0 = round(it$`SSB/SSB0`[1, jb], digits),
+               dB = round(100 * (it$SSB[1, jb] / it$SSB[1, j] - 1), 1),
+               PBlim = round(100 * mean(rel(it, blim) > 1), 1), PBpa = round(100 * mean(rel(it, bthr) > 1), 1),
+               PBtgt = round(100 * mean(it$`SSB/SSBmsy`[, jb] > 1), 1)) }))
+  names(df) <- c("Basis", paste("Catch", eval.yr), paste("F/Fmsy", eval.yr), paste("Fbar", eval.yr), paste("SSB/SSBmsy", evalB),
+                 paste("SSB/SSB0", evalB), "SSB change %", "P(SSB>Blim) %", "P(SSB>Bpa) %", "P(SSB>SSBmsy) %")
+  rownames(df) <- NULL
+  df
+}
+
+#' Plot forecasts
+#'
+#' History (grey, MLE with 95% interval from the same draws) and scenarios (coloured), with reference lines, as
+#' JABBA3's `jbplot_projection()`.
+#' @param proj a `flacc_proj`.
+#' @param type panels, any of "SSB/SSBmsy", "F/Fmsy", "Catch", "SSB", "SSB/SSB0", "Rec", "F", "Fbar", "B".
+#' @param nyears assessment years shown.
+#' @param bthr,blim threshold and limit lines as fractions of SSBmsy (NULL to omit).
+#' @return a ggplot.
+#' @export
+plot_flacc_projection <- function(proj, type = c("SSB/SSBmsy", "F/Fmsy", "Catch", "Rec"), nyears = 15, bthr = c(Bpa = 0.5),
+                                  blim = c(Blim = 0.3)) {
+  y0 <- proj$last.year
+  ft <- proj$hist[proj$hist$quant %in% type & proj$hist$year > y0 - nyears, ]
+  pr <- proj$ts[proj$ts$quant %in% type, ]
+  sc <- unique(pr$scenario)
+  cols <- stats::setNames(grDevices::hcl.colors(max(3, length(sc)), "Dark 3")[seq_along(sc)], sc)
+  last <- do.call(rbind, lapply(sc, function(s) { x <- ft[ft$year == y0, ]; x$scenario <- s; x }))
+  pr <- rbind(last[, names(pr)], pr); pr$scenario <- factor(pr$scenario, levels = sc)
+  ft$quant <- factor(ft$quant, levels = type); pr$quant <- factor(pr$quant, levels = type)
+  refs <- data.frame(quant = c("SSB/SSBmsy", "F/Fmsy", "SSB/SSB0"), value = c(1, 1, proj$refpts[["SSBmsy"]] / proj$refpts[["SSB0"]]),
+                     name = c("SSBmsy", "Fmsy", "SSBmsy"), col = "darkgreen")
+  if (!is.null(bthr)) refs <- rbind(refs, data.frame(quant = "SSB/SSBmsy", value = bthr[[1]], name = names(bthr)[1] %||% "Bpa", col = "darkorange"))
+  if (!is.null(blim)) refs <- rbind(refs, data.frame(quant = "SSB/SSBmsy", value = blim[[1]], name = names(blim)[1] %||% "Blim", col = "red"))
+  refs <- rbind(refs, data.frame(quant = c("Catch", "SSB", "F"), value = proj$refpts[c("MSY", "SSBmsy", "Fmsy")],
+                                 name = c("MSY", "SSBmsy", "Fmsy"), col = "darkgreen"))
+  refs <- refs[refs$quant %in% type, ]; refs$quant <- factor(refs$quant, levels = type)
+  ggplot2::ggplot(mapping = ggplot2::aes(.data$year, .data$est)) +
+    ggplot2::geom_ribbon(data = ft, ggplot2::aes(ymin = .data$lci, ymax = .data$uci), fill = "grey80") +
+    ggplot2::geom_line(data = ft, linewidth = 0.7) +
+    ggplot2::geom_ribbon(data = pr, ggplot2::aes(ymin = .data$lci, ymax = .data$uci, fill = .data$scenario), alpha = 0.1) +
+    ggplot2::geom_line(data = pr, ggplot2::aes(colour = .data$scenario), linewidth = 0.7) +
+    ggplot2::geom_hline(data = refs, ggplot2::aes(yintercept = .data$value), colour = refs$col, linetype = 2, linewidth = 0.4) +
+    ggplot2::geom_text(data = refs, ggplot2::aes(x = y0 - nyears + 1, y = .data$value, label = .data$name), colour = refs$col,
+                       hjust = 0, vjust = -0.3, size = 2.5, inherit.aes = FALSE) +
+    ggplot2::geom_vline(xintercept = c(y0, if (proj$tac.year > y0 + 1) proj$tac.year - 1), linetype = 3) +
+    ggplot2::scale_colour_manual(values = cols) + ggplot2::scale_fill_manual(values = cols) +
+    ggplot2::facet_wrap(~quant, scales = "free_y", ncol = 1) + ggplot2::expand_limits(y = 0) +
+    ggplot2::labs(x = "Year", y = NULL, colour = NULL, fill = NULL) + ggplot2::theme_bw() +
+    ggplot2::theme(legend.position = "bottom", strip.background = ggplot2::element_blank())
+}
+
+#' @export
+print.flacc_proj <- function(x, ...) {
+  st <- x$settings
+  cat("FLacc forecast:", length(x$iter), "scenarios,", st$ndraws, "draws, years", paste(range(as.numeric(colnames(x$iter[[1]]$SSB))), collapse = "-"), "\n")
+  cat("recruitment:", st$rec, "with", st$recdev, "deviations (rho", round(st$rho, 2), ", sigR", round(st$sigR, 2), ")\n")
+  cat("selectivity and fleet shares: mean of", paste(range(st$sel.years), collapse = "-"), "; Fbar ages", paste(st$fbar_ages, collapse = "-"), "\n")
+  print(flacc_fwdtable(x))
+  invisible(x)
+}
