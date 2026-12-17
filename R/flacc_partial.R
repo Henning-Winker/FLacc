@@ -61,7 +61,7 @@ plot_fapic_flacc <- function(fit, groups = NULL, type = c("age", "length")) {
     df <- do.call(rbind, lapply(names(gl), function(g) data.frame(fleet = g, year = d$years, F = rowSums(Fm[, gl[[g]], drop = FALSE]))))
   }
   df$fleet <- factor(df$fleet, levels = unique(df$fleet))
-  cols <- if (is.null(groups)) flacc_gear_cols(d$fleets) else stats::setNames(grDevices::hcl.colors(max(3, nlevels(df$fleet)), "Dark 3")[seq_len(nlevels(df$fleet))], levels(df$fleet))
+  cols <- stats::setNames(flacc_sscol(nlevels(df$fleet)), levels(df$fleet))
   p <- ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$F, colour = .data$fleet)) + ggplot2::geom_line(linewidth = 0.9) +
     ggplot2::scale_colour_manual(values = cols) +
     ggplot2::labs(x = NULL, y = if (type == "age") expression(F[apic] ~ "(largest F at age)") else expression(F[apic] ~ "(at length)"), colour = NULL) +
@@ -151,7 +151,7 @@ plot_partial_impact <- function(x, refpts = NULL) {
   cur <- data.frame(year = unique(x$ssb$year), fleet = "current", impact = x$current)
   df <- rbind(cur, x$impact); lv <- c(rev(x$order), "current")
   df$fleet <- factor(df$fleet, levels = lv)
-  cols <- c(stats::setNames(grDevices::hcl.colors(max(3, length(x$order)), "Dark 3")[seq_along(x$order)], x$order), current = "white")
+  cols <- c(stats::setNames(flacc_sscol(length(x$order)), x$order), current = "white")
   p <- ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$impact, fill = .data$fleet)) +
     ggplot2::geom_area(colour = NA) +
     ggplot2::geom_line(data = cur, ggplot2::aes(.data$year, .data$impact), inherit.aes = FALSE, linewidth = 0.6) +
@@ -164,4 +164,68 @@ plot_partial_impact <- function(x, refpts = NULL) {
       ggplot2::annotate("text", x = min(df$year), y = rl$v, label = rl$nm, colour = rl$col, hjust = 0, vjust = -0.3, size = 3)
   }
   p
+}
+
+#' Equilibrium curves and conservative SSB proxies
+#'
+#' Equilibrium yield, SSB and recruitment over F for the current selectivity and fleet mix (mean of the last `nyears`),
+#' as ss3diags' `SSplot_eqcurves()`, to choose a biomass target that is more conservative than SSBmsy (risky with high
+#' steepness): the largest SSB/SSB0 at which the equilibrium yield is still `pmsy` (default 95%) of MSY, and the yield
+#' and F of SSB/SSB0 proxies (e.g. 30, 35, 40%).
+#' @param fit a `flacc_fit`.
+#' @param pmsy share of MSY for the conservative bound.
+#' @param bref SSB/SSB0 proxies.
+#' @param nyears years of selectivity and fleet mix.
+#' @return list: `curve` (F apical, Fbar, SSB, SSB/SSB0, yield, yield/MSY, recruitment), `refs` (table of MSY, the
+#'   `pmsy` bound and the proxies: SSB/SSB0, SSB, Fbar, F apical, yield, yield/MSY).
+#' @export
+flacc_eqcurves <- function(fit, pmsy = 0.95, bref = c(0.3, 0.35, 0.4), nyears = 3) {
+  r <- flacc_full_report(fit); yrs <- fit$data$years
+  d <- fwd_draw(fit, r, utils::tail(yrs, nyears), yrs, NULL, (flacc_obj(fit))$obj$env$parList(fit$opt$par)$rdev)
+  eq <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma)
+    c(F = F, SSB = R * e[["SBPR"]], Y = R * e[["YPR"]], R = R) }
+  Fmax <- 0.05; while (Fmax < 20 && eq(Fmax)[["SSB"]] > 0.005 * d$S0e) Fmax <- Fmax * 1.5
+  cv <- as.data.frame(t(vapply(seq(0, Fmax, length.out = 400), eq, numeric(4))))
+  cv <- cv[cv$SSB > 0, ]
+  fb_ratio <- flacc_eq_fbar_flr(fit, d, d$rp[["Fmsy"]]) / d$rp[["Fmsy"]]
+  cv$Fbar <- vapply(cv$F, function(F) if (F == 0) 0 else flacc_eq_fbar_flr(fit, d, F), 0)
+  MSY <- d$rp[["MSY"]]; cv$dep <- cv$SSB / d$S0e; cv$Yrel <- cv$Y / MSY
+  at_dep <- function(b) { F <- stats::uniroot(function(F) eq(F)[["SSB"]] / d$S0e - b, c(0, Fmax))$root; e <- eq(F)
+    c(dep = b, SSB = e[["SSB"]], Fbar = flacc_eq_fbar_flr(fit, d, F), F = F, Y = e[["Y"]], Yrel = e[["Y"]] / MSY) }
+  # conservative side: F below Fmsy where yield = pmsy MSY
+  Fl <- stats::uniroot(function(F) eq(F)[["Y"]] - pmsy * MSY, c(0, d$rp[["Fmsy"]]))$root
+  bl <- eq(Fl)[["SSB"]] / d$S0e
+  refs <- rbind(MSY = at_dep(d$rp[["SSBmsy"]] / d$S0e), at_dep(bl), do.call(rbind, lapply(bref, at_dep)))
+  rownames(refs) <- c("MSY", sprintf("%g%% MSY (upper SSB)", 100 * pmsy), sprintf("SSB%g", 100 * bref))
+  list(curve = cv, refs = as.data.frame(refs), pmsy = pmsy, MSY = MSY, SSB0 = d$S0e, h = d$h)
+}
+
+#' Plot equilibrium curves with the 95% MSY line
+#'
+#' Yield / MSY against SSB/SSB0 and against Fbar (ss3diags `SSplot_eqcurves()`): MSY (green), the `pmsy` line, the
+#' largest SSB/SSB0 still giving `pmsy` of MSY (dashed blue) and the SSB/SSB0 proxies (grey, labelled with their yield).
+#' @param x a `flacc_fit` or the output of [flacc_eqcurves()].
+#' @param ... passed to [flacc_eqcurves()].
+#' @return a ggplot (patchwork of two panels if patchwork is installed).
+#' @export
+plot_eqcurves_flacc <- function(x, ...) {
+  e <- if (inherits(x, "flacc_fit") || !is.null(x$setup)) flacc_eqcurves(x, ...) else x
+  rf <- e$refs; rf$what <- rownames(rf); px <- rf[grepl("^SSB", rf$what), ]
+  th <- ggplot2::theme_bw() + ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
+  base <- function(xv, xl, xr) {
+    ggplot2::ggplot(e$curve, ggplot2::aes(.data[[xv]], .data$Yrel)) + ggplot2::geom_line(linewidth = 0.9) +
+      ggplot2::geom_hline(yintercept = c(1, e$pmsy), linetype = c(1, 2), colour = c("darkgreen", "grey40")) +
+      ggplot2::geom_vline(xintercept = rf[1, xr], colour = "darkgreen") +
+      ggplot2::geom_vline(xintercept = rf[2, xr], colour = "#2166AC", linetype = 2) +
+      ggplot2::geom_vline(xintercept = px[[xr]], colour = "grey50", linetype = 3) +
+      ggplot2::annotate("text", x = px[[xr]], y = 0.05, label = sprintf("%s\n%.0f%%", px$what, 100 * px$Yrel), size = 2.6, hjust = -0.05) +
+      ggplot2::annotate("text", x = rf[1, xr], y = 1.03, label = "MSY", colour = "darkgreen", size = 3, hjust = -0.1) +
+      ggplot2::annotate("text", x = rf[2, xr], y = e$pmsy - 0.05, label = sprintf("%g%% MSY", 100 * e$pmsy), colour = "#2166AC", size = 3, hjust = -0.1) +
+      ggplot2::coord_cartesian(ylim = c(0, 1.08)) + ggplot2::labs(x = xl, y = "Equilibrium yield / MSY") + th
+  }
+  p1 <- base("dep", "SSB / SSB0", "dep") + ggplot2::coord_cartesian(xlim = c(0, 1), ylim = c(0, 1.08))
+  p2 <- base("Fbar", "Fbar", "Fbar") + ggplot2::coord_cartesian(xlim = c(0, min(max(e$curve$Fbar), 3 * e$refs$Fbar[1])), ylim = c(0, 1.08))
+  if (requireNamespace("patchwork", quietly = TRUE)) patchwork::wrap_plots(p1, p2) +
+    patchwork::plot_annotation(caption = sprintf("h = %.2f. Green: MSY; blue dashed: largest SSB/SSB0 with %g%% of MSY; grey: SSB/SSB0 proxies with their equilibrium yield.", e$h, 100 * e$pmsy))
+  else p1
 }

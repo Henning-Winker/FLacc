@@ -7,8 +7,22 @@ flq_df <- function(q) {
   g$data <- as.vector(q@.Data); g
 }
 
-# one colour per gear, the same in every plot
-flacc_gear_cols <- function(gears) stats::setNames(grDevices::hcl.colors(max(3, length(gears)), "Dark 3")[seq_along(gears)], gears)
+# r4ss colours (rich.colors.short) and ss3diags' sscol(): contrasting blue - green - yellow - red
+flacc_rich_colors <- function(n, alpha = 1) {
+  x <- seq(0, 1, length.out = n)
+  r <- 1 / (1 + exp(20 - 35 * x)); g <- pmin(pmax(0, -0.8 + 6 * x - 5 * x^2), 1)
+  b <- stats::dnorm(x, 0.25, 0.15) / max(stats::dnorm(x, 0.25, 0.15))
+  grDevices::rgb(r, g, b, alpha = alpha)
+}
+flacc_sscol <- function(n, alpha = 1) {
+  if (n == 1) return(grDevices::adjustcolor("blue", alpha))
+  if (n == 2) return(grDevices::adjustcolor(c("blue", "red"), alpha))
+  if (n == 3) return(grDevices::adjustcolor(c("blue", "darkgreen", "red"), alpha))
+  flacc_rich_colors(n + 1, alpha)[-1]
+}
+
+# one colour per gear (r4ss palette)
+flacc_gear_cols <- function(gears) stats::setNames(flacc_sscol(length(gears)), gears)
 
 # fitted (or input) growth of sex sx: linf, k, t0, CV, two-phase and Richards/Schnute shape, mean length function
 flacc_grw <- function(fit, sx = 1, r = fit$report) {
@@ -99,10 +113,11 @@ plot_catch_flr <- function(x, type = c("stack", "line", "share"), seasons = FALS
 #' @param lmax mark the largest observed fish of each panel.
 #' @param scale ridge height as a fraction of the time step.
 #' @param gears gears to show (default all).
+#' @param ncol panel columns (default one row).
 #' @return a ggplot.
 #' @export
 plot_lfd_ridges <- function(x, lhpar = NULL, sex = c("facet", "sum"), cohorts = FALSE, lmax = TRUE,
-                            scale = 0.9, gears = NULL) {
+                            scale = 0.9, gears = NULL, ncol = NULL) {
   sex <- match.arg(sex); lq <- flacc_flq_of(x, "lencomp")
   if (isTRUE(lhpar)) lhpar <- flacc_lhpar(x)
   if (inherits(lhpar, "FLPar")) lhpar <- list(all = lhpar)
@@ -141,7 +156,7 @@ plot_lfd_ridges <- function(x, lhpar = NULL, sex = c("facet", "sum"), cohorts = 
     ggplot2::labs(x = "Length (cm)", y = "Year") + ggplot2::theme_bw() +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "bottom")
   pl <- unique(df[order(match(df$gear, gears), df$sex), "panel"]); df$panel <- factor(df$panel, levels = pl)
-  p <- p + ggplot2::facet_wrap(~panel, nrow = 1)
+  p <- p + if (is.null(ncol)) ggplot2::facet_wrap(~panel, nrow = 1) else ggplot2::facet_wrap(~panel, ncol = ncol)
   pan <- unique(df[, c("gear", "sex", "panel")])
   lh_of <- function(sx) { if (is.null(lhpar)) return(NULL); v <- lhpar[[if (sx %in% names(lhpar)) sx else 1]]
     stats::setNames(as.numeric(v[, 1]), dimnames(v)$params) }
@@ -293,17 +308,20 @@ plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TR
 #' Time-varying selectivity
 #'
 #' Selectivity at length by year for each gear (the r4ss 3-D time-varying selectivity plots, as 2-D views): curves
-#' coloured by year (`type = "lines"`; gears with constant selectivity show one black curve), or a year x length heat
+#' coloured by year (viridis) (`type = "lines"`; gears with constant selectivity show one black curve), or a year x length heat
 #' map (`type = "heat"`) where changes over time read as shifts of the colour bands, with the length at 50% (ascending,
-#' white dashed) and the peak (orange) marked. FLacc's selectivity is at length and shared by the sexes; the length composition
+#' white dashed) and the peak (black) marked. FLacc's selectivity is at length and shared by the sexes; the length composition
 #' range of each gear is shaded in the lines view.
 #' @param fit a `flacc_fit`.
 #' @param gears gears to show (default: those with time-varying selectivity, or all if none).
-#' @param type `"lines"` or `"heat"`.
+#' @param type `"lines"`, `"heat"`, `"3d"` (a waterfall: each year's curve offset in depth, drawn back to front so that
+#'   later years hide earlier ones, coloured by year) or `"persp"` (base-graphics surface shaded by selectivity, r4ss
+#'   viridis, one panel per gear; returns `NULL` invisibly).
+#' @param theta,phi viewing angles of `"persp"`.
 #' @param years optional years to show (lines: every year by default).
 #' @return a ggplot.
 #' @export
-plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat"), years = NULL) {
+plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat", "3d", "persp"), years = NULL, theta = -35, phi = 25) {
   type <- match.arg(type); r <- flacc_full_report(fit); d <- fit$data; L <- d$Lmid
   tv <- vapply(seq_along(d$gears), function(j) !is.null(r$sel_y) && length(r$sel_y) >= j && !is.null(r$sel_y[[j]]), TRUE)
   gears <- gears %||% (if (any(tv)) d$gears[tv] else d$gears)
@@ -313,6 +331,37 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat"), year
       data.frame(gear = g, year = d$years[y], len = L, sel = v / max(v), tv = tv[j]) })) }))
   df$gear <- factor(df$gear, levels = gears)
   th <- ggplot2::theme_bw() + ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), legend.position = "right")
+  if (type == "persp") {
+    op <- graphics::par(mfrow = c(1, length(gears)), mar = c(1, 1, 2, 1)); on.exit(graphics::par(op))
+    for (g in gears) { z <- df[df$gear == g, ]; yy <- sort(unique(z$year))
+      Z <- matrix(z$sel[order(z$year, z$len)], length(L), length(yy))
+      zf <- (Z[-1, -1] + Z[-1, -ncol(Z)] + Z[-nrow(Z), -1] + Z[-nrow(Z), -ncol(Z)]) / 4
+      cols <- grDevices::hcl.colors(100, "viridis")[pmax(1, ceiling(zf * 100))]
+      graphics::persp(L, yy, Z, theta = theta, phi = phi, col = cols, border = grDevices::adjustcolor("grey20", 0.25), shade = 0.3,
+                      ticktype = "detailed", xlab = "Length (cm)", ylab = "Year", zlab = "Selectivity", main = g, cex.axis = 0.7, expand = 0.7) }
+    return(invisible(NULL))
+  }
+  if (type == "3d") {
+    # waterfall: year k shifted right and up; polygons drawn from the back (last year) to the front (first year)
+    yy <- sort(unique(df$year)); ny <- length(yy); k <- match(df$year, yy) - 1
+    dx <- 0.6 * diff(range(L)) / max(ny - 1, 1); dy <- 1.2 / max(ny - 1, 1)
+    df$x <- df$len + (ny - 1 - k) * dx; df$y <- df$sel + (ny - 1 - k) * dy; df$base <- (ny - 1 - k) * dy
+    df$ord <- k; df <- df[order(df$gear, -df$ord, df$len), ]
+    poly <- do.call(rbind, lapply(split(df, list(df$gear, df$year), drop = TRUE), function(z) {
+      z <- z[order(z$len), ]; data.frame(gear = z$gear[1], year = z$year[1], ord = z$ord[1],
+        x = c(z$x, rev(z$x)), y = c(z$y, rev(z$base))) }))
+    poly$grp <- interaction(poly$gear, poly$year); poly <- poly[order(poly$gear, poly$ord), ]
+    poly$grp <- factor(poly$grp, levels = unique(poly$grp))
+    ax <- do.call(rbind, lapply(split(df, df$gear), function(z) { yk <- yy[unique(c(seq(1, ny, by = max(1, ny %/% 6)), ny))]
+      zz <- z[z$year %in% yk & z$len == min(z$len), ]; data.frame(gear = zz$gear, x = zz$x - 2, y = zz$base, lab = zz$year) }))
+    return(ggplot2::ggplot(poly, ggplot2::aes(.data$x, .data$y, group = .data$grp)) +
+      ggplot2::geom_polygon(ggplot2::aes(colour = .data$year), fill = "white", linewidth = 0.35) +
+      ggplot2::geom_text(data = ax, ggplot2::aes(.data$x, .data$y, label = .data$lab), inherit.aes = FALSE, hjust = 1, size = 2.4, colour = "grey30") +
+      ggplot2::scale_colour_viridis_c(option = "D", name = "Year") +
+      ggplot2::facet_wrap(~gear, scales = "free_x") + ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = c(0.12, 0.02))) +
+      ggplot2::labs(x = "Length (cm), years shifted in depth", y = "Selectivity (stacked by year)") + th +
+      ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(), panel.grid = ggplot2::element_blank()))
+  }
   if (type == "lines") {
     obsr <- do.call(rbind, lapply(gears, function(g) { o <- colSums(d$comps[[g]]$obs); ok <- which(o > 0)
       data.frame(gear = g, lo = L[min(ok)], hi = L[max(ok)]) })); obsr$gear <- factor(obsr$gear, levels = gears)
@@ -321,7 +370,7 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat"), year
                          fill = "grey92") +
       ggplot2::geom_line(data = df[df$tv, ], ggplot2::aes(colour = .data$year), linewidth = 0.5) +
       ggplot2::geom_line(data = df[!df$tv & df$year == max(df$year), ], colour = "black", linewidth = 0.8) +
-      ggplot2::scale_colour_viridis_c(option = "plasma", end = 0.92, name = "Year") +
+      ggplot2::scale_colour_viridis_c(option = "D", name = "Year") +
       ggplot2::facet_wrap(~gear, scales = "free_x") + ggplot2::labs(x = "Length (cm)", y = "Selectivity") + th
   } else {
     key <- do.call(rbind, lapply(split(df, list(df$gear, df$year), drop = TRUE), function(z) {
@@ -329,11 +378,11 @@ plot_sel_tv_flacc <- function(fit, gears = NULL, type = c("lines", "heat"), year
       data.frame(gear = z$gear[1], year = z$year[1], peak = z$len[i],
                  l50 = if (any(asc$sel >= 0.5)) stats::approx(asc$sel, asc$len, 0.5, ties = "ordered")$y else NA) }))
     p <- ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$len, fill = .data$sel)) + ggplot2::geom_raster() +
-      ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$peak), inherit.aes = FALSE, colour = "#E66100", linewidth = 0.6) +
+      ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$peak), inherit.aes = FALSE, colour = "black", linewidth = 0.6) +
       ggplot2::geom_line(data = key, ggplot2::aes(.data$year, .data$l50), inherit.aes = FALSE, colour = "white", linewidth = 0.5, linetype = 2) +
-      ggplot2::scale_fill_viridis_c(option = "mako", direction = -1, name = "Selectivity") +
+      ggplot2::scale_fill_viridis_c(option = "D", name = "Selectivity") +
       ggplot2::facet_wrap(~gear, scales = "free_y") + ggplot2::labs(x = NULL, y = "Length (cm)",
-        caption = "Orange: length at peak selectivity; white dashed: length at 50% on the ascending limb.") + th +
+        caption = "Black: length at peak selectivity; white dashed: length at 50% on the ascending limb.") + th +
       ggplot2::theme(plot.caption = ggplot2::element_text(hjust = 0))
   }
   p

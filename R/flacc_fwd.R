@@ -389,7 +389,7 @@ plot_flacc_projection <- function(proj, type = c("SSB/SSBmsy", "F/Fmsy", "Catch"
   ft <- proj$hist[proj$hist$quant %in% type & proj$hist$year > y0 - nyears, ]
   pr <- proj$ts[proj$ts$quant %in% type, ]
   sc <- unique(pr$scenario)
-  cols <- stats::setNames(grDevices::hcl.colors(max(3, length(sc)), "Dark 3")[seq_along(sc)], sc)
+  cols <- stats::setNames(flacc_sscol(length(sc)), sc)
   last <- do.call(rbind, lapply(sc, function(s) { x <- ft[ft$year == y0, ]; x$scenario <- s; x }))
   pr <- rbind(last[, names(pr)], pr); pr$scenario <- factor(pr$scenario, levels = sc)
   # guard against exploding intervals (catch scenarios in draws with little biomass), as JABBA3
