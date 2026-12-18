@@ -613,8 +613,8 @@ flacc_objective <- function(data, settings, s) {
     # sex offsets (SS3): the offset sex's curve from the gear's parameters plus the offsets (peak, ascending and
     # descending width, final) times the apical scale; selo[[j]] (and selo_y by year with time-varying selectivity)
     selo <- selo_y <- vector("list", length(data$gears))
-    if (s$off$n) for (k in seq_along(s$off$j)) {
-      j <- s$off$j[k]; o <- sel_off[s$off$start[k] + 1:5]
+    if (s$off$n) for (ko in seq_along(s$off$j)) {
+      j <- s$off$j[ko]; o <- sel_off[s$off$start[ko] + 1:5]
       mk <- function(p) 1e-6 + (1 - 1e-6) * o[5] * ss3_dnormal(s$sel_x[[j]], p + c(o[1], 0, o[2], o[3], 0, o[4]))
       selo[[j]] <- mk(Sm[s$sel_start[j] + seq_len(s$sel_n[j])])
       if (!is.null(sel_y[[j]])) selo_y[[j]] <- lapply(seq_len(s$ny), function(y) mk(pyj[[j]][[y]]))
@@ -654,19 +654,19 @@ flacc_objective <- function(data, settings, s) {
     # discard mortality): Z takes the dead catch, the catch data the retained catch
     retL <- dmL <- retLy <- vector("list", s$nf)
     rfun <- function(k, infl) s$ret$asym[k] / (1 + exp(-(data$Lmid - infl) / exp(ret_par[k, 2])))
-    if (!is.null(s$ret)) for (k in seq_along(s$ret$f)) {
-      rl <- rfun(k, ret_par[k, 1])
-      retL[[s$ret$f[k]]] <- rl; dmL[[s$ret$f[k]]] <- rl + (1 - rl) * s$ret$dmort[k]
+    if (!is.null(s$ret)) for (kr in seq_along(s$ret$f)) {
+      rl <- rfun(kr, ret_par[kr, 1])
+      retL[[s$ret$f[kr]]] <- rl; dmL[[s$ret$f[kr]]] <- rl + (1 - rl) * s$ret$dmort[kr]
       # deviations of the inflection by year (settings$retention[[fleet]]$dev: years, se, rw): infl + dev x se,
       # cumulative for a random walk (SS3 retention parameter deviations); the dead share keeps the base curve
-      dv <- s$ret$dev[[k]]
+      dv <- s$ret$dev[[kr]]
       if (!is.null(dv)) {
-        cur <- 0 * ret_par[k, 1]; ry <- vector("list", s$ny)
+        cur <- 0 * ret_par[kr, 1]; ry <- vector("list", s$ny)
         for (y in seq_len(s$ny)) {
           m <- match(y, dv$yi); if (!is.na(m)) cur <- (if (dv$rw) cur else 0 * cur) + ret_dev[dv$pos[m]] * dv$se
-          ry[[y]] <- if (is.na(m) && !dv$rw) rl else rfun(k, ret_par[k, 1] + cur)
+          ry[[y]] <- if (is.na(m) && !dv$rw) rl else rfun(kr, ret_par[kr, 1] + cur)
         }
-        retLy[[s$ret$f[k]]] <- ry
+        retLy[[s$ret$f[kr]]] <- ry
       }
     }
     rL <- function(f, y) if (is.null(retLy[[f]])) retL[[f]] else retLy[[f]][[y]]
@@ -902,12 +902,12 @@ flacc_objective <- function(data, settings, s) {
     nll_d <- 0 * R0
     if (!is.null(s$ret) && !is.null(data$discards)) {
       dd <- data$discards; dl <- settings$discard_lik %||% "lognormal"
-      for (k in seq_len(nrow(dd))) {
-        y <- match(dd$year[k], data$years); f <- match(as.character(dd$fleet[k]), data$fleets)
-        if (is.na(y) || is.na(f) || !(dd$obs[k] > 0)) next
-        pr <- if (!is.null(dd$season) && nse > 1) Dps[y, dd$season[k], f] else Dpred[y, f]
-        nll_d <- nll_d - (if (dl == "normal") RTMB::dnorm(dd$obs[k], pr, dd$cv[k] * dd$obs[k], TRUE)
-                          else RTMB::dnorm(log(dd$obs[k]), log(pr + 1e-12), dd$cv[k], TRUE))
+      for (kd in seq_len(nrow(dd))) {
+        y <- match(dd$year[kd], data$years); f <- match(as.character(dd$fleet[kd]), data$fleets)
+        if (is.na(y) || is.na(f) || !(dd$obs[kd] > 0)) next
+        pr <- if (!is.null(dd$season) && nse > 1) Dps[y, dd$season[kd], f] else Dpred[y, f]
+        nll_d <- nll_d - (if (dl == "normal") RTMB::dnorm(dd$obs[kd], pr, dd$cv[kd] * dd$obs[kd], TRUE)
+                          else RTMB::dnorm(log(dd$obs[kd]), log(pr + 1e-12), dd$cv[kd], TRUE))
       }
     }
     nll_F <- 0 * R0
@@ -1253,6 +1253,18 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     cur <- sel_unpack(data$sel_fun[[j]], par$Sm[idx], s$sel_scale[j])
     par$Sm[idx] <- sel_pack(data$sel_fun[[j]], utils::modifyList(cur, as.list(sel_init[[g]])), s$sel_scale[j])
   }
+  # growth-type groups: warm start from the same model with one group (cheap), as a fit with many groups started
+  # from the default values can drift to a large-stock solution with F near zero (settings$gtg_warm = FALSE: off)
+  if ((settings$ngtg %||% 1) > 1 && is.null(start) && !isFALSE(settings$gtg_warm)) {
+    one <- settings; one$ngtg <- 1; one$gtg_warm <- FALSE
+    g0 <- tryCatch(suppressWarnings(fit_flacc(data, one, sel_fixed = sel_fixed, sel_init = sel_init, map = map, control = control,
+                                              newton = 0, se = FALSE, silent = silent)),
+                   error = function(e) { warning("one-group warm start failed: ", conditionMessage(e), call. = FALSE); NULL })
+    if (!is.null(g0) && !isTRUE(g0$runaway)) {
+      pl <- g0$par; keep <- names(pl)[vapply(names(pl), function(k) k %in% names(par) && length(pl[[k]]) == length(par[[k]]), TRUE)]
+      par <- utils::modifyList(par, pl[keep])
+    }
+  }
   # random-effect deviations: warm start from the penalised fit (same model, sigR fixed at its start),
   # so the Laplace fit starts near the optimum of the fixed effects and the conditional modes
   if (settings$rec_devs == "random" && is.null(start)) {
@@ -1438,6 +1450,14 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (opt$convergence != 0 || !is.finite(fit$maxgrad_free) || fit$maxgrad_free > 0.1)
     warning("fit_flacc: not converged (", opt$message, "; max gradient ", signif(fit$maxgrad_free, 3),
             "). Refit with start = fit$par, or more iterations in control.", call. = FALSE)
+  # runaway: the catches are taken with F near zero, i.e. the stock was scaled up until the catches do not matter
+  # (a local solution far from the optimum; refit from another start, e.g. a fit with one growth group)
+  Fmx <- suppressWarnings(max(fit$report$Ftot, na.rm = TRUE))
+  fit$runaway <- is.finite(Fmx) && Fmx < 1e-3 && sum(data$C, na.rm = TRUE) > 0
+  if (fit$runaway)
+    warning("fit_flacc: F near zero in all years (max ", signif(Fmx, 2), "), R0 ", signif(fit$report$R0, 3),
+            ": a large-stock solution, not the optimum. Refit from another start (e.g. start = the par of a fit with ",
+            "ngtg = 1, or a lower R0).", call. = FALSE)
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
   fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
   if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr(fit), error = function(e) {
