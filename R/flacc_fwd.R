@@ -33,13 +33,15 @@ flacc_obj <- function(fit) {
 
 # per-recruit equilibrium for combined selectivity vz (per unit of summed apical F)
 fwd_eq <- function(F, d) {
-  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb)
-  c(YPR = sum(F * d$vz / Z * n * (1 - exp(-Z)) * d$cwt), SBPR = sum(n * d$wt * d$mat))
+  if (!is.null(d$eqs)) { e <- flacc_eq_seasonal(F, d$s, d$eqs, d$sh, d$pat, d$wt * d$mat, d$wb); return(c(YPR = e$YPR, SBPR = e$SBPR)) }
+  Z <- d$M + F * d$vz; n <- eq_npr_num(Z, d$na, d$nb, d$wb, d$sc)
+  c(YPR = if (is.null(d$yw)) sum(F * d$vz / Z * n * (1 - exp(-Z)) * d$cwt) else sum(F * d$yw / Z * n * (1 - exp(-Z))),
+    SBPR = sum(n * d$wt * d$mat))
 }
 
 # MSY reference points of a draw for the forecast selectivity (Beverton-Holt or hockey stick as fitted)
 fwd_refpts <- function(d) {
-  y <- function(F) { e <- fwd_eq(F, d); eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma) * c(e[["YPR"]], e[["SBPR"]]) }
+  y <- function(F) { e <- fwd_eq(F, d); eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta) * c(e[["YPR"]], e[["SBPR"]]) }
   Fg <- c(seq(0, 1, by = 0.02), seq(1.1, 5, by = 0.1)); Yg <- vapply(Fg, function(F) y(F)[1], 0)
   i <- which.max(Yg)
   Fmsy <- if (i > 1 && i < length(Fg)) stats::optimize(function(F) -y(F)[1], Fg[c(i - 1, i + 1)], tol = 1e-6)$minimum else Fg[i]
@@ -51,7 +53,7 @@ fwd_refpts <- function(d) {
 # MSY names (Fmsy = Ftgt, MSY = yield at Ftgt, SSBmsy = Btgt) so the projection code is unchanged, with the MSY values
 # kept as Fmsy0, MSY0, SSBmsy0
 fwd_refpts_proxy <- function(d, btgt, rp = d$rp) {
-  eqS <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma)
+  eqS <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta)
     c(SSB = R * e[["SBPR"]], Y = R * e[["YPR"]]) }
   Fh <- 0.1; while (Fh < 50 && eqS(Fh)[["SSB"]] / d$S0e > btgt) Fh <- Fh * 1.5
   Ft <- stats::uniroot(function(F) eqS(F)[["SSB"]] / d$S0e - btgt, c(0, Fh), tol = 1e-8)$root
@@ -69,18 +71,24 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target =
   sh <- sh / sum(sh)
   vzf <- lapply(seq_len(nf), function(f) Reduce(`+`, lapply(yy, function(y) vz_at(r, f, y))) / length(yy))
   vz <- Reduce(`+`, Map(`*`, vzf, sh))
-  surv <- r$Nall[[ny]] * exp(-r$Zall[[ny]])
-  N1 <- surv[s$src]; N1[s$plus_pos] <- N1[s$plus_pos] + surv[s$plus_pos]; N1[s$age0] <- 0
+  surv <- if ((s$nse %||% 1) > 1 && !is.null(r$Nse)) {     # seasons: survivors of the last season
+    dl <- (s$sdur %||% rep(1 / s$nse, s$nse))[s$nse]; r$Nse[[ny]][[s$nse]] * exp(-r$Zse[[ny]][[s$nse]] * dl)
+  } else r$Nall[[ny]] * exp(-r$Zall[[ny]])
+  N1 <- surv[s$src]; N1[s$plus_pos] <- N1[s$plus_pos] + surv[s$plus_pos]; N1 <- sc_apply(N1, s$sc); N1[s$age0] <- 0
   # stock-recruitment of the last regime (R0 x multiplier, or the curve scaled)
   mR <- if (!is.null(r$rmult_y)) r$rmult_y[ny] else 1
   rtype <- st$rec_regime_type %||% "R0"
   d <- list(N1 = N1, vz = vz, vzf = vzf, sh = sh, M = as.numeric(r$M_v %||% s$M_v), wt = as.numeric(r$wt_v %||% s$wt_v),
             mat = as.numeric(r$mat_v %||% s$mat_v), cwt = as.numeric(r$cwt_v %||% s$cwt_v),
-            na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos,
+            na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos, sc = s$sc,
             sr = st$sr %||% "bevholt", h = r$h %||% fit$data$biol$h, R0 = r$R0, S0 = r$SSB0, mR = mR, rtype = rtype,
-            gamma = st$hs.gamma %||% 0.1, sigR = r$sigR %||% s$sigR, rdev = as.numeric(rdev %||% 0),
+            gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, sigR = r$sigR %||% s$sigR, rdev = as.numeric(rdev %||% 0),
             R = as.numeric(r$R), SSB = as.numeric(r$SSB), Fyear = Fm, Cpred = r$Cpred)
   d$bp <- r$bp %||% (0.2 / d$h)
+  if (!is.null(r$yv)) d$yw <- Reduce(`+`, Map(`*`, lapply(r$yv, as.numeric), sh))   # retention: catch = landings
+  if ((s$nse %||% 1) > 1 && !is.null(r$eqs)) {   # seasons: equilibria and projections walk the seasons
+    d$eqs <- r$eqs; d$s <- s; d$pat <- flacc_season_pattern(r, s, yy)
+  }
   d$R0e <- d$R0 * mR; d$S0e <- d$S0 * mR                      # equilibrium of the current regime
   d$gm <- exp(mean(log(d$R[ry])))
   d$rp <- fwd_refpts(d)
@@ -90,6 +98,10 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target =
 
 # recruitment from SSB (curve of the current regime), as in the model
 fwd_srf <- function(S, d) {
+  if (d$sr == "survival") {
+    R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
+    return((if (d$rtype == "R0") 1 else d$mR) * sr_survival(S, R0, S0, d$zfrac, d$sbeta))
+  }
   if (d$sr == "bevholt") {
     R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
     R <- 4 * d$h * R0 * S / (S0 * (1 - d$h) + S * (5 * d$h - 1))
@@ -104,10 +116,12 @@ fwd_srf <- function(S, d) {
 
 # catch, Fbar and next numbers for summed apical F = F applied to N
 fwd_step <- function(F, N, d, ia, ra, ages) {
+  if (!is.null(d$eqs)) return(fwd_step_seasonal(F, N, d, ia, ra, ages))
   Z <- d$M + F * d$vz; cn <- F * d$vz / Z * N * (1 - exp(-Z))
   fbar_u <- mean(f_at_age(d$vz, N, ra, ages)[ia])
-  surv <- N * exp(-Z); nxt <- surv[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + surv[d$plus_pos]; nxt[d$age0] <- 0
-  list(C = sum(cn * d$cwt), Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
+  surv <- N * exp(-Z); nxt <- surv[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + surv[d$plus_pos]; nxt <- sc_apply(nxt, d$sc); nxt[d$age0] <- 0
+  C <- if (is.null(d$yw)) sum(cn * d$cwt) else sum(F * d$yw / Z * N * (1 - exp(-Z)))
+  list(C = C, Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
 }
 
 fwd_solveC <- function(C, N, d, ia, ra, ages, Fmax = 10) {
@@ -551,4 +565,20 @@ plot_flacc_kobematrix <- function(x, colours = c("kobe", "grey"), size = 3, ...)
     ggplot2::labs(x = NULL, y = NULL) + ggplot2::theme_bw() +
     ggplot2::theme(panel.grid = ggplot2::element_blank(), strip.background = ggplot2::element_blank(),
                    strip.text = ggplot2::element_text(hjust = 0, face = "bold"))
+}
+
+# one projected year of a seasonal model: F x fleet share x seasonal pattern, catch (yield) over the seasons, sex change
+# at the start of each season and on ageing (as the model's dynamics)
+fwd_step_seasonal <- function(F, N, d, ia, ra, ages) {
+  s <- d$s; nse <- s$nse; dur <- s$sdur %||% rep(1 / nse, nse); nf <- length(d$sh)
+  C <- 0; nn <- N
+  for (q in seq_len(nse)) {
+    Z <- as.numeric(d$eqs$M[[q]]); for (f in seq_len(nf)) Z <- Z + F * d$sh[f] * d$pat[q, f] * as.numeric(d$eqs$vz[[q]][[f]])
+    for (f in seq_len(nf)) C <- C + sum(F * d$sh[f] * d$pat[q, f] * as.numeric(d$eqs$yv[[q]][[f]]) / Z * nn * (1 - exp(-Z * dur[q])))
+    nn <- nn * exp(-Z * dur[q])
+    if (q < nse && !is.null(d$sc) && isTRUE(d$sc$seasonal)) nn <- sc_apply(nn, d$sc)
+  }
+  fbar_u <- mean(f_at_age(d$vz, N, ra, ages)[ia])
+  nxt <- nn[d$src]; nxt[d$plus_pos] <- nxt[d$plus_pos] + nn[d$plus_pos]; nxt <- sc_apply(nxt, d$sc); nxt[d$age0] <- 0
+  list(C = C, Fbar = F * fbar_u, fbar_u = fbar_u, next_N = nxt)
 }

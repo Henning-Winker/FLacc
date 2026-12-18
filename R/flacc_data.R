@@ -64,7 +64,8 @@ flacc_biol <- function(lhpar, at_age = NULL, s = NULL, sigR = NULL, tmax = NULL,
     stopifnot(length(M_a) == length(ages), length(wt_a) == length(ages), length(mat_a) == length(ages))
     list(linf = linf, k = k, t0 = t0, M_a = as.numeric(M_a), wt_a = as.numeric(wt_a),
          mat_a = as.numeric(mat_a), cwt_a = as.numeric(cwt_a), L50 = L50, L95 = L95,
-         a = num(p, "a"), b = num(p, "b"), cvl = num(p, "cvl", num(p, "CVL")), cvl_old = num(p, "cvl_old", NA), gtg_bio = gtg_bio)
+         a = num(p, "a"), b = num(p, "b"), cvl = num(p, "cvl", num(p, "CVL")), cvl_old = num(p, "cvl_old", NA), gtg_bio = gtg_bio,
+         laa = aa$laa)
   })
   names(bs) <- sexes
   f <- bs[[1]]; p1 <- ps[[1]]
@@ -181,7 +182,7 @@ alk_long <- function(alk) {
     d <- alk$data; if (!"sex" %in% names(d)) d$sex <- "U"
     if (!"n" %in% names(d)) d$n <- 1
     return(data.frame(gear = alk$gears[1], year = alk$year, sex = as.character(d$sex), age = d$age, len = d$len,
-                      n = d$n, timing = alk$timing %||% NA_real_, stringsAsFactors = FALSE))
+                      n = d$n, timing = alk$timing %||% NA_real_, ae = NA_character_, stringsAsFactors = FALSE))
   }
   if (is.data.frame(alk)) {
     d <- alk
@@ -193,7 +194,8 @@ alk_long <- function(alk) {
     if (!"timing" %in% names(d)) d$timing <- NA_real_
     d <- d[is.finite(d$age) & is.finite(d$len) & d$n > 0, ]
     return(data.frame(gear = as.character(d[[gc]]), year = d$year, sex = as.character(d$sex), age = d$age,
-                      len = d$len, n = d$n, timing = d$timing, stringsAsFactors = FALSE))
+                      len = d$len, n = d$n, timing = d$timing, ae = if ("ae" %in% names(d)) as.character(d$ae) else NA_character_,
+                      stringsAsFactors = FALSE))
   }
   if (is.list(alk)) return(do.call(rbind, lapply(alk, alk_long)))
   stop("unknown age-length data format")
@@ -289,7 +291,9 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   (or lists of them), or a data frame with `gear`, `year`, `age`, `len` (lower class limit, cm),
 #'   optional `n` (counts) and `sex` (F, M, U), optional `timing`. Default timing: that of the
 #'   gear's length samples (0.5 when the gear has none).
-#' @param ageing_error optional matrix true age x read age (see [ageing_error()]).
+#' @param ageing_error optional matrix true age x read age (see [ageing_error()]), or a named list of them (ageing error
+#'   by observation, as SS3's ageing error definitions): age compositions and age-length samples then give the name
+#'   in a column `ae` (default the first).
 #' @param age_bins optional lower limits of the read-age bins of age compositions and age-length
 #'   samples (e.g. SS3 `agebin_vector`; the last bin is a plus group); default every age.
 #' @param caa optional age compositions (marginal, over all lengths; SS3 age comps with
@@ -411,16 +415,18 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
     al$sex[!al$sex %in% c("F", "M")] <- "U"
     al$li <- pmax(1, findInterval(al$len, LB))
     al$ai <- age_index(al$age)
-    key <- unique(al[, c("gear", "year", "sex")])
+    if (!"ae" %in% names(al)) al$ae <- NA_character_
+    al$ae <- as.character(al$ae)
+    key <- unique(al[, c("gear", "year", "sex", "ae")])
     alks <- lapply(seq_len(nrow(key)), function(i) {
-      d <- al[al$gear == key$gear[i] & al$year == key$year[i] & al$sex == key$sex[i], ]
+      d <- al[al$gear == key$gear[i] & al$year == key$year[i] & al$sex == key$sex[i] & (al$ae %in% key$ae[i]), ]
       Nal <- matrix(0, nab, length(LB))
       ag <- stats::aggregate(d$n, list(a = d$ai, l = d$li), sum)
       Nal[cbind(ag$a, ag$l)] <- ag$x
       tmv <- d$timing[is.finite(d$timing)]
       tm <- if (length(tmv)) flacc_timing(tmv[1]) else if (key$gear[i] %in% gears) comps[[key$gear[i]]]$timing else flacc_timing(0.5)
       list(gear = key$gear[i], year = key$year[i], y = match(key$year[i], years), sex = key$sex[i],
-           N = Nal, n = sum(Nal), timing = tm)
+           N = Nal, n = sum(Nal), timing = tm, ae = if (is.na(key$ae[i])) NULL else key$ae[i])
     })
   }
   # marginal age compositions: counts by read age, by gear, year and sex code
@@ -431,9 +437,11 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
     if (!two) cc$sex <- "U"
     cc$sex[!cc$sex %in% c("F", "M")] <- "U"
     cc$ai <- age_index(cc$age)
-    key <- unique(cc[, c("gear", "year")])
+    if (!"ae" %in% names(cc)) cc$ae <- NA_character_
+    cc$ae <- as.character(cc$ae)
+    key <- unique(cc[, c("gear", "year", "ae")])
     caas <- lapply(seq_len(nrow(key)), function(i) {
-      d <- cc[cc$gear == key$gear[i] & cc$year == key$year[i], ]
+      d <- cc[cc$gear == key$gear[i] & cc$year == key$year[i] & (cc$ae %in% key$ae[i]), ]
       ob <- matrix(0, nab, 3, dimnames = list(NULL, c("F", "M", "U")))
       ag <- stats::aggregate(d$n, list(a = d$ai, s = d$sex), sum)
       ob[cbind(ag$a, match(ag$s, c("F", "M", "U")))] <- ag$x
@@ -441,17 +449,19 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
       cap <- if (length(ess) == 1 && is.null(names(ess))) ess else (ess[[key$gear[i]]] %||% Inf)
       tm <- if (key$gear[i] %in% gears) comps[[key$gear[i]]]$timing else flacc_timing(0.5)
       list(gear = key$gear[i], year = key$year[i], y = match(key$year[i], years), obs = ob,
-           ess = min(ns, cap), timing = tm)
+           ess = min(ns, cap), timing = tm, ae = if (is.na(key$ae[i])) NULL else key$ae[i])
     })
     bad <- setdiff(unique(cc$gear), gears)
     if (length(bad)) stop("age compositions need a gear with lengths and selectivity: ", paste(bad, collapse = ", "))
   }
-  if (!is.null(ageing_error) && !all(dim(ageing_error) == c(na, na)))
+  ageing_errors <- NULL
+  if (is.list(ageing_error) && !is.matrix(ageing_error)) { ageing_errors <- ageing_error; ageing_error <- ageing_error[[1]] }
+  for (m in c(list(ageing_error), ageing_errors)) if (!is.null(m) && !all(dim(m) == c(na, na)))
     stop("ageing_error must be a ", na, " x ", na, " matrix (true age x read age, ages 0:", max(ages), ")")
   wtatage <- flacc_wtatage_years(wtatage, years, biol$ages, fleets)
   structure(list(years = years, fleets = fleets, gears = gears, surveys = surveys, C = C, wtatage = wtatage,
                  LB = LB, Lmid = Lmid, comps = comps, indices = il,
-                 sel_fun = sel_fun[gears], biol = biol, alks = alks, caas = caas, ageing_error = ageing_error,
+                 sel_fun = sel_fun[gears], biol = biol, alks = alks, caas = caas, ageing_error = ageing_error, ageing_errors = ageing_errors,
                  C_season = C_season,
                  age_bins = age_bins),
             class = "flacc_data")

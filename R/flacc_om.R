@@ -67,7 +67,7 @@ flacc2flr <- function(fit, nsim = 1, seed = 1) {
   rp <- do.call(rbind, lapply(sims, function(z) z$refpts))
   refpts <- FLCore::FLPar(array(t(rp), dim = c(ncol(rp), nsim), dimnames = list(params = colnames(rp), iter = seq_len(nsim))))
   sel <- FLCore::FLQuants(stats::setNames(lapply(seq_len(s$nf), function(f) {
-    v <- sims[[1]]$report$vz[[f]]; n0 <- eq_npr_num(s$M_v, s$na, s$nb, s$wb)
+    v <- sims[[1]]$report$vz[[f]]; n0 <- eq_npr_num(s$M_v, s$na, s$nb, s$wb, s$sc)
     a <- apply(array(v * n0, c(s$na, s$ng, s$ns)), c(1, 3), sum) / apply(array(n0, c(s$na, s$ng, s$ns)), c(1, 3), sum)
     FLCore::FLQuant(array(a, c(s$na, 1, s$ns, 1, 1, 1)),
                     dimnames = list(age = b$ages, year = max(yrs), unit = if (s$ns == 2) c("F", "M") else "unique"))

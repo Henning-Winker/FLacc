@@ -151,35 +151,6 @@ plot_sexratio_ss3d_flacc <- function(x, type = c("len", "year"), smooth_df = NUL
   p
 }
 
-#' Compare stock trajectories of several models
-#'
-#' Draws SSB, F, recruitment and catch of FLacc fits and SS3 runs on one plot with
-#' `ss3diags2::ss3plot_trj()` (r4ss colours, confidence intervals, reference points). Each element
-#' is turned into an `FLStock` with `ss3diags2::ss3stk()`: an FLacc fit through [flacc2ss3rep()],
-#' an SS3 report (`r4ss::SS_output()` list, or an `.rds` of one) as it is.
-#' @param x named list of `flacc_fit`, SS3-style reports (lists with `derived_quants`), lists with an
-#'   element `rep` (as saved by retro runs), paths of `.rds` files holding any of these, or `FLStock`.
-#' @param type quantities, as `ss3plot_trj()`: `"SSB"`, `"F"`, `"Rec"`, `"Catch"`, `"B/Btgt"`, `"F/Ftgt"`.
-#' @param colours colours by model (default: r4ss colours).
-#' @param stk arguments passed to `ss3stk()`.
-#' @param ... passed to `ss3plot_trj()`.
-#' @return A ggplot.
-#' @export
-plot_compare_flacc <- function(x, type = c("B/Btgt", "F/Ftgt", "Rec", "Catch"), colours = NULL, stk = list(), ...) {
-  if (!requireNamespace("ss3diags2", quietly = TRUE)) stop("this plot needs ss3diags2 (github.com/Henning-Winker/ss3diags2)")
-  if (is.null(names(x)) || any(names(x) == "")) stop("x must be a named list")
-  one <- function(m) {
-    if (is.character(m)) m <- readRDS(m)
-    if (methods::is(m, "FLStock")) return(m)
-    if (inherits(m, "flacc_fit") || (!is.null(m$report) && !is.null(m$data))) m <- flacc2ss3rep(m)
-    else if (is.null(m$derived_quants) && !is.null(m$rep)) m <- m$rep
-    if (is.null(m$derived_quants)) stop("cannot read a stock from an element of x")
-    do.call(ss3diags2::ss3stk, c(list(m), stk))
-  }
-  stks <- lapply(x, one)
-  ss3diags2::ss3plot_trj(stks, type = type, colours = colours, ...)
-}
-
 #' @rdname plot_data_flacc
 #' @export
 plot_indices_flacc <- function(x, ...) {

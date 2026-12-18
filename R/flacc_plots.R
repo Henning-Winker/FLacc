@@ -399,7 +399,7 @@ plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE, truth = NUL
       ggplot2::theme(legend.position = "none")
   } else {
     nb <- s$nb %||% s$ng
-    n0 <- eq_npr_num(s$M_v, s$na, nb, s$wb %||% s$wg)
+    n0 <- eq_npr_num(s$M_v, s$na, nb, s$wb %||% s$wg, s$sc)
     sumg <- function(v) rowSums(matrix(v, s$na, nb))
     fem <- if (is.null(s$ind)) 1 else s$ind[[1]]
     df <- do.call(rbind, lapply(seq_along(d$fleets), function(f)

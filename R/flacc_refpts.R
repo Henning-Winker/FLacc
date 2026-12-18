@@ -57,9 +57,23 @@ flacc_fbar <- function(fit) {
   data.frame(year = fit$data$years, out, check.names = FALSE)
 }
 
+# SS3 survival-based stock-recruitment (SRR type 7; Taylor et al. 2013): pup survival falls from its maximum at low SSB
+# to R0 / SSB0 at SSB0; zfrac the fraction of the gap closed, beta the shape. R = S exp((1 - (S/S0)^beta)(zmin - z0) + z0)
+sr_survival <- function(S, R0, S0, zfrac, beta) {
+  z0 <- log(R0 / S0); zmin <- z0 * (1 - zfrac)
+  S * exp((1 - (S / S0)^beta) * (zmin - z0) + z0)
+}
+
 # equilibrium recruitment for spawning biomass per recruit sbpr (absolute) under the fitted SR
-eq_recruit <- function(sbpr, sr, R0, S0, h, bp, gamma = 0.1) {
+eq_recruit <- function(sbpr, sr, R0, S0, h, bp, gamma = 0.1, zfrac = NULL, beta = NULL) {
   spr0 <- S0 / R0
+  if (sr == "survival") {
+    z0 <- log(R0 / S0); zmin <- z0 * (1 - zfrac)
+    # 1 / sbpr = exp((1 - x^beta)(zmin - z0) + z0), x = S / S0
+    xb <- 1 - (log(1 / sbpr) - z0) / (zmin - z0)
+    S <- ifelse(sbpr > 0 & xb > 0, S0 * pmax(xb, 0)^(1 / beta), 0)
+    return(ifelse(sbpr > 0, S / sbpr, 0))
+  }
   if (sr == "bevholt") {
     x <- sbpr / spr0
     return(ifelse(x > 0, pmax(R0 * (4 * h * x - (1 - h)) / ((5 * h - 1) * x), 0), 0))
@@ -113,7 +127,7 @@ flacc_refpts <- function(fit, nyears = 3, h = NULL, bp = NULL) {
   Fseq <- c(seq(0, 0.05 * Fhi, length.out = 401), seq(0.05 * Fhi, Fhi, length.out = 1601)[-1])
   pb <- flacc_prbrp(fit, nyears = nyears, Fseq = Fseq)
   spr <- pb$SBPR / pb$spr0
-  Req <- eq_recruit(pb$SBPR, sr, R0, S0, h, bp, st$hs.gamma %||% 0.1)
+  Req <- eq_recruit(pb$SBPR, sr, R0, S0, h, bp, st$hs.gamma %||% 0.1, st$sr.zfrac, st$sr.beta)
   SSBeq <- Req * pb$SBPR; Yeq <- Req * pb$YPR
   sf <- function(y) stats::splinefun(Fseq, y)
   root <- function(fun, target) {
@@ -131,7 +145,7 @@ flacc_refpts <- function(fit, nyears = 3, h = NULL, bp = NULL) {
   F01 <- root(dypr, 0.1 * slope0)
   Fmax <- root(dypr, 0)
   vals <- c(Fmsy = Fmsy, MSY = y_f(Fmsy), SSBmsy = ssb_f(Fmsy) * S0, SSBmsy_SSB0 = ssb_f(Fmsy), SPRmsy = spr_f(Fmsy),
-            SSB0 = S0, R0 = R0, B0 = R0 * sum(eq_npr_num(s$M_v, s$na, s$nb %||% s$ng, s$wb %||% s$wg) * (r$wt_v %||% s$wt_v)),
+            SSB0 = S0, R0 = R0, B0 = R0 * sum(eq_npr_num(s$M_v, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc, r$eqs$M) * (r$wt_v %||% s$wt_v)),
             F0.1 = F01, SPR_F0.1 = spr_f(F01), B_F0.1 = ssb_f(F01) * S0, B_F0.1_SSB0 = ssb_f(F01), Fmax = Fmax,
             h = h, h_eq = h)
   if (sr == "hockey") {

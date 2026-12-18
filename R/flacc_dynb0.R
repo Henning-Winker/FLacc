@@ -41,7 +41,7 @@ flacc_dynB0 <- function(fit, rec = c("stars", "trailing", "native"), rec_window 
   pat <- lapply(seq_len(ny), function(y) if (r$Ftot[y] > 0) (Zfit[[y]] - M) / r$Ftot[y] else Zfit[[y]] * 0)
   # baseline stock-recruitment (without regime multipliers)
   R0 <- r$R0_base %||% r$R0; S0 <- r$SSB0_base %||% r$SSB0; h <- r$h; bp <- r$bp
-  sr <- if (identical(st$sr, "hockey")) {
+  sr <- if (identical(st$sr, "survival")) function(S) sr_survival(S, R0, S0, st$sr.zfrac, st$sr.beta) else if (identical(st$sr, "hockey")) {
     Sb <- bp * S0; gm2 <- ((st$hs.gamma %||% 0.1) * Sb)^2 / 4; g <- function(x) x + sqrt(Sb^2 + gm2) - sqrt((x - Sb)^2 + gm2)
     function(S) R0 * g(S) / g(S0)
   } else function(S) 4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1))
@@ -71,7 +71,7 @@ flacc_dynB0 <- function(fit, rec = c("stars", "trailing", "native"), rec_window 
       if (y > 1) { S <- sum(N * wt * mat); N[s$age0] <- qq[y] * sr(S) * s$wb }
       ssb[y] <- sum(N * wt * mat)
       Z <- if (fitted_F) Zfit[[y]] else M + Fc * pat[[y]]
-      surv <- N * exp(-Z); nxt <- surv[s$src]; nxt[s$plus_pos] <- nxt[s$plus_pos] + surv[s$plus_pos]; N <- nxt
+      surv <- N * exp(-Z); nxt <- surv[s$src]; nxt[s$plus_pos] <- nxt[s$plus_pos] + surv[s$plus_pos]; N <- sc_apply(nxt, s$sc)
     }
     ssb
   }

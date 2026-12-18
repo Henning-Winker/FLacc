@@ -316,7 +316,8 @@ plot_gtg_flacc <- function(x, sex = c("both", "F", "M"), lfd = NULL, maxage = NU
 plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TRUE) {
   r <- flacc_full_report(fit); s <- fit$setup; d <- fit$data; yrs <- d$years; ny <- s$ny; nse <- s$nse %||% 1
   gears <- gears %||% d$gears; cols <- flacc_gear_cols(d$gears)
-  N_at <- function(y, tau) { q <- min(nse, floor(tau * nse) + 1); as.numeric(r$Nse[[y]][[q]]) * exp(-as.numeric(r$Zse[[y]][[q]]) * (tau - (q - 1) / nse)) }
+  sst <- s$sstart %||% ((seq_len(nse) - 1) / nse)
+  N_at <- function(y, tau) { q <- if (nse == 1) 1 else flacc_season_of(tau, sst); as.numeric(r$Nse[[y]][[q]]) * exp(-as.numeric(r$Zse[[y]][[q]]) * (tau - sst[q])) }
   key <- function(t) sprintf("%.6f", t)
   PLt <- function(t) { P <- r$PL[[s$key(t)]]; if (is.null(P)) stop("no length key at time ", t); P }
   ix_of <- function(g) { i <- unname(which(vapply(s$idx, function(z) identical(z$sel, g), TRUE))); if (length(i)) i[1] else NA }
