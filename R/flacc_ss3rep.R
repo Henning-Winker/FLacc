@@ -26,7 +26,7 @@ flacc_fleet_table <- function(d) {
 #' @param peel_years years whose observations were excluded from the fit (set by [flacc_retro()]).
 #' @return a list with the fields above (class `flacc_ss3rep`).
 #' @export
-flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
+flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
   d <- fit$data_obs %||% fit$data; r <- fit$report; s <- fit$setup; b <- d$biol; yrs <- d$years; ny <- length(yrs)
   ft <- flacc_fleet_table(d); fid <- function(n) ft$id[match(n, ft$name)]
   ns <- s$ns %||% 1; peeled <- function(y) !is.null(peel_years) & y %in% peel_years
@@ -52,7 +52,7 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
         if (sum(o) <= 0) return(NULL)
         data.frame(Yr = yrs[y], Month = 7, Seas = 1, Subseas = 1, Time = yrs[y] + 0.5, Fleet = fid(cp$gear), Area = 1, Repl. = 1,
                    Sexes = sexes, Kind = "LEN", Part = 0, Ageerr = 0, Sex = sex, Lbin_lo = -1, Lbin_hi = -1, Bin = d$LB,
-                   Obs = o, Exp = e, Pearson = (o - e) / sqrt(pmax(e * (1 - e), 1e-12) / nsamp), Nsamp_adj = nsamp, Nsamp_in = nsamp,
+                   Obs = unname(as.numeric(o)), Exp = unname(as.numeric(e)), Pearson = unname(as.numeric((o - e) / sqrt(pmax(e * (1 - e), 1e-12) / nsamp))), Nsamp_adj = unname(nsamp), Nsamp_in = unname(nsamp),
                    effN = NA_real_, Like = 0, SuprPer = "No", Used = "yes")
       }
       if (ns == 1 || !cp$sexed) {
@@ -283,4 +283,168 @@ flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
     Length_comp_error_controls = data.frame(Fleet = ft$id, CompError = if (identical(fit$settings$obs_model, "dm")) 1 else 0),
     flacc_refpts = rp, flacc_fbar = fb),
     class = c("flacc_ss3rep", "list"))
+}
+
+flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
+  out <- flacc2ss3rep_annual(fit, peel_years)
+  s <- fit$setup
+  if ((s$nse %||% 1) > 1 || !is.null(s$area) || any(!is.na(s$comp_link %||% NA)) || !is.null(s$ret$f))
+    out <- flacc_ss3rep_struct(fit, out, peel_years)
+  out
+}
+
+# Seasons, areas, retention and linked sample gears in the SS3 report (internal): fleets are the fishing fleets and
+# the survey gears (gears that only hold a fleet's samples are mapped back to that fleet, with season and partition);
+# catch, discards, indices and compositions by season and area; time series by area and season; retention in
+# sizeselex (Ret, Keep, Dead); F and catch at age by season.
+flacc_ss3rep_struct <- function(fit, out, peel_years = NULL) {
+  d <- fit$data_obs %||% fit$data; r <- fit$report; s <- fit$setup; b <- d$biol; yrs <- d$years; ny <- length(yrs)
+  nse <- s$nse %||% 1; dur <- s$sdur %||% rep(1 / nse, nse); sst <- s$sstart %||% ((seq_len(nse) - 1) / nse)
+  ns <- s$ns %||% 1; na <- s$area$n %||% 1
+  link <- s$comp_link %||% rep(NA_integer_, length(d$gears))
+  real <- d$gears[is.na(link)]
+  nm <- unique(c(d$fleets, real, names(d$indices)[!(names(d$indices) %in% real)]))
+  ft <- data.frame(id = seq_along(nm), name = nm, type = ifelse(nm %in% d$fleets, 1L, 3L), stringsAsFactors = FALSE)
+  fid <- function(n) ft$id[match(n, ft$name)]
+  garea <- function(g) { j <- match(g, d$gears); a <- if (is.na(j) || is.null(s$area)) NA else s$area$gear[j]; ifelse(is.na(a), 1L, a) }
+  iarea <- function(i) { a <- if (is.null(s$area)) NA else s$area$index[i]; ifelse(is.na(a), 1L, a) }
+  seas_of <- function(tau) if (nse == 1) 1L else as.integer(flacc_season_of(tau, sst))
+  peeled <- function(y) !is.null(peel_years) & y %in% peel_years
+  dm <- rep(1, length(d$fleets)); if (!is.null(s$ret$f)) dm[s$ret$f] <- s$ret$dmort
+  Fq <- function(y, q, f) if (!is.null(r$Fse)) as.numeric(r$Fse[[y]][[q]])[f] else fleet_F(fit)[y, f]
+  # fleets
+  definitions <- data.frame(Fleet = ft$id, fleet_type = ft$type, timing = ifelse(ft$type == 1, -1, 1),
+                            area = vapply(ft$name, function(g) if (g %in% names(d$indices) && !(g %in% d$gears)) iarea(match(g, names(d$indices))) else garea(g), 1L),
+                            catch_units = 1, catch_mult = 0, survey_units = 1, survey_error = 0, Fleet_name = ft$name)
+  # indices: season, month and area of their time
+  cpue <- out$cpue
+  if (!is.null(cpue) && nrow(cpue)) {
+    ii <- match(cpue$Fleet_name, names(d$indices)); tau <- vapply(ii, function(i) d$indices[[i]]$tau %||% 0.5, 0)
+    cpue$Fleet <- fid(cpue$Fleet_name); cpue$Area <- vapply(ii, iarea, 1L); cpue$Seas <- vapply(tau, seas_of, 1L)
+    cpue$Month <- 1 + 12 * tau; cpue$Time <- cpue$Yr + tau
+  }
+  # length compositions: fleet, season, partition (0 whole, 1 discard, 2 retained), sex
+  pcode <- c(total = 0L, discard = 1L, retained = 2L)
+  comp_rows <- function(j0) {
+    cp <- d$comps[[j0]]; jj <- if (is.na(link[j0])) j0 else link[j0]; g <- d$gears[jj]; isf <- g %in% d$fleets
+    tau <- cp$timing$tau[1] %||% 0.5; q <- seas_of(tau)
+    part <- if (!isf) 0L else if (!is.null(s$ret$f) && match(g, d$fleets) %in% s$ret$f) pcode[[s$comp_part[j0] %||% "retained"]] else 0L
+    out <- list()
+    for (y in which(cp$n > 0)) {
+      add <- function(o, e, sex, sexes, nsamp) {
+        if (sum(o) <= 0) return(NULL)
+        data.frame(Yr = yrs[y], Month = 1 + 12 * tau, Seas = q, Subseas = 1, Time = yrs[y] + tau, Fleet = fid(g), Area = garea(g), Repl. = 1,
+                   Sexes = sexes, Kind = "LEN", Part = part, Ageerr = 0, Sex = sex, Lbin_lo = -1, Lbin_hi = -1, Bin = d$LB,
+                   Obs = unname(as.numeric(o)), Exp = unname(as.numeric(e)), Pearson = unname(as.numeric((o - e) / sqrt(pmax(e * (1 - e), 1e-12) / nsamp))), Nsamp_adj = unname(nsamp), Nsamp_in = unname(nsamp),
+                   effN = NA_real_, Like = 0, SuprPer = "No", Used = "yes")
+      }
+      if (ns == 1 || !isTRUE(cp$sexed)) {
+        out[[length(out) + 1]] <- add(cp$obs[y, ] / sum(cp$obs[y, ]), r$Lpred[[j0]][y, ], 1, 0, cp$ess[y])
+      } else {
+        if (cp$ess_u[y] > 0) out[[length(out) + 1]] <- add(cp$obsU[y, ] / sum(cp$obsU[y, ]), r$Lpred[[j0]][y, ], 1, 0, cp$ess_u[y])
+        if (cp$ess_s[y] > 0) {
+          tot <- sum(cp$obsF[y, ] + cp$obsM[y, ])
+          out[[length(out) + 1]] <- add(cp$obsF[y, ] / tot, r$LpredF[[j0]][y, ], 1, 3, cp$ess_s[y])
+          out[[length(out) + 1]] <- add(cp$obsM[y, ] / tot, r$LpredM[[j0]][y, ], 2, 3, cp$ess_s[y])
+        }
+      }
+    }
+    do.call(rbind, out)
+  }
+  ld <- do.call(rbind, lapply(seq_along(d$comps), comp_rows))
+  ghost <- if (!is.null(ld) && length(peel_years)) ld[ld$Yr %in% peel_years, ] else if (!is.null(ld)) ld[0, ] else data.frame()
+  if (nrow(ghost)) ghost$Fleet <- -ghost$Fleet
+  if (!is.null(ld)) ld <- ld[!(ld$Yr %in% peel_years), ]
+  # catch (retained; dead = retained + discards x discard mortality) and discards by season
+  Cs <- d$C_season %||% array(d$C, c(ny, 1, length(d$fleets)))
+  Cp <- r$Cps %||% array(r$Cpred, c(ny, 1, length(d$fleets)))
+  Dp <- r$Dps %||% (if (!is.null(r$Dpred)) array(r$Dpred, c(ny, 1, length(d$fleets))) else array(0, dim(Cp)))
+  csd <- flacc_catch_sd(fit$settings$catch.sd, d$fleets)
+  catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(nse), function(q)
+    data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = garea(d$fleets[f]), Yr = yrs, Seas = q, Time = yrs + sst[q] + dur[q] / 2,
+               Obs = Cs[, q, f], Exp = Cp[, q, f], Mult = 1, `Exp*Mult` = Cp[, q, f], se = csd[f],
+               F = vapply(seq_len(ny), function(y) Fq(y, q, f), 0), Like = 0,
+               sel_bio = Cp[, q, f] + Dp[, q, f], dead_bio = Cp[, q, f] + dm[f] * Dp[, q, f], ret_bio = Cp[, q, f], check.names = FALSE)))))
+  discard <- data.frame()
+  if (!is.null(d$discards) && nrow(d$discards)) {
+    dd <- d$discards; f <- match(as.character(dd$fleet), d$fleets); y <- match(dd$year, yrs); q <- dd$season %||% rep(1L, nrow(dd))
+    ex <- if (nse > 1 && !is.null(dd$season)) Dp[cbind(y, q, f)] else (r$Dpred %||% matrix(NA, ny, length(d$fleets)))[cbind(y, f)]
+    sdv <- if (identical(fit$settings$discard_lik, "normal")) dd$cv * dd$obs else dd$cv
+    discard <- data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = vapply(d$fleets[f], garea, 1L), Yr = dd$year, Seas = q,
+                          Subseas = 1, Month = 1 + 12 * (sst[q] + dur[q] / 2), Time = dd$year + sst[q] + dur[q] / 2, Obs = dd$obs, Exp = ex,
+                          Std_in = sdv, Std_use = sdv, Dev = dd$obs - ex, Like = 0, `Like+log(s)` = 0, SuprPer = "No",
+                          Use = ifelse(peeled(dd$year), -1, 1), check.names = FALSE)
+  }
+  # time series by area and season
+  rarea <- s$area$row %||% rep(1L, length(s$row_age)); wt <- as.numeric(r$wt_v %||% s$wt_v)
+  fec <- function(y) as.numeric(if (!is.null(r$fec_y)) r$fec_y[y, ] else (r$wt_v %||% s$wt_v) * (r$mat_v %||% s$mat_v))
+  af <- r$afrac_y %||% matrix(1, ny, 1)
+  Nq <- function(y, q) as.numeric(if (!is.null(r$Nse)) r$Nse[[y]][[q]] else r$Nall[[y]])
+  ts <- do.call(rbind, lapply(seq_len(na), function(a) do.call(rbind, lapply(seq_len(nse), function(q) {
+    k <- rarea == a
+    x <- data.frame(Area = a, Yr = yrs, Era = "TIME", Seas = q,
+                    Bio_all = vapply(seq_len(ny), function(y) sum((Nq(y, q) * wt)[k]), 0),
+                    Bio_smry = vapply(seq_len(ny), function(y) sum((Nq(y, q) * wt)[k & s$row_age > 1]), 0),
+                    SpawnBio = if (q == 1) vapply(seq_len(ny), function(y) sum((Nq(y, 1) * fec(y))[k]), 0) else NA_real_,
+                    Recruit_0 = if (q == 1) r$R * af[, min(a, ncol(af))] else 0)
+    for (f in seq_along(d$fleets)) {
+      on <- garea(d$fleets[f]) == a
+      x[[paste0("sel(B):_", fid(d$fleets[f]))]] <- if (on) Cp[, q, f] + Dp[, q, f] else 0
+      x[[paste0("dead(B):_", fid(d$fleets[f]))]] <- if (on) Cp[, q, f] + dm[f] * Dp[, q, f] else 0
+      x[[paste0("retain(B):_", fid(d$fleets[f]))]] <- if (on) Cp[, q, f] else 0
+      x[[paste0("obs_cat:_", fid(d$fleets[f]))]] <- if (on) Cs[, q, f] else 0
+      x[[paste0("F:_", fid(d$fleets[f]))]] <- if (on) vapply(seq_len(ny), function(y) Fq(y, q, f), 0) else 0
+    }
+    x
+  }))))
+  v0 <- ts[ts$Yr == yrs[1], ]; v0$Era <- "VIRG"; v0$Yr <- yrs[1] - 2
+  if (any(v0$Seas == 1)) v0$SpawnBio[v0$Seas == 1] <- r$SSB0 * (r$afrac %||% 1)[pmin(v0$Area[v0$Seas == 1], length(r$afrac %||% 1))]
+  ts <- rbind(v0, ts)
+  # selectivity at length with retention (SS3 sizeselex: Lsel, Ret, Mort, Keep, Dead), by sex
+  lm <- format(d$Lmid, trim = TRUE)
+  srow <- function(fac, g, y, sx, v) data.frame(Factor = fac, Fleet = fid(g), Yr = yrs[y], Sex = sx, Label = paste0(yrs[y], "_", fid(g), "_", fac),
+                                               matrix(as.numeric(v), 1, dimnames = list(NULL, lm)), check.names = FALSE)
+  sel_age <- s$sel_age %||% rep(FALSE, length(d$gears))
+  sizeselex <- do.call(rbind, lapply(which(is.na(link) & !sel_age), function(j) {
+    g <- d$gears[j]; f <- match(g, d$fleets)
+    do.call(rbind, lapply(c(ny, 1), function(y) do.call(rbind, lapply(seq_len(ns), function(sx) {
+      sv <- as.numeric(sel_at(r, j, y)); rows <- srow("Lsel", g, y, sx, sv)
+      if (!is.na(f) && !is.null(r$retL) && length(r$retL) >= f && !is.null(r$retL[[f]])) {
+        rt <- as.numeric(r$retL[[f]])
+        rows <- rbind(rows, srow("Ret", g, y, sx, rt), srow("Mort", g, y, sx, rep(dm[f], length(rt))),
+                      srow("Keep", g, y, sx, sv * rt), srow("Dead", g, y, sx, sv * (rt + (1 - rt) * dm[f])))
+      }
+      rows
+    }))))
+  }))
+  ageselex <- out$ageselex[out$ageselex$Fleet %in% fid(real), ]
+  # F and catch at age by season (rows of the fleet's area; mean over growth groups)
+  ra <- s$row_age; ages <- b$ages; sexrow <- s$row_sex %||% rep(1L, length(ra))
+  fatage <- catage <- list()
+  for (f in seq_along(d$fleets)) for (y in seq_len(ny)) for (q in seq_len(nse)) for (sx in seq_len(ns)) {
+    v <- as.numeric(vz_at(r, f, y)); k <- sexrow == sx & rarea == garea(d$fleets[f])
+    fa <- vapply(seq_along(ages), function(ia) { kk <- k & ra == ia; if (any(kk)) mean(v[kk]) else 0 }, 0) * Fq(y, q, f)
+    N <- Nq(y, q); Z <- as.numeric(if (!is.null(r$Zse)) r$Zse[[y]][[q]] else r$Zall[[y]])
+    cn <- Fq(y, q, f) * v / Z * N * (1 - exp(-Z * dur[q]))
+    cv <- vapply(seq_along(ages), function(ia) sum(cn[k & ra == ia]), 0)
+    hd <- data.frame(Area = garea(d$fleets[f]), Fleet = fid(d$fleets[f]), Sex = sx, Morph = sx, Yr = yrs[y], Seas = q, Era = "TIME")
+    fatage[[length(fatage) + 1]] <- cbind(hd, t(stats::setNames(fa, ages)))
+    catage[[length(catage) + 1]] <- cbind(hd[, c("Area", "Fleet", "Sex")], Type = "dead", hd[, c("Yr", "Seas", "Era")], t(stats::setNames(cv, ages)))
+  }
+  fatage <- do.call(rbind, fatage); catage <- do.call(rbind, catage)
+  names(fatage) <- c("Area", "Fleet", "Sex", "Morph", "Yr", "Seas", "Era", ages)
+  names(catage) <- c("Area", "Fleet", "Sex", "Type", "Yr", "Seas", "Era", ages)
+  exploitation <- do.call(rbind, lapply(seq_len(nse), function(q) {
+    x <- data.frame(Yr = yrs, Seas = q, Seas_dur = dur[q], annual_F = out$exploitation$annual_F)
+    for (f in seq_along(d$fleets)) x[[d$fleets[f]]] <- vapply(seq_len(ny), function(y) Fq(y, q, f), 0)
+    x
+  }))
+  recdist <- if (!is.null(r$afrac_y)) data.frame(Yr = yrs, r$afrac_y) else NULL
+  out[c("FleetNames", "fleet_ID", "fleet_type", "IsFishFleet", "nfleets", "nfishfleets", "definitions", "cpue", "lendbase",
+        "ghostlendbase", "catch", "discard", "timeseries", "sizeselex", "ageselex", "fatage", "catage", "exploitation",
+        "nseasons", "seasdurations", "nareas", "spawnseas", "flacc_recr_dist")] <-
+    list(ft$name, ft$id, ft$type, ft$type == 1, nrow(ft), sum(ft$type == 1), definitions, cpue, ld %||% data.frame(),
+         ghost, catch, discard, ts, sizeselex, ageselex, fatage, catage, exploitation, nse, dur, na, 1L, recdist)
+  out$Length_comp_error_controls <- data.frame(Fleet = ft$id, CompError = if (identical(fit$settings$obs_model, "dm")) 1 else 0)
+  out
 }

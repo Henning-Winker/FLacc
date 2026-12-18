@@ -71,7 +71,19 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
   M <- as.numeric(r$M_v %||% s$M_v); wt <- as.numeric(r$wt_v %||% s$wt_v); mat <- as.numeric(r$mat_v %||% s$mat_v)
   cwt <- as.numeric(r$cwt_v %||% s$cwt_v)
   nq <- if (seasons) nse else 1
-  sl <- c("n", "harvest", "m", "m_input", "catch.n", "catch.wt", "stock.wt", "mat")
+  sl <- c("n", "harvest", "m", "m_input", "catch.n", "catch.wt", "stock.wt", "mat", "landings.n", "landings.wt", "discards.n", "discards.wt")
+  ld <- r$LDse                                    # landings and discards by row (retention models)
+  Mq <- function(q) if (!is.null(s$Mrows)) as.numeric(s$Mrows[[q]]) else M * ms[q]
+  # landings and discards in FLR cells: numbers summed, weights = biomass / numbers
+  ldput <- function(g, L) {
+    if (is.null(L)) { g$landings.n <- g$catch.n; g$landings.wt <- g$catch.wt; g$discards.n <- 0 * g$catch.n; g$discards.wt <- g$catch.wt; return(g) }
+    agg <- function(v) flacc_flr_sum(as.numeric(v), k)
+    ln <- agg(L$ln); lb <- agg(L$lb); dn <- agg(L$dn); db <- agg(L$db)
+    g$landings.n <- ln; g$landings.wt <- ifelse(ln > 0, lb / ln, 0); g$discards.n <- dn; g$discards.wt <- ifelse(dn > 0, db / dn, 0)
+    g$catch.n <- ln + dn; g$catch.wt <- ifelse(ln + dn > 0, (lb + db) / (ln + dn), 0)
+    g
+  }
+  sumL <- function(Ls) if (is.null(Ls)) NULL else Reduce(function(a, b) Map(`+`, a, b), Ls)
   A <- stats::setNames(lapply(sl, function(x) array(0, c(s$na, ny, k$nu, nq))), sl)
   put <- function(y, q, g) for (x in sl) A[[x]][, y, , q] <<- array(g[[x]], c(s$na, k$nu))
   M0 <- M
@@ -92,15 +104,16 @@ flacc_stock_arrays <- function(fit, r = NULL, units = c("sex", "combined"), seas
         CN <- CB <- 0
         for (q in seq_len(nse)) {
           Nq <- as.numeric(r$Nse[[y]][[q]]); Zq <- as.numeric(r$Zse[[y]][[q]])
-          cq <- (Zq - M * ms[q]) / Zq * Nq * (1 - exp(-Zq * dur[q])); CN <- CN + cq; CB <- CB + cq * as.numeric(r$cwts[[q]])
+          cq <- (Zq - Mq(q)) / Zq * Nq * (1 - exp(-Zq * dur[q])); CN <- CN + cq; CB <- CB + cq * as.numeric(r$cwts[[q]])
         }
       }
-      put(y, 1, flacc_flr_agg(N, N * exp(-Z), CN, CB, M, wty, maty, k, split))
+      put(y, 1, ldput(flacc_flr_agg(N, N * exp(-Z), CN, CB, M, wty, maty, k, split), if (is.null(ld)) NULL else sumL(ld[[y]])))
     } else {
       for (q in seq_len(nse)) {
         Nq <- as.numeric(r$Nse[[y]][[q]]); Zq <- as.numeric(r$Zse[[y]][[q]])
-        cq <- (Zq - M * ms[q]) / Zq * Nq * (1 - exp(-Zq * dur[q]))
-        g <- flacc_flr_agg(Nq, Nq * exp(-Zq * dur[q]), cq, cq * as.numeric(r$cwts[[q]]), M * ms[q] * dur[q], wt, mat, k, split)
+        cq <- (Zq - Mq(q)) / Zq * Nq * (1 - exp(-Zq * dur[q]))
+        g <- flacc_flr_agg(Nq, Nq * exp(-Zq * dur[q]), cq, cq * as.numeric(r$cwts[[q]]), Mq(q) * dur[q], wt, mat, k, split)
+        g <- ldput(g, if (is.null(ld)) NULL else ld[[y]][[q]])
         if (q > 1) g$mat[] <- 0                       # spawning at the start of the year (season 1)
         put(y, q, g)
       }
@@ -120,8 +133,12 @@ flacc_stock_from_arrays <- function(AA, fit, name = NULL) {
     FLCore::FLQuant(a, dimnames = c(dn, list(iter = seq_len(ni))), units = units)
   }
   n <- q6("n", "1000"); cn <- q6("catch.n", "1000"); cw <- q6("catch.wt", "kg")
-  stk <- FLCore::FLStock(stock.n = n, catch.n = cn, landings.n = cn, discards.n = cn * 0,
-                         catch.wt = cw, landings.wt = cw, discards.wt = cw, stock.wt = q6("stock.wt", "kg"),
+  lnq <- if (!is.null(AA[[1]]$landings.n)) q6("landings.n", "1000") else cn
+  dnq <- if (!is.null(AA[[1]]$discards.n)) q6("discards.n", "1000") else cn * 0
+  lw <- if (!is.null(AA[[1]]$landings.wt)) q6("landings.wt", "kg") else cw
+  dw <- if (!is.null(AA[[1]]$discards.wt)) q6("discards.wt", "kg") else cw
+  stk <- FLCore::FLStock(stock.n = n, catch.n = cn, landings.n = lnq, discards.n = dnq,
+                         catch.wt = cw, landings.wt = lw, discards.wt = dw, stock.wt = q6("stock.wt", "kg"),
                          m = q6("m", "m"), mat = q6("mat", ""), harvest = q6("harvest", "f"),
                          name = name %||% "FLacc", desc = paste("FLacc fit converted with flacc2FLStockR()", format(Sys.Date())))
   FLCore::m.spwn(stk)[] <- 0; FLCore::harvest.spwn(stk)[] <- 0
@@ -247,7 +264,9 @@ flacc_flr_check <- function(stk, fit) {
   r <- flacc_full_report(fit); stk <- FLCore::iter(stk, 1)
   ns <- dim(stk)[4]; rel <- function(a, b) max(abs(a / b - 1), na.rm = TRUE)
   ssb <- as.numeric(FLCore::unitSums(FLCore::ssb(stk))[, , , 1])
-  ct <- as.numeric(FLCore::seasonSums(FLCore::unitSums(FLCore::catch(stk))))
+  # with retention the model's catch data are landings: FLR landings against them, FLR discards against the discards
+  ret <- !is.null(r$Dpred)
+  ct <- as.numeric(FLCore::seasonSums(FLCore::unitSums(if (ret) FLCore::landings(stk) else FLCore::catch(stk))))
   rec <- as.numeric(FLCore::unitSums(FLCore::stock.n(stk)[1, , , 1]))
   n <- FLCore::stock.n(stk)@.Data; z <- (FLCore::harvest(stk) + FLCore::m(stk))@.Data
   na <- dim(n)[1]; ny <- dim(n)[2]; pred <- obs <- numeric(0)
@@ -260,9 +279,14 @@ flacc_flr_check <- function(stk, fit) {
   bc <- h / zz * (1 - exp(-zz)) * FLCore::stock.n(stk); cn <- FLCore::catch.n(stk); ok <- cn@.Data > 1e-6 * max(cn@.Data)
   mi <- attr(stk, "m_input")
   fbar_flr <- as.numeric(FLCore::seasonSums(FLCore::unitMeans(FLCore::fbar(stk))))   # seasonal F rates add up to the annual
-  data.frame(quantity = c("SSB", "catch", "recruitment", "survival", "Baranov catch.n", "m vs input M", "Fbar vs flacc_fbar (mean)"),
+  out <- data.frame(quantity = c("SSB", if (ret) "landings" else "catch", "recruitment", "survival", "Baranov catch.n", "m vs input M", "Fbar vs flacc_fbar (mean)"),
              max_rel_diff = c(rel(ssb, r$SSB), rel(ct, rowSums(r$Cpred)), rel(rec, r$R), rel(obs[obs > 0], pred[obs > 0]),
                               max(abs(bc@.Data[ok] / cn@.Data[ok] - 1)),
                               if (is.null(mi)) NA else max(abs(as.numeric(m@.Data[, , , , 1, 1]) / as.numeric(mi) - 1), na.rm = TRUE),
                               mean(abs(fbar_flr / flacc_fbar(fit)$Fbar - 1))))
+  if (ret) {
+    ds <- as.numeric(FLCore::seasonSums(FLCore::unitSums(FLCore::discards(stk)))); dp <- rowSums(r$Dpred)
+    out <- rbind(out, data.frame(quantity = "discards", max_rel_diff = rel(ds[dp > 0], dp[dp > 0])))
+  }
+  out
 }

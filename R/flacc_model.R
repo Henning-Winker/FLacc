@@ -682,6 +682,22 @@ flacc_objective <- function(data, settings, s) {
       sv <- selj(s$fleet_gear[f], y) * (if (part == "retained") rL(f, y) else 1 - rL(f, y))
       fm(as.vector((P * s$WlC) %*% sv) * s$a0f, f)
     }
+    ret_n <- function(f, y, P, part = "retained") {     # numbers (as ret_w without weight)
+      sv <- selj(s$fleet_gear[f], y) * (if (part == "retained") rL(f, y) else 1 - rL(f, y))
+      fm(as.vector(P %*% sv) * s$a0f, f)
+    }
+    # landings and discards by row (numbers and biomass) for FLR (retention models): fleets without retention land
+    # their whole catch
+    lnd_rows <- function(Fv, N, Z, dt, y, P, a0q, vzfun, cw) {
+      bar <- N * (1 - exp(-Z * dt)) / Z; ln <- lb <- dn <- db <- 0 * N
+      for (f in seq_len(s$nf)) {
+        if (!is.null(retL[[f]])) {
+          ln <- ln + Fv[f] * ret_n(f, y, P) * a0q * bar; lb <- lb + Fv[f] * ret_w(f, y, P) * a0q * bar
+          dn <- dn + Fv[f] * ret_n(f, y, P, "discard") * a0q * bar; db <- db + Fv[f] * ret_w(f, y, P, "discard") * a0q * bar
+        } else { cn <- Fv[f] * vzfun(f) * bar; ln <- ln + cn; lb <- lb + cn * cw(f) }
+      }
+      list(ln = ln, lb = lb, dn = dn, db = db)
+    }
     vzf <- function(f, y) if (is.null(vz_y[[f]])) vz[[f]] else vz_y[[f]][[y]]
     # catch weight of the fish each fleet selects (settings$catch_wt = "selected", as SS3): mid-year
     # sum_L key x sel x w(L) / sum_L key x sel, by row; gears with selectivity at age keep the row's mean weight
@@ -731,7 +747,7 @@ flacc_objective <- function(data, settings, s) {
     Cpred <- Fyear <- Dpred <- matrix(0, ny, nf) * R0
     P5r <- PL[[s$key(0.5)]]
     Nall <- Zall <- vector("list", ny)
-    Nse <- Zse <- Fse <- CFse <- vector("list", ny)     # by year: lists over seasons (N at season start, Z, F; Baranov N (1 - e^-Zd) / Z)
+    Nse <- Zse <- Fse <- CFse <- LDse <- vector("list", ny)     # by year: lists over seasons (N at season start, Z, F; Baranov N (1 - e^-Zd) / Z)
     if (nse > 1) {
       # selectivity at age by season (mean over the season's znodes) and catch weight at mid-season
       mkvzs <- function(q, sv, j) {
@@ -816,10 +832,11 @@ flacc_objective <- function(data, settings, s) {
         for (f in seq_len(nf)) Cpred[y, f] <- if (!is.null(yvy[[f]])) sum(Fy[f] * yvy[[f]] / Z * N * (1 - exp(-Z))) else
           sum(Fy[f] * vzf(f, y) / Z * N * (1 - exp(-Z)) * cwt_at(f, y))
         if (!is.null(s$ret)) for (f in s$ret$f) Dpred[y, f] <- sum(Fy[f] * ret_w(f, y, P5r, "discard") / Z * N * (1 - exp(-Z)))
+        if (!is.null(s$ret$f)) LDse[[y]] <- list(lnd_rows(Fy, N, Z, 1, y, P5r, 1, function(f) vzf(f, y), function(f) cwt_at(f, y)))
         surv <- N * exp(-Z)
       } else {
         # explicit seasons: F rates by season (annual F x season share x nseason, or estimated by season)
-        Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- CFse[[y]] <- vector("list", nse)
+        Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- CFse[[y]] <- LDse[[y]] <- vector("list", nse)
         Zsum <- 0 * N; Fsum <- rep(0, nf) * R0
         for (q in seq_len(nse)) {
           Fq <- if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] / dur[q] else exp(log_F[(y - 1) * nse + q, ])
@@ -844,6 +861,7 @@ flacc_objective <- function(data, settings, s) {
               Dps[y, q, f] <- dq; Dpred[y, f] <- Dpred[y, f] + dq
             }
           }
+          if (!is.null(s$ret$f)) LDse[[y]][[q]] <- lnd_rows(Fq, N, Z, dur[q], y, Pmq, a0q, function(f) vzsf(q, f, y), function(f) cwts[[q]])
           N <- N * exp(-Z * dur[q]); Zsum <- Zsum + Z * dur[q]; Fsum <- Fsum + Fq * dur[q]
           if (q < nse && !is.null(s$sc) && s$sc$seasonal) N <- sc_apply(N, s$sc)   # sex change at the next season's start
         }
@@ -1135,6 +1153,7 @@ flacc_objective <- function(data, settings, s) {
       # yield in reference points and forecasts: landings)
       yv <- lapply(seq_len(nf), function(f) if (is.null(retL[[f]])) vzf(f, ny) * cwt_at(f, ny) else ret_w(f, ny, P5r))
       RTMB::REPORT(retL); RTMB::REPORT(Dpred); RTMB::REPORT(nll_d); RTMB::REPORT(yv)
+      if (!is.null(s$ret$f)) RTMB::REPORT(LDse)
       if (nse > 1) RTMB::REPORT(Dps)
     }
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM); RTMB::REPORT(Ealk); RTMB::REPORT(Ecaa)
