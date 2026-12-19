@@ -1,0 +1,8 @@
+run,seconds,note
+fit_hess,31.7,SS3 3.30.24 Linux; this machine; with Hessian
+retro_elapsed,38,5 peels without Hessian (as FLacc peels without SEs); two at a time on 2 cores
+peel_2024,12.0,no Hessian
+peel_2023,12.0,no Hessian
+peel_2022,13.8,no Hessian
+peel_2021,15.0,no Hessian
+peel_2020,10.9,no Hessian

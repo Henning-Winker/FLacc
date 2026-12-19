@@ -19,9 +19,10 @@
 
 #' Number of spin-up years (settings$spinup$years = "auto")
 #' @param data flacc_data
-#' @param sp spin-up settings list
+#' @param sp spin-up settings list (default: `years = "auto"`)
 #' @export
-flacc_spinup_n <- function(data, sp) {
+flacc_spinup_n <- function(data, sp = list(years = "auto")) {
+  if (isTRUE(sp)) sp <- list(years = "auto")
   if (is.numeric(sp$years)) return(as.integer(sp$years))
   b <- data$biol; M <- b$M_a %||% b$M
   Mm <- mean(M[b$ages >= 1])

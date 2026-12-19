@@ -1,0 +1,203 @@
+---
+title: "Pacific hake: age-based FLacc from the SS3 assessment"
+subtitle: "Time-varying selectivity at age, an acoustic survey and recruitment variability"
+---
+
+
+The 2019 Pacific hake assessment (US-Canada, SS3 3.30.14) as stored in ss3diags2 (`data(ss3phk)`): 1966-2019, one
+sex, ages 0-20, a fishery and an acoustic survey with age compositions only, empirical weight at age, fishery
+selectivity varying by year (SS3 age pattern 17 with additive deviations 1991-2019), Dirichlet-multinomial
+weighting, steepness estimated with a beta prior and recruitment deviations with sigmaR 1.4. New in FLacc for it:
+
+* **ageing error by observation**: SS3 uses 45 ageing error definitions, one per year of age data, to follow the
+  strong cohorts; FLacc takes a named list of ageing error matrices (`flacc_data(ageing_error = list(...))`) and
+  each age composition names its own;
+* **additive selectivity deviations** (SS3 `_DEVadd_`, dev_link 2): P(y) = P + dev(y) x se in the deviation years
+  (FLacc had the random walk only);
+* **SS3 age pattern 17 with -1000 at any age** (zero selectivity there; the survey selects from age 2);
+* **initial-age deviations** without bias adjustment and with their own plus-group deviation, as SS3;
+* **SS3's addtocomp** (a constant added to the observed and expected proportions), the **full beta prior** on
+  steepness, SS3's bounds on ln(theta), and the DM parameters and effective sample sizes of this older SS3 report;
+* **weight at age** rebuilt from the report (the wtatage table is not in this r4ss output): catch and stock weight
+  from SS3's body weight at age by year, and fecundity as maturity x weight with maturity solved from SS3's SSB
+  (exact to 3e-6).
+
+```{r}
+suppressPackageStartupMessages({
+  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)
+  library(ggplot2); library(data.table); library(patchwork)
+})
+timed <- function(expr) {   # wall time of a fit: building, fitting and the Hessian
+  t0 <- Sys.time(); x <- expr; x$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs")); x
+}
+ss3_seconds <- function(rep) {   # SS3's own run time, from the report header ("0 hours, 5 minutes, 3 seconds.")
+  sum(as.numeric(regmatches(rep$RunTime, gregexpr("[0-9]+", rep$RunTime))[[1]]) * c(3600, 60, 1))
+}
+th <- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())
+gdir <- "fits/phk_pac"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)
+keep <- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit
+  fl <- file.path(gdir, paste0(name, ".rds"))
+  if (file.exists(fl) && !identical(Sys.getenv("REFIT"), "true")) return(readRDS(fl))
+  x <- expr
+  y <- x; if (inherits(y, "flacc_fit")) y$obj <- NULL   # the TMB object cannot be saved; FLacc rebuilds it when needed
+  saveRDS(y, fl); x
+}
+```
+
+# SS3
+
+The SS3 report (`r4ss::SS_output()`) as stored in ss3diags2 (copied to `data/phk_pac/`):
+
+```{r}
+e <- new.env(); load("data/phk_pac/ss3phk.rda", envir = e); rep <- e$ss3phk
+dq <- function(l) rep$derived_quants[l, "Value"]
+ey <- rep$endyr
+c(SS3 = rep$SS_versionshort %||% substr(rep$SS_version, 1, 12), years = paste(rep$startyr, ey, sep = "-"), sexes = rep$nsexes,
+  ages = paste0("0-", rep$accuage), fleets = sum(rep$fleet_type <= 2), surveys = sum(rep$fleet_type == 3))
+```
+
+SS3's status in the last year:
+
+```{r}
+knitr::kable(data.table(quantity = c("SSB0", paste("SSB", ey), "SSB/SSB0", "SSB/SSBmsy", "SSBmsy/SSB0"),
+                        SS3 = signif(c(dq("SSB_Virgin"), dq(paste0("SSB_", ey)), dq(paste0("SSB_", ey)) / dq("SSB_Virgin"),
+                                       dq(paste0("SSB_", ey)) / dq("SSB_MSY"), dq("SSB_MSY") / dq("SSB_Virgin")), 4)))
+```
+
+Index fits and runs tests of SS3 (ss3diags2):
+
+```{r ss3-indices, fig.height = 6}
+ss3plot_indices(ss3_indices(rep), fit = ss3_indices(rep, what = "exp"))
+
+```
+```{r ss3-runs, fig.height = 6}
+ss3plot_runs(rep)
+```
+
+# FLacc
+
+## Convert the SS3 report
+
+`flacc_input()` reads the SS3 report: data as SS3 used them (with SS3's sample sizes, SEs and ageing error),
+biology at SS3's estimates, SS3's selectivity forms and parameters (`sel_form = "ss3"`), and SS3's estimates of R0
+and the recruitment deviations as start values. The notes list what it took from SS3:
+
+```{r}
+inp <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", comp_error = "dm")
+```
+
+
+## Step 1: the SS3 approximation
+
+Selectivity (and its deviations by year) fixed at SS3's estimates; FLacc estimates R0, the recruitment deviations,
+F and the catchabilities:
+
+```{r}
+inp1 <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", sel = "fixed", comp_error = "dm", verbose = FALSE)
+f1 <- keep("f1", fit_flacc_input(inp1, sel_devs = "fixed"))
+f1
+```
+
+## Step 2: selectivity estimated
+
+The selectivity parameters (and deviations) that SS3 estimates are estimated as well:
+`update_flacc()` refits step 1 with the changes: SS3's fixed values only (`sel_fixed`), SS3's estimates as start
+values (`sel_init`) and no map, so the selectivity parameters and deviations are estimated:
+
+```{r}
+f2 <- keep("f2", timed(update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map = NULL)))
+f2
+```
+
+## FLacc against SS3
+
+Unfished SSB, SSB in the last year and status:
+
+```{r}
+d <- inp$data; ny <- length(d$years)
+fits <- list("SS3 approximation" = f1, "selectivity estimated" = f2)
+tab <- rbindlist(lapply(names(fits), function(m) {
+  f <- fits[[m]]
+  data.table(model = m, objective = round(f$opt$objective, 1), SSB0 = signif(f$report$SSB0, 5), SSB_last = signif(f$report$SSB[ny], 5),
+             SSB_SSB0 = round(f$report$SSB[ny] / f$report$SSB0, 3), SSB_SSBmsy = round(f$report$SSB[ny] / f$refpts[["SSBmsy"]], 3),
+             seconds = round(f$time[["total"]]))
+}))
+tab <- rbind(data.table(model = "SS3", SSB0 = signif(dq("SSB_Virgin"), 5), SSB_last = signif(dq(paste0("SSB_", ey)), 5),
+                        SSB_SSB0 = round(dq(paste0("SSB_", ey)) / dq("SSB_Virgin"), 3),
+                        SSB_SSBmsy = round(dq(paste0("SSB_", ey)) / dq("SSB_MSY"), 3)), tab, fill = TRUE)
+knitr::kable(tab)
+
+```
+```{r flacc-trj, fig.height = 6}
+ts3 <- rep$timeseries[rep$timeseries$Era == "TIME", ]
+ts3 <- ts3[, c("Yr", "SpawnBio", "Recruit_0")]; ts3 <- aggregate(cbind(SpawnBio, Recruit_0) ~ Yr, ts3, sum)
+trj <- rbind(data.table(model = "SS3", year = ts3$Yr, SSB = ts3$SpawnBio, R = ts3$Recruit_0),
+             rbindlist(lapply(names(fits), function(m)
+               data.table(model = paste("FLacc", m), year = d$years, SSB = fits[[m]]$report$SSB, R = fits[[m]]$report$R))))
+ggplot(melt(trj, id.vars = c("model", "year")), aes(year, value, colour = model, linetype = model)) + geom_line() +
+  facet_wrap(~variable, ncol = 1, scales = "free_y") + scale_linetype_manual(values = c(1, 1, 2)) +
+  labs(x = NULL, y = NULL, colour = NULL, linetype = NULL) + th + theme(legend.position = "top")
+```
+
+SSB of FLacc relative to SS3 by year:
+
+```{r}
+ratio <- trj[model != "SS3"][ts3, on = .(year = Yr), nomatch = 0][, .(model, year, ratio = SSB / SpawnBio)]
+ratio[, .(min = round(min(ratio), 3), max = round(max(ratio), 3), last = round(ratio[.N], 3)), by = model]
+```
+
+FLacc reproduces SS3's SSB within a few percent across the series and to 1% in the last year, and its steepness
+(0.856 against 0.854). SSBmsy differs: FLacc's reference points use the mean weight at age of the last three years
+(`settings$bio.years`), SS3's its benchmark years.
+
+## Diagnostics of FLacc (selectivity estimated)
+
+```{r}
+rp <- flacc2ss3rep(f2)
+
+```
+```{r flacc-indices, fig.height = 6}
+ss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = "exp"))
+
+```
+```{r flacc-runs, fig.height = 6}
+ss3plot_runs(rp)
+```
+
+Fits to the age compositions (FLacc, selectivity estimated):
+
+```{r flacc-ages, fig.height = 6}
+ss3plot_comps(ss3_agecomp(rp), fit = ss3_agecomp(rp, what = "exp"), type = "mean")
+```
+
+## FLStockR and the advice plot
+
+`flacc2FLStockR()` of the fit with selectivity estimated, with 100 parameter draws; the FLR slots reproduce the
+model:
+
+```{r}
+stk <- keep("stk", flacc2FLStockR(f2, nsim = 100, name = "phk"))
+flacc_flr_check(stk, f2)
+
+```
+```{r flacc-advice, fig.height = 7}
+plotAdvice(stk, rpts = iterMedians(stk@refpts)[intersect(c("Ftgt", "Btgt", "MSY", "B0", "R0", "Blim", "Bthr"), dimnames(stk@refpts)$params)])
+```
+
+# Run time
+
+The base model with the Hessian (as SS3 runs by default). FLacc: building, fitting and the Hessian on this machine
+(2-core cloud machine). SS3: its own run time from the report header (`RunTime`), on the machine that ran it (with the Hessian: check the report has standard deviations); the SS3 input files are not in ss3diags2, so it cannot be rerun here.
+
+```{r}
+rt <- data.table(stock = "phk_pac", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
+                 seconds = round(c(ss3_seconds(rep), f2$wall), 1), machine = c(paste("machine that wrote the report,", format(as.Date(as.POSIXct(rep$repfiletime, format = "%a %b %d %H:%M:%S %Y")))), "this machine"))
+rt[, ratio := round(seconds[1] / seconds, 1)][]
+```
+
+# Session
+
+```{r}
+sessionInfo()
+```
+

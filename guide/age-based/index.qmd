@@ -1,0 +1,20 @@
+---
+title: "Age-based assessments"
+subtitle: "Catch at age, surveys and weights at age"
+---
+
+These pages fit FLacc to age-based assessments of record and compare the results with them. The inputs are taken
+from the published Stock Synthesis runs with `flacc_input()`, which reads catch, age compositions with their sample
+sizes, indices, weights at age, maturity and the stock-recruitment settings.
+
+| Page | Stock | What it shows |
+|---|---|---|
+| [North Sea sole](sole.qmd) | sol.27.4 (ICES) | fishery, discard and two survey age compositions; Dirichlet-multinomial weighting as SS3; selectivity at age with a random walk |
+| [Central Baltic herring](herring.qmd) | her.27.25-2932 (ICES) | catch at age and acoustic surveys |
+| [Pacific hake](pacific-hake.qmd) | US-Canada | time-varying selectivity at age; acoustic survey; strong recruitment variability |
+
+Age-based pages are less data-limited than the reef examples but simpler in structure than the integrated ones: there
+are no length compositions, and weights at age are given rather than modelled from growth.
+
+The same three objects (settings, fleet table, parameter table) apply: `flacc_fleets(fit)` and `flacc_pars(fit)` show
+the tables of any fit on these pages.

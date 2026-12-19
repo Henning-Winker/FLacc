@@ -1,0 +1,337 @@
+---
+title: "Pandalus (pra.27.3a4a): the SS3 structure in FLacc"
+subtitle: "Seasons, sex change, retention and discards; reproducing SS3, then refitting"
+---
+
+
+Northern shrimp (*Pandalus borealis*) in the Skagerrak and Norwegian Deep (ICES 3.a and 4.a East) is assessed with
+SS3 in a structure well beyond an annual age-structured model: **four seasons**, **two areas** (3.a and 4.a, no
+movement), **two sexes with sex change** (shrimp are born male and turn female at age 2-3), six fishing fleets by
+area with **retention and discards**, and two surveys. The SS3 example in ss3diags2 holds the fitted model and its
+input files.
+
+FLacc's main model (`fit_flacc()`) now holds this structure with switchable modules, all off by default:
+
+* **seasons** of any length (`nseason`, `season_dur`), M by season and age, F by season (as parameters or
+  hybrid, solved to each season's catch), samples at their time in the season;
+* **sex change** by age (`sex_change`), here at the start of every season, with exact equilibria;
+* **areas** (`areas`): the stock's rows repeated by area, each with its share of the recruits (a base share and
+  random-walk deviations by year); fleets fish and surveys sample their area; one spawning stock;
+* **retention and discards** (`retention`): logistic retention in length by fleet with random-walk deviations of
+  the inflection, discard mortality, discards fitted, length samples of the retained, discarded or whole catch;
+* SS3's conventions where they matter: initial F by season and fleet with the equilibrium catch, robust catch
+  likelihood, CompressBins and addtocomp, first-year recruitment from the stock-recruitment curve, exact
+  sum-to-zero of the main recruitment deviations, SS3's length keys at the start and middle of each season.
+
+The separate seasonal-spatial engine that FLacc used for this stock until now (`R/flacc_ssa.R`) is retired: it
+still reads the SS3 report (`ss3rep_to_flacc_ssa()`), and it is kept as a test of the main model.
+
+```{r}
+suppressPackageStartupMessages({
+  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)
+  library(ggplot2); library(data.table)
+})
+gdir <- "fits/pra_3a4a"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)
+keep <- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit
+  fl <- file.path(gdir, paste0(name, ".rds"))
+  if (file.exists(fl) && !identical(Sys.getenv("REFIT"), "true")) return(readRDS(fl))
+  x <- expr
+  strip <- function(z) { if (inherits(z, "flacc_fit")) z$obj <- NULL; z }
+  y <- if (inherits(x, "flacc_fit")) strip(x) else if (is.list(x) && !isS4(x)) structure(lapply(x, strip), class = class(x)) else x
+  saveRDS(y, fl); x
+}
+```
+
+# The SS3 run
+
+The SS3 report (`r4ss::SS_output()`, SS3 3.30.22) as stored in ss3diags2:
+
+```{r}
+rep <- readRDS("data/pra_3a4a/pra.27.3a4a.rds")
+c(seasons = rep$nseasons, areas = rep$nareas, sexes = rep$nsexes, ages = rep$accuage, years = paste(rep$startyr, rep$endyr, sep = "-"))
+data.table(fleet = rep$FleetNames, type = c("fishery", "bycatch", "survey")[rep$fleet_type], area = rep$fleet_area)
+
+dq <- rep$derived_quants
+knitr::kable(data.table(quantity = c("SSB0", "SSB 2024", "SSB 2024 / SSB0"),
+                        SS3 = signif(c(dq["SSB_Virgin", "Value"], dq["SSB_2024", "Value"], dq["SSB_2024", "Value"] / dq["SSB_Virgin", "Value"]), 4)))
+```
+
+# FLacc input
+
+`ss3rep_to_flacc_ssa()` reads the SS3 report: catch and discards by season, length compositions by fleet, season
+and partition, indices, SS3's biology by season (length keys, M), the sex change, the recruitment split,
+selectivity, retention and their deviations. `ssa_to_flacc()` turns it into data and settings of the main model:
+
+```{r}
+d <- ss3rep_to_flacc_ssa(rep)
+b <- ssa_to_flacc(d)
+```
+
+The modules switched on (settings), in brief:
+
+```{r}
+st <- b$settings
+str(st[c("nseason", "season_dur", "sex_change", "rec_first", "rec_sum0", "catch_lik", "comp_catch")], max.level = 1, give.attr = FALSE)
+str(st$areas, max.level = 1, give.attr = FALSE)
+str(st$retention[[1]], max.level = 1, give.attr = FALSE)
+```
+
+The length samples are held by one gear per fleet, season and partition (retained, discarded or whole catch),
+linked to their fleet (`comp_fleet`), with SS3's pooled upper bins (`comp_nkeep`) and added constant:
+
+```{r}
+c(gears = length(b$data$gears), sample_gears = length(b$names$comp_gears), samples = length(d$comps))
+head(unlist(st$comp_fleet), 6)
+```
+
+# FLacc at SS3's estimates
+
+Started at SS3's estimates, without optimising, the main model reproduces the retired engine (and so SS3):
+
+```{r}
+f0 <- suppressWarnings(fit_flacc(b$data, settings = st, sel_init = b$sel_init, start = b$start,
+                                 control = list(iter.max = 0, eval.max = 1), newton = 0, se = FALSE))
+r0 <- f0$obj$report(f0$obj$par)
+o0 <- FLacc:::ssa_run(d, FLacc:::ssa_start(d))
+s3 <- d$ss3$SSB[match(d$years, d$ss3$SSB[[1]]), 2]
+data.table(quantity = c("SSB0", "SSB ratio to the engine (range)", "SSB ratio to SS3 (range)", "R ratio to the engine (range)"),
+           value = c(sprintf("%.1f (engine %.1f, SS3 %.1f)", r0$SSB0, o0$SSB0, d$ss3$SSB0),
+                     paste(round(range(r0$SSB / o0$SSB), 5), collapse = " - "), paste(round(range(r0$SSB / s3), 4), collapse = " - "),
+                     paste(round(range(r0$R / o0$R), 5), collapse = " - ")))
+```
+
+# Fit
+
+FLacc estimates what SS3 estimates: R0, the recruitment deviations, the recruitment split and its deviations,
+selectivity and retention by fleet with the retention deviations, initial F by season and fleet, F by season for
+the fleets with F as parameters (the others hybrid) and the survey catchabilities:
+
+```{r}
+fit <- keep("fit", {
+  t0 <- Sys.time()
+  f <- fit_flacc(b$data, settings = st, sel_init = b$sel_init, start = b$start,
+                 control = list(iter.max = 3000, eval.max = 6000), newton = 2, se = TRUE)
+  f$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs")); f })   # building, fitting and the Hessian
+c(parameters = length(fit$opt$par), seconds_with_Hessian = round(fit$wall), seconds_fit = round(fit$time[["total"]]),
+  convergence = fit$opt$convergence, max_gradient = signif(fit$maxgrad, 2), Hessian_pd = fit$sdrep$pdHess)
+```
+
+# Comparison with SS3
+
+`plot_compare_flacc()` puts FLacc and SS3 on the same definitions: F is SS3's (Z - M averaged over ages 1-3, read
+from the report), catch is the dead catch (landings and dead discards), and B/Btgt and F/Ftgt use SS3's benchmark,
+Btgt = 30% SSB0 and Ftgt the F that gives it (FLacc's own, from its fit). Intervals are 95%, lognormal from SS3's
+standard deviations and from FLacc's `sdreport`.
+
+```{r}
+flacc_ss3_basis(rep)
+
+```
+```{r compare, fig.height = 6}
+plot_compare_flacc(list(SS3 = rep, FLacc = fit))
+
+```
+```{r compare-tab}
+cmp <- as.data.table(plot_compare_flacc(list(SS3 = rep, FLacc = fit), data = TRUE))
+dcast(cmp[year == max(year)], quant ~ model, value.var = "est")[, ratio := round(FLacc / SS3, 4)][]
+
+data.table(SSB_ratio_range = paste(round(range(fit$report$SSB / s3), 4), collapse = " - "),
+           SSB_ratio_2024 = round(tail(fit$report$SSB / s3, 1), 4), SSB0 = round(fit$report$SSB0), SSB0_SS3 = round(d$ss3$SSB0))
+```
+
+Dynamics by area: SSB, total biomass at the start of the year, recruitment and dead catch in 3.a and 4.a, FLacc
+against SS3, and the share of each area:
+
+```{r areas, fig.height = 8}
+plot_area_flacc(list(SS3 = rep, FLacc = fit), areas = c("3.a", "4.a"))
+
+```
+```{r areas-share, fig.height = 4}
+plot_area_flacc(list(SS3 = rep, FLacc = fit), type = c("SSB", "Recruitment"), share = TRUE, areas = c("3.a", "4.a"))
+```
+
+# Diagnostics with ss3diags2
+
+`flacc2ss3rep()` writes the FLacc fit as an SS3-style report, with SS3's seasons, areas and partitions (retained,
+discarded or whole catch), so ss3diags2 runs on it as on SS3. Season colours follow r4ss.
+
+```{r}
+rp <- flacc2ss3rep(fit)
+ss3_fleets(rp)
+```
+
+Retained catch by fleet, season and area (FLacc's observed catch, as SS3):
+
+```{r catch, fig.height = 6}
+ss3plot_catch(ss3_catch(rp), by = c("season", "area"))
+```
+
+Discards by fleet and season (observed), and the fits of FLacc and SS3 (summed over seasons):
+
+```{r discards, fig.height = 5}
+ss3plot_catch(ss3_discards(rp), by = "season", ylab = "Discards (t)")
+plot_discards_flacc(fit, ss3 = rep)
+```
+
+Survey indices (season 3) with the FLacc fit, SS3 for comparison:
+
+```{r indices, fig.height = 3.5}
+ss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = "exp"), by = "season") + labs(title = "FLacc")
+ss3plot_indices(ss3_indices(rep), fit = ss3_indices(rep, what = "exp"), by = "season") + labs(title = "SS3")
+```
+
+Runs tests of the index residuals:
+
+```{r runs-cpue, fig.height = 3.5}
+ss3plot_runs(ss3_iresid(rp, "cpue"))
+```
+
+Length compositions by fleet and partition, pooled over years, coloured by season (FLacc fit as lines):
+
+```{r}
+lf <- ss3_lencomp(rp); lfe <- ss3_lencomp(rp, what = "exp")
+
+```
+```{r comps-3a, fig.height = 7}
+ss3plot_comps(lf, fit = lfe, fleets = c("DK3a", "NOR3a", "SWE3a"), by = "season")
+
+```
+```{r comps-4a, fig.height = 7}
+ss3plot_comps(lf, fit = lfe, fleets = c("DK4a", "NOR4a", "SWE4a"), by = "season")
+```
+
+The surveys by sex (protandry: the large shrimp are females), and their Pearson residuals:
+
+```{r comps-surv, fig.height = 4.5}
+ss3plot_comps(lf, fit = lfe, fleets = c("NORSURVEY3a", "NORSURVEY4a"), by = "unit")
+
+```
+```{r resid-surv, fig.height = 5}
+ss3plot_resid(ss3_resid(rp, fleets = c("NORSURVEY3a", "NORSURVEY4a")))
+```
+
+Mean length by fleet and partition with the runs test:
+
+```{r runs-len, fig.height = 7}
+ss3plot_runs(ss3_iresid(rp, "len"))
+```
+
+Selectivity and retention at length in 2024:
+
+```{r selret, fig.height = 5}
+ss3plot_sel(ss3_sel(rp), ret = ss3_sel(rp, "ret"))
+```
+
+The stock by area (SSB, biomass and recruits) and F at age:
+
+```{r byarea, fig.height = 6}
+ss3plot_byarea(ss3_byarea(rp))
+
+```
+```{r fa, fig.height = 5}
+ss3plot_fa(ss3_fa(rp))
+```
+
+Partial F by country (Denmark, Norway, Sweden; both areas):
+
+```{r}
+countries <- list(Denmark = c("DK3a", "DK4a"), Norway = c("NOR3a", "NOR4a"), Sweden = c("SWE3a", "SWE4a"))
+
+```
+```{r partialF, fig.height = 4}
+ss3plot_partialF(ss3_partialF(rp, groups = countries))
+```
+
+# Retrospective analysis and hindcasts
+
+Five peels: the observations (indices, length compositions, discards) of the last 1-5 years are removed and the
+model refitted (catch kept), so each peel also predicts the removed observations (hindcasts, MASE). Each peel
+starts from the full fit (`fast = TRUE`: a quick search finished with Newton steps).
+
+```{r}
+ro <- keep("retro", flacc_retro(fit, peels = 0:5, fast = TRUE, cores = 2))
+rr <- lapply(Filter(Negate(is.null), ro), flacc2ss3rep)
+ss3_mohn(rr)[peel == "Combined"]
+
+```
+```{r retro, fig.height = 7}
+ss3plot_retro(ss3_retro(rr))
+
+```
+```{r hindcast, fig.height = 3.5}
+ss3plot_hcxval(ss3_hindcast(rr)) + labs(title = "Indices")
+
+```
+```{r hindcast-len, fig.height = 7}
+ss3plot_hcxval(ss3_hindcast(rr, "len")) + labs(title = "Mean length")
+```
+
+# Reference points
+
+With seasons the per-recruit equilibrium is walked season by season: M by season and age, each fleet's seasonal F
+pattern of the last three years, retained yield, and the sex change at the start of every season. SS3's benchmark
+for this stock is the F that keeps SSB at 30% of SSB0 (forecast option "MSY: set to F(Btgt)", Btgt 0.3):
+
+```{r}
+rpts <- flacc_refpts(fit)
+Ft <- rpts[["F_SB30"]]; pb <- flacc_prbrp(fit, Fseq = c(0, Ft))
+Req <- FLacc:::eq_recruit(pb$SBPR[2], "bevholt", fit$report$R0, fit$report$SSB0, fit$report$h %||% fit$data$biol$h)
+q3 <- function(k) dq[k, "Value"]
+knitr::kable(data.table(quantity = c("SSB0", "SSB at Btgt (30% SSB0)", "SPR at Btgt", "retained yield at Btgt"),
+  FLacc = signif(c(fit$report$SSB0, Req * pb$SBPR[2], pb$SBPR[2] / pb$SBPR[1], Req * pb$YPR[2]), 5),
+  SS3 = signif(c(q3("SSB_Virgin"), q3("SSB_MSY"), q3("SPR_Btgt"), q3("Ret_Catch_MSY")), 5)), format.args = list(scientific = FALSE, big.mark = ","))
+```
+
+SPR and SSB at the target agree; the retained yield is about 1% higher in FLacc, which takes selectivity, retention
+and the fleets' F shares of the last three years where SS3 averages over its benchmark years.
+# FLStockR
+
+`flacc2FLStockR()` turns the fit into an FLStockR (FLRef): numbers, M and F by age and year (seasons, sexes and
+areas combined), landings and discards by age from the fleets' retention, the reference points (Btgt = SSBmsy,
+Ftgt = Fmsy as Fbar, MSY as landings, Blim and Bthr at 30% and 50% of Btgt), and 100 parameter draws from the
+covariance of the fit. The FLR slots reproduce the model: SSB, landings, discards, recruitment and survival. F and
+M by age are FLR's annual aggregates over seasons, sexes and areas (from survival and catch at age), so m and
+Fbar differ from the model's input M and its own Fbar by a few percent:
+
+```{r}
+stk <- keep("stk", flacc2FLStockR(fit, nsim = 100, seasons = FALSE, name = "pra"))
+flacc_flr_check(stk, fit)
+
+```
+```{r advice, fig.height = 7}
+plotAdvice(stk, rpts = iterMedians(stk@refpts)[c("Ftgt", "Btgt", "MSY", "B0", "R0", "Blim", "Bthr")])
+```
+
+For SS3's benchmark, `target = 0.3` sets Btgt = 30% SSB0 and Ftgt the F that gives it. `plot_compare_flacc()` also
+takes FLStocks, with intervals from the iterations; F is taken over SS3's ages 1-3 and F/Ftgt on the stock's own
+Fbar ages:
+
+```{r}
+stk30 <- keep("stk30", flacc2FLStockR(fit, nsim = 100, seasons = FALSE, target = 0.3, name = "pra"))
+
+```
+```{r compare-stk, fig.height = 6}
+plot_compare_flacc(list(SS3 = rep, FLStockR = stk30))
+```
+
+# Run time
+
+The base model with the Hessian (as SS3 runs by default), both on this machine (2-core cloud machine): SS3
+3.30.22.1 from the input files in FLaccWorld (`pra_3a4a/data/ss3/`); FLacc building, fitting and the Hessian.
+
+```{r}
+rt <- data.table(stock = "pra_3a4a", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
+                 seconds = round(c(as.numeric(readLines("data/pra_3a4a/ss3_runtime.txt")), fit$wall), 1),
+                 machine = c("this machine", "this machine"))
+rt[, ratio := round(seconds[1] / seconds, 1)][]
+```
+
+# Next
+
+* Movement between areas and two spawning units with mixing of adults or recruits.
+# Session
+
+```{r}
+sessionInfo()
+```
+

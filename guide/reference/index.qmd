@@ -1,0 +1,14 @@
+---
+title: "Reference"
+---
+
+| Task | Functions |
+|---|---|
+| Data | `flacc_data()`, `flacc_input()` (from SS3 or FLR objects), `ss3rep_to_flacc()`, `read_flacc_csv()`, `flacc_cut_years()`, `plot_data_flacc()` |
+| Model specification | `flacc_settings()`, `flacc_spec()`, `flacc_fleets()` / `fleet_set()`, `flacc_pars()` / `par_set()`, `tv_rw()`, `pr_lnorm()`, `pr_norm()`, `pr_symbeta()`, `sel_functions()` |
+| Fitting | `fit_flacc()`, `update_flacc()`, `tune_flacc()` (Francis weighting), `flacc_nuts()` |
+| Diagnostics | `plot_index_flacc()`, `plot_len_flacc()`, `plot_mlen_flacc()`, `plot_resid_flacc()`, `plot_runs_flacc()`, `flacc_retro()`, `flacc_jitter()`, `flacc_profile()`, `flacc_gradient()`, `flacc_check()` |
+| Results | `plot_trj_flacc()`, `plot_sel_flacc()`, `plot_kobe_flacc()`, `flacc_refpts()`, `flacc_flr()`, `flacc2ss3rep()` (for ss3diags2) |
+| Projections | `flacc_fwd()`, `flacc_project()`, `flacc_fwdtable()`, `plot_flacc_projection()` |
+
+See [settings and tables](settings.qmd) for how a model is specified.

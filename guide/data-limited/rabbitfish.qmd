@@ -1,0 +1,87 @@
+---
+title: "Rabbitfish: seasonal dynamics"
+subtitle: "A fast-growing species with length samples by quarter"
+---
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Rabbitfish (*Siganus sutor*) grow fast and recruit within the year, so annual length compositions blur the modes that
+carry the growth and mortality signal. FLacc can run the dynamics by season: growth, mortality and fishing within the
+year, with the length samples of each quarter predicted at the quarter's mid point.
+
+> One iteration (10 of 50) of the FLOSS reef OM with growth-type groups; fleet lengths are sampled by quarter. In the
+> 50-iteration design the seasonal model with catch, index and lengths was unbiased (median error −3% with a spin-up
+> from 2001).
+
+## Data by quarter
+
+```{r}
+rb <- readRDS("data/rabbitfish.rds")
+inp <- rb$inputs
+names(inp$lfd)                  # one gear per fleet and quarter: traps, traps_q2, ..., survey
+unlist(inp$timing)[1:4]         # quarter mid points
+rb$settings$nseason
+head(unlist(rb$settings$comp_fleet), 3)   # quarterly samples are predicted through their fleet
+```
+
+Each fleet's lengths are split into four gears, one per quarter, each sampled at the quarter's mid point.
+`comp_fleet` links the quarter gears to their fleet: they share the fleet's selectivity and F, so only the timing
+differs.
+
+```{r}
+dat <- do.call(flacc_data, inp)
+st <- c(rb$settings, list(ngtg = 1))
+fl <- flacc_fleets(dat, st)
+fl[, c("name", "catch", "comps", "index", "sel", "F_method")]
+```
+
+## The seasonal model
+
+```{r}
+fit <- keep("rabbitfish_full", fit_flacc(dat, st))
+c(convergence = fit$opt$convergence, max_gradient = signif(fit$maxgrad, 2), seconds = round(fit$wall, 1))
+```
+
+```{r}
+#| fig-height: 6
+plot_mlen_flacc(fit)
+```
+
+The mean lengths of the quarterly samples rise and fall within the year as the cohort grows and recruits enter; the
+seasonal model follows that pattern, which an annual model cannot.
+
+## Starting in 2001 with a spin-up, and catch and lengths only
+
+```{r}
+cut <- flacc_cut_years(dat, first = 2001, settings = st)   # with settings: list(data, settings)
+fit_sp <- keep("rabbitfish_spinup", fit_flacc(cut$data, c(cut$settings, list(spinup = TRUE))))
+```
+
+```{r}
+inp_cl <- inp[setdiff(names(inp), c("indices", "index.sel", "index.units", "index.time"))]
+g <- setdiff(names(inp_cl$lfd), "survey")
+inp_cl$lfd <- inp_cl$lfd[g]; inp_cl$sel_fun <- inp_cl$sel_fun[g]; inp_cl$timing <- inp_cl$timing[g]
+inp_cl$ess <- inp_cl$ess[g]; inp_cl$surveys <- setdiff(inp_cl$surveys, "survey")
+fit_cl <- keep("rabbitfish_cl", fit_flacc(do.call(flacc_data, inp_cl), st))
+```
+
+```{r}
+#| fig-height: 5
+fits <- list(`full series` = fit, `2001 + spin-up` = fit_sp, `catch + length` = fit_cl)
+plot_vs_truth(do.call(trj, fits), rb$truth)
+```
+
+```{r}
+fit_table(fits, rb$truth)
+```
+
+## Notes
+
+* `nseason = 4` switches on the seasonal dynamics; the catch can be given by year (split by season with `season_F`,
+  equal shares by default) or by season (`C_season`).
+* The spin-up works for seasonal models as for annual ones: F by season in the spin-up years follows the season
+  shares of the first data years.
+* Seasonal fits take a few times longer than annual ones, still seconds.
