@@ -13,7 +13,7 @@ dshow(plot_kobe_flacc(dfit))
 
 ```{r}
 #| fig-height: 5
-dshow(plot_sel_flacc(dfit))
+dshow(plot_sel_flacc(dfit, at = if (dquant == "age") "age" else "length"))
 ```
 
 ```{r}
@@ -40,7 +40,7 @@ dshow(plot_partial_impact(flacc_partial_impact(dfit)))
 
 ```{r}
 #| fig-height: 5
-dshow(plot_cohort_flacc(flacc_cohort(dfit)))
+if (dquant == "len") dshow(plot_cohort_flacc(flacc_cohort(dfit)))   # the cohort check needs a survey with lengths
 ```
 
 ```{r}

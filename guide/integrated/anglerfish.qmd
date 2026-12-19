@@ -1,10 +1,10 @@
 ---
 title: "Black-bellied anglerfish (ank.27.78abd): from SS3 to FLacc"
-subtitle: "Two sexes, length compositions, two fleets and two surveys"
+subtitle: "Two sexes, retention and discards, two fleets and two surveys"
 ---
 
 The ICES Stock Synthesis assessment of black-bellied anglerfish (*Lophius budegassa*) in 7b-k, 8a-b and 8d: two
-sexes with different growth, length compositions of two fleets (trawls, gillnets) and two surveys, catch from 1950.
+sexes with different growth, two fleets (trawls, gillnets) that discard small fish, two surveys, and catch from 1950.
 This page converts the SS3 run, looks at the data, fits FLacc in two simple steps and compares it with SS3.
 
 ```{r}
@@ -34,7 +34,10 @@ c(years = paste(rep$startyr, rep$endyr, sep = "-"), sexes = rep$nsexes, seasons 
 
 `flacc_input()` takes from the report the data as SS3 used them (with SS3's sample sizes and SEs), the biology at
 SS3's estimates (growth and M by sex, maturity, weight), SS3's selectivity forms and their parameters as start
-values:
+values. Both fleets have **retention** in SS3 (a logistic curve in length; for the trawlers its inflection follows
+a random walk from 2005). FLacc reads it: the catch is the retained catch, the retained and the discarded length
+samples are fitted separately (the discard samples as gears `<fleet>_disc`, predicted through their fleet), and
+SS3's discard amounts are fitted too.
 
 ```{r}
 inp <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", verbose = FALSE)
@@ -45,7 +48,10 @@ inp <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", verbose = FALSE)
 Look at the data before fitting: which years each source covers, and how big the samples are.
 
 ```{r}
-inp$data
+d <- inp$data
+c(years = paste(range(d$years), collapse = "-"), fleets = paste(d$fleets, collapse = ", "),
+  `length gears` = paste(d$gears, collapse = ", "), indices = paste(names(d$indices), collapse = ", "),
+  discards = nrow(d$discards), sexes = d$biol$nsex)
 ```
 
 ```{r}
@@ -60,7 +66,8 @@ what will be estimated, the fleet table the choices per fleet, gear and index:
 
 ```{r}
 flacc_spec(inp$data, inp$settings)
-flacc_fleets(inp$data, inp$settings)
+flacc_fleets(inp$data, inp$settings)[, c("name", "catch", "comps", "index", "sel", "comp_part", "q_group")]
+str(inp$settings$retention$FL1_Trawls[c("infl", "width", "asym")])
 ```
 
 ## Step 1: the SS3 approximation
@@ -113,28 +120,16 @@ tab <- rbind(data.table(model = "SS3", SSB0 = signif(ssb0_3, 4), SSB_last = sign
 knitr::kable(tab)
 ```
 
-FLacc follows SS3's SSB trend, but in 2025 its SSB/SSB0 is about 0.33-0.35 against SS3's 0.42. Step 1 already shows
-most of the gap, with selectivity at SS3's values. So the difference lies in the data treatment or another part of
-the structure, not in selectivity; it has not been traced yet.
+With SS3's selectivity and retention (step 1), FLacc reproduces SS3's SSB within about 10% over the whole series
+and its status in 2025. Estimating selectivity (step 2) lowers the status a little (SSB about 10% below SS3's).
+Without retention (the retained lengths read as whole catch and the discards left out), the same steps gave 0.33-0.35:
+retention matters for this stock.
 
-## Diagnostics of FLacc (selectivity estimated)
-
-```{r}
-#| fig-height: 5
-plot_index_flacc(f2)
-```
+# Diagnostics, results and forecasts (selectivity estimated)
 
 ```{r}
-#| fig-height: 5
-plot_runs_flacc(f2, "index")
+dfit <- f2; did <- "ank"; dquant <- "len"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")   # rebuild the model object of the kept fit
 ```
 
-```{r}
-#| fig-height: 6
-plot_mlen_flacc(f2)
-```
-
-```{r}
-#| fig-height: 5
-plot_sel_flacc(f2)
-```
+{{< include /_diagnostics.qmd >}}
