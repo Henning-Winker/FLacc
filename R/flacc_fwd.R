@@ -238,7 +238,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
   if (ndraws > 1) {
     if (is.null(fit$sdrep)) { warning("no sdreport: MLE only"); ndraws <- 1 }
     else {
-      V <- fit$sdrep$cov.fixed; L <- tryCatch(chol(V), error = function(e) chol(V + diag(1e-8, nrow(V))))
+      V <- fit$sdrep$cov.fixed; L <- chol_draws(V)
       Z <- matrix(stats::rnorm(length(fit$opt$par) * (ndraws - 1)), ndraws - 1)
       for (i in 2:ndraws) pars[[i]] <- as.numeric(fit$opt$par + crossprod(L, Z[i - 1, ]))
     }
