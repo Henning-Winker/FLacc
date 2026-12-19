@@ -64,8 +64,9 @@ flacc_ss3d <- function(x) {
   if (!requireNamespace("ss3diags2", quietly = TRUE)) stop("this plot needs ss3diags2 (github.com/Henning-Winker/ss3diags2)")
   if (inherits(x, "flacc_fit") || !is.null(x$report)) {
     rp <- flacc2ss3rep(x)
-    list(catch = ss3diags2::ss3_catch(rp), indices = ss3diags2::ss3_indices(rp), lencomp = ss3diags2::ss3_lencomp(rp),
-         indices_exp = ss3diags2::ss3_indices(rp, what = "exp"), lencomp_exp = ss3diags2::ss3_lencomp(rp, what = "exp"))
+    opt <- function(e) tryCatch(e, error = function(z) NULL)   # a fit without an index (or without lengths) has none
+    list(catch = opt(ss3diags2::ss3_catch(rp)), indices = opt(ss3diags2::ss3_indices(rp)), lencomp = opt(ss3diags2::ss3_lencomp(rp)),
+         indices_exp = opt(ss3diags2::ss3_indices(rp, what = "exp")), lencomp_exp = opt(ss3diags2::ss3_lencomp(rp, what = "exp")))
   } else flacc_obs_flr(x)
 }
 

@@ -194,6 +194,20 @@ Fits to the age compositions (FLacc, selectivity estimated):
 ss3plot_comps(ss3_agecomp(rp), fit = ss3_agecomp(rp, what = "exp"), type = "mean")
 ```
 
+## Results and forecasts
+
+Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of
+Fmsy, for the model above (the same block as on every page of the guide; refits kept in `fits/diag/`):
+
+```{r}
+dfit <- f2; did <- "phk"; dquant <- "age"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diag_setup.qmd >}}
+
+{{< include /_diag_results_h3.qmd >}}
+
 ## FLStockR and the advice plot
 
 `flacc2FLStockR()` of the fit with selectivity estimated, with 100 parameter draws; the FLR slots reproduce the

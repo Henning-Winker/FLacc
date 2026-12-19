@@ -301,6 +301,20 @@ knitr::kable(data.table(quantity = c("SSB0", "SSB at Btgt (30% SSB0)", "SPR at B
 
 SPR and SSB at the target agree; the retained yield is about 1% higher in FLacc, which takes selectivity, retention
 and the fleets' F shares of the last three years where SS3 averages over its benchmark years.
+# Results and forecasts
+
+Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of
+Fmsy (the same block as on every page of the guide; refits kept in `fits/diag/`):
+
+```{r}
+dfit <- fit; did <- "pra"; dquant <- "len"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diag_setup.qmd >}}
+
+{{< include /_diag_results.qmd >}}
+
 # FLStockR
 
 `flacc2FLStockR()` turns the fit into an FLStockR (FLRef): numbers, M and F by age and year (seasons, sexes and

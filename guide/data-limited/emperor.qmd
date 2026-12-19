@@ -214,6 +214,55 @@ fit_table(fits, em$truth)
   (q10-q90) was about −40% to +80% without an index against −13% to +42% with it.
 * The spin-up takes seconds: the model is the same, with a few extra years.
 
+## Diagnostics, results and forecasts
+
+The full set of diagnostics, results plots and forecasts for the model with an index (catch + length + index, the full
+series) and without (catch + length), side by side in two tabs. The refits behind the retrospective, jitter, profile
+and projections are kept in `fits/diag/`.
+
+::: {.panel-tabset}
+
+### Catch + length + index
+
+```{r}
+dfit <- fit; did <- "em_cli"; dquant <- "len"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diagnostics_h4.qmd >}}
+
+```{r}
+#| include: false
+rr_cli <- rr; fit_cli_d <- dfit
+```
+
+### Catch + length
+
+```{r}
+dfit <- fit_cl; did <- "em_cl"; dquant <- "len"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diagnostics_h4.qmd >}}
+
+```{r}
+#| include: false
+rr_cl <- rr; fit_cl_d <- dfit
+```
+
+:::
+
+### The two models side by side
+
+One scorecard for both models: without the index the model has fewer diagnostics to fail, but also less to check its
+scale against, so a clean scorecard means less.
+
+```{r}
+sc2 <- tryCatch(ss3_scorecard(list(`C+L+I` = flacc2ss3rep(fit_cli_d), `C+L` = flacc2ss3rep(fit_cl_d)),
+                              retro = list(`C+L+I` = rr_cli, `C+L` = rr_cl), quant = "len"), error = function(e) NULL)
+if (!is.null(sc2)) knitr::kable(sc2, digits = 3)
+```
+
 ## Summary
 
 | Data | Start | Setting |

@@ -4,11 +4,14 @@
 \alias{plot_resid_flacc}
 \title{Index residuals by year (as JABBA3 `jbplot_residuals()`)}
 \usage{
-plot_resid_flacc(fit)
+plot_resid_flacc(fit, what = c("auto", "index", "mlen"))
 }
 \arguments{
 \item{fit}{a `flacc_fit`.}
+
+\item{what}{`"auto"` (indices, or mean length when there is no index), `"index"` or `"mlen"`.}
 }
 \description{
-Log residuals of all indices coloured by index, a boxplot per year, a loess smoother and the RMSE.
+Log residuals of all indices coloured by index, a boxplot per year, a loess smoother and the RMSE. A fit without
+an index shows the residuals of mean length instead, standardised by gear.
 }

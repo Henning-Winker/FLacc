@@ -83,6 +83,51 @@ plot_vs_truth(do.call(trj, fits), rb$truth)
 fit_table(fits, rb$truth)
 ```
 
+## Diagnostics, results and forecasts
+
+The full set of diagnostics, results plots and forecasts for the model with the survey (catch + length + index) and
+without it (catch + length), in two tabs. The refits are kept in `fits/diag/`.
+
+::: {.panel-tabset}
+
+### Catch + length + index
+
+```{r}
+dfit <- fit; did <- "rb_cli"; dquant <- "len"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diagnostics_h4.qmd >}}
+
+```{r}
+#| include: false
+rr_cli <- rr; fit_cli_d <- dfit
+```
+
+### Catch + length
+
+```{r}
+dfit <- fit_cl; did <- "rb_cl"; dquant <- "len"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diagnostics_h4.qmd >}}
+
+```{r}
+#| include: false
+rr_cl <- rr; fit_cl_d <- dfit
+```
+
+:::
+
+### The two models side by side
+
+```{r}
+sc2 <- tryCatch(ss3_scorecard(list(`C+L+I` = flacc2ss3rep(fit_cli_d), `C+L` = flacc2ss3rep(fit_cl_d)),
+                              retro = list(`C+L+I` = rr_cli, `C+L` = rr_cl), quant = "len"), error = function(e) NULL)
+if (!is.null(sc2)) knitr::kable(sc2, digits = 3) else cat("scorecard not available for these models\n")
+```
+
 ## Notes
 
 * `nseason = 4` switches on the seasonal dynamics; the catch can be given by year (split by season with `season_F`,

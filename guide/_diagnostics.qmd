@@ -1,0 +1,15 @@
+<!-- Shared block: diagnostics, results plots and forecasts of one fit, in three parts:
+       _diag_setup.qmd    helpers (needed by both others)
+       _diag_checks.qmd   convergence, fits, runs tests, retrospective, hindcasts, scorecard, jitter, profile
+       _diag_results.qmd  status, selectivity, reference points, dynamic B0, fleet impact, forecasts
+     _diagnostics.qmd includes all three. Before including, set in an R chunk:
+       dfit  <- <the fit>          # a flacc_fit (with obj: update_flacc(fit, start = "fit") if it was read from disk)
+       did   <- "<short id>"       # used to keep the refits (fits/diag/<did>_*.rds)
+       dquant <- "len"             # composition for the hindcast of the mean: "len" or "age"
+     dev/make_diag_h4.py writes the *_h4.qmd copies with headings two levels down, for use inside tabs. -->
+
+{{< include /_diag_setup.qmd >}}
+
+{{< include /_diag_checks.qmd >}}
+
+{{< include /_diag_results.qmd >}}

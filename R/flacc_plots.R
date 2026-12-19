@@ -170,18 +170,31 @@ plot_index_flacc <- function(x, log = FALSE, colour = "dodgerblue", years = c("o
 
 #' Index residuals by year (as JABBA3 `jbplot_residuals()`)
 #'
-#' Log residuals of all indices coloured by index, a boxplot per year, a loess smoother and the RMSE.
+#' Log residuals of all indices coloured by index, a boxplot per year, a loess smoother and the RMSE. A fit without
+#' an index shows the residuals of mean length instead, standardised by gear.
 #' @param fit a `flacc_fit`.
+#' @param what `"auto"` (indices, or mean length when there is no index), `"index"` or `"mlen"`.
 #' @export
-plot_resid_flacc <- function(fit) {
-  d <- index_df_flacc(fit); d <- d[is.finite(d$residual), ]
-  ni <- length(unique(d$index))
+plot_resid_flacc <- function(fit, what = c("auto", "index", "mlen")) {
+  what <- match.arg(what)
+  if (what == "auto") what <- if (length(fit$data$indices)) "index" else "mlen"
+  if (what == "index") {
+    d <- index_df_flacc(fit); d <- data.frame(year = d$year, residual = d$residual, series = d$index)
+    ylab <- "log residual"; sub <- function(r) sprintf("RMSE = %.1f%%", 100 * sqrt(mean(r^2)))
+  } else {   # no index: residuals of mean length, standardised by gear (observed - expected) / SD
+    z <- mlen_df_flacc(fit); z <- z[is.finite(z$resid), ]
+    sdg <- tapply(z$resid, z$gear, stats::sd); d <- data.frame(year = z$year, residual = z$resid / sdg[z$gear], series = z$gear)
+    ylab <- "standardised residual of mean length"; sub <- function(r) sprintf("RMSE = %.2f SD", sqrt(mean(r^2)))
+  }
+  d <- d[is.finite(d$residual), ]
+  if (!nrow(d)) stop("no residuals to plot")
+  ni <- length(unique(d$series))
   ggplot2::ggplot(d, ggplot2::aes(.data$year, .data$residual)) + ggplot2::geom_hline(yintercept = 0, linetype = 2) +
     ggplot2::geom_boxplot(ggplot2::aes(group = .data$year), fill = "grey90", colour = "grey60", outlier.shape = NA, width = 0.7) +
-    ggplot2::geom_line(ggplot2::aes(colour = .data$index), alpha = 0.6) + ggplot2::geom_point(ggplot2::aes(colour = .data$index), size = 1.6) +
+    ggplot2::geom_line(ggplot2::aes(colour = .data$series), alpha = 0.6) + ggplot2::geom_point(ggplot2::aes(colour = .data$series), size = 1.6) +
     ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "black", linewidth = 0.9) +
     ggplot2::scale_colour_manual(values = flacc_cols(max(ni, 2))[seq_len(ni)]) + scale_x_year_flacc() +
-    ggplot2::labs(x = "Year", y = "log residual", subtitle = sprintf("RMSE = %.1f%%", 100 * sqrt(mean(d$residual^2)))) +
+    ggplot2::labs(x = "Year", y = ylab, colour = NULL, subtitle = sub(d$residual)) +
     theme_flacc()
 }
 

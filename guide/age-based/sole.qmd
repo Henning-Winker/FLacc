@@ -300,6 +300,20 @@ knitr::kable(attr(rpt, "table")[attr(rpt, "table")$quantity %in% c("Fmsy", "F0.1
 
 # FLR outputs
 
+## Results and forecasts
+
+Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of
+Fmsy, for the model above (the same block as on every page of the guide; refits kept in `fits/diag/`):
+
+```{r}
+dfit <- f2; did <- "sol"; dquant <- "age"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diag_setup.qmd >}}
+
+{{< include /_diag_results_h3.qmd >}}
+
 ## FLStockR with iterations
 
 `flacc2FLStockR()` gives an `FLStockR` (FLStock with reference points). Iterations are parameter draws from the

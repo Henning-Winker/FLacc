@@ -310,6 +310,20 @@ knitr::kable(rbindlist(lapply(names(runs), function(k) {
 
 # FLR outputs
 
+## Results and forecasts
+
+Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of
+Fmsy, for the model above (the same block as on every page of the guide; refits kept in `fits/diag/`):
+
+```{r}
+dfit <- f2; did <- "her"; dquant <- "age"
+if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+```
+
+{{< include /_diag_setup.qmd >}}
+
+{{< include /_diag_results_h3.qmd >}}
+
 ## FLStockR with iterations
 
 `flacc2FLStockR()` for each run: 200 parameter draws from the fit's covariance, each run through the model, with

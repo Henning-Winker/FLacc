@@ -5,14 +5,14 @@
 \alias{plot_cohort_flacc}
 \title{Cohort check against a survey index with length compositions}
 \usage{
-flacc_cohort(fit, index = 1, ages = 1:4, periods = NULL)
+flacc_cohort(fit, index = NULL, ages = 1:4, periods = NULL)
 
 plot_cohort_flacc(x)
 }
 \arguments{
 \item{fit}{a `flacc_fit` with a survey index that has length compositions (gear of the same name).}
 
-\item{index}{name or number of the index (default: the first).}
+\item{index}{name or number of the index (default: the first index with length compositions of the same name).}
 
 \item{ages}{first ages of the steps a -> a+1.}
 
