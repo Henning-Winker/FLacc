@@ -20,7 +20,8 @@ snapper_sex_om <- function(nsim = 50, male = list(linf_mult = 0.7, k = 0.3), rel
   fa <- FLQuant(c(apply(h@.Data, c(2, 6), max)), dimnames = list(age = "all", year = dimnames(h)$year, iter = seq_len(nsim)))
   # ten unfished burn-in years (with recruitment variation), so the stock enters the first data year unfished
   y0 <- as.numeric(dimnames(fa)$year); burn <- (y0[1] - 10):(y0[1] - 1)
-  fb <- FLQuant(0, dimnames = list(age = "all", year = c(burn, y0), iter = seq_len(nsim)))
+  # a tiny F, not 0: om_sex() takes the harvest pattern from the first year (FLasher effort), and 0 would keep F at 0
+  fb <- FLQuant(1e-4, dimnames = list(age = "all", year = c(burn, y0), iter = seq_len(nsim)))
   fb[, ac(y0)] <- fa; fa <- fb; years <- c(burn, y0)
   stk <- stock_sex(lhs, sp$sel, relq = relq[names(sp$sel)], tmax = lh$tmax, years = years[1:3],
                    lens = seq(0, ceiling(1.3 * lh$linf), by = 2))
