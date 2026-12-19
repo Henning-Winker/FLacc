@@ -11,7 +11,7 @@ CFG <- get0("RUN_CFGS", ifnotfound = list(
   full_pooled   = list(mode = "full", sexes = 1, alk = FALSE)))
 SET <- get0("RUN_SET", ifnotfound = list(ngtg = 1))
 MALE <- get0("RUN_MALE", ifnotfound = list(linf_mult = 0.7, k = 0.3))
-om <- snapper_sex_om(nsim = NSIM, male = MALE)
+om <- snapper_sex_om(nsim = NSIM, male = MALE, gtg = get0("RUN_GTG", ifnotfound = TRUE))
 if (!exists("RUN_MALE")) saveRDS(om, file.path(CACHE, sprintf("snapper_sex_om_n%d.rds", NSIM)))
 one <- function(i) {
   dd <- snapper_sex_data(om, i); tr <- snapper_sex_truth(om, i)

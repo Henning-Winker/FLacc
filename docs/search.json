@@ -1,0 +1,711 @@
+[
+  {
+    "objectID": "reference/settings.html",
+    "href": "reference/settings.html",
+    "title": "Settings, the fleet table and the parameter table",
+    "section": "",
+    "text": "A FLacc model is specified by three objects. The rule for where a choice goes: if it is made once for the whole model it is a setting; if it is made once per fleet, gear or index it is a fleet-table column; if it concerns one estimable parameter it is a parameter-table row.\nem &lt;- readRDS(\"data/emperor.rds\")\ndat &lt;- do.call(flacc_data, em$inputs)\nst &lt;- list(ngtg = 1)",
+    "crumbs": [
+      "Reference",
+      "Settings, the fleet table and the parameter table"
+    ]
+  },
+  {
+    "objectID": "reference/settings.html#settings",
+    "href": "reference/settings.html#settings",
+    "title": "Settings, the fleet table and the parameter table",
+    "section": "Settings",
+    "text": "Settings\nflacc_settings() lists all settings with their defaults; give only those you change, as a named list. The most used:\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\nngtg\n13\ngrowth-type groups (1 is usually enough with a catch series)\n\n\nnseason\n1\nseasons within the year\n\n\ninit\n\"unfished\"\ninitial state: \"unfished\", \"F\" (equilibrium at an estimated F), \"eqcatch\" (SS-DL equilibrium catch)\n\n\nspinup\nNULL\nTRUE or a list: years before the first data year in which F rises from unfished\n\n\nrec_devs\n\"penalised\"\nrecruitment deviations: \"penalised\", \"random\" (Laplace), \"none\"\n\n\nobs_model\n\"mn\"\ncompositions: multinomial (\"mn\") or Dirichlet-multinomial (\"dm\")\n\n\nest_h, h.prior\nFALSE\nestimate steepness, with a prior\n\n\n\nflacc_spec(dat, st) prints the parameter blocks that will be estimated:\n\nflacc_spec(dat, st)\n#&gt; FLacc model: 127 estimated fixed-effect parameters \n#&gt;    block estimated random\n#&gt;        F        55      0\n#&gt;        q         4      0\n#&gt;  rec.dev        54      0\n#&gt;      sdi         4      0\n#&gt;      sel         9      0\n#&gt;       sr         1      0\n#&gt; - F: hybrid, hybrid, parameter (traps, gillnet, linefish)",
+    "crumbs": [
+      "Reference",
+      "Settings, the fleet table and the parameter table"
+    ]
+  },
+  {
+    "objectID": "reference/settings.html#the-fleet-table",
+    "href": "reference/settings.html#the-fleet-table",
+    "title": "Settings, the fleet table and the parameter table",
+    "section": "The fleet table",
+    "text": "The fleet table\n\nfl &lt;- flacc_fleets(dat, st)\nfl\n#&gt;  name          catch comps index catch_sd F_method  sel      lambda_lfd\n#&gt;  traps         x     x           0.05     hybrid    dsnormal 1         \n#&gt;  gillnet       x     x           0.05     hybrid    normal   1         \n#&gt;  linefish      x     x           0.05     parameter logistic 1         \n#&gt;  survey              x     x     .        .         logistic 1         \n#&gt;  cpue_traps                x     .        .         .        .         \n#&gt;  cpue_gillnet              x     .        .         .        .         \n#&gt;  cpue_linefish             x     .        .         .        .         \n#&gt;  ess_mult dm_fixed comp_part lambda_index se_add q_group       var_group    \n#&gt;  1                 total     .            .      .             .            \n#&gt;  1                 total     .            .      .             .            \n#&gt;  1                 total     .            .      .             .            \n#&gt;  1                 total     1            0      survey        survey       \n#&gt;  .        .        .         1            0      cpue_traps    cpue_traps   \n#&gt;  .        .        .         1            0      cpue_gillnet  cpue_gillnet \n#&gt;  .        .        .         1            0      cpue_linefish cpue_linefish\n\n\n\n\n\n\n\n\n\nColumn\nRows\nMeaning (setting it replaces)\n\n\n\n\ncatch_sd\nfleets\nSD of log catch (catch.sd)\n\n\nF_method\nfleets\n\"parameter\" or \"hybrid\" (F_method)\n\n\nsel\ngears\nselectivity form (sel_fun in the data)\n\n\nlambda_lfd, ess_mult\ngears\ncomposition likelihood weight, sample-size multiplier (lambda.lfd, var_adj$lfd)\n\n\ndm_fixed\ngears\nDirichlet-multinomial theta fixed (dm_fixed)\n\n\ncomp_part\ngears\npart of the catch sampled: retained, discard, total (comp_part)\n\n\nlambda_index, se_add\nindices\nindex likelihood weight, added SE (lambda, var_adj$index)\n\n\nq_group, var_group\nindices\nindices sharing catchability or observation variance (q_group, var_group)\n\n\n\nfleet_set(fl, rows, column = value, ...) changes cells; rows are names or one regular expression:\n\nfl2 &lt;- fleet_set(fl, \"cpue_.*\", q_group = \"cpue\", lambda_index = 0.5)\nfl2 &lt;- fleet_set(fl2, \"gillnet\", catch_sd = 0.1)\n\nOnly cells that differ from what the settings already give are written, so an unchanged table changes nothing.",
+    "crumbs": [
+      "Reference",
+      "Settings, the fleet table and the parameter table"
+    ]
+  },
+  {
+    "objectID": "reference/settings.html#the-parameter-table",
+    "href": "reference/settings.html#the-parameter-table",
+    "title": "Settings, the fleet table and the parameter table",
+    "section": "The parameter table",
+    "text": "The parameter table\n\npp &lt;- flacc_pars(dat, settings = st)\npp[, c(\"name\", \"block\", \"value\", \"est\", \"lower\", \"upper\")]\n#&gt;               name     value     est    lower upper\n#&gt;              sr.R0 9590.0000    TRUE 0.000000   Inf\n#&gt;            F.traps    0.2000   FALSE       NA    NA\n#&gt;          F.gillnet    0.2000   FALSE       NA    NA\n#&gt;         F.linefish    0.2000    TRUE       NA    NA\n#&gt;            rec.dev    0.0000 partial       NA    NA\n#&gt;            sr.sigR    0.4655   FALSE       NA    NA\n#&gt;     sel.traps.mode   27.0000    TRUE 0.006011 109.5\n#&gt;      sel.traps.lsd    6.0110    TRUE 1.000000   Inf\n#&gt;      sel.traps.rsd    6.0110    TRUE 1.000000   Inf\n#&gt;   sel.gillnet.mode   29.0000    TRUE 0.006011 109.5\n#&gt;     sel.gillnet.sd    6.0110    TRUE 1.000000   Inf\n#&gt;  sel.linefish.SL50   43.0000    TRUE 0.000000   Inf\n#&gt;  sel.linefish.SL95   49.0100    TRUE 0.000000   Inf\n#&gt;    sel.survey.SL50   13.0000    TRUE 0.000000   Inf\n#&gt;    sel.survey.SL95   19.0100    TRUE 0.000000   Inf\n#&gt;               sr.h    0.6470   FALSE       NA    NA\n#&gt;           dm.traps   50.0000   FALSE       NA    NA\n#&gt;         dm.gillnet   50.0000   FALSE       NA    NA\n#&gt;        dm.linefish   50.0000   FALSE       NA    NA\n#&gt;          dm.survey   50.0000   FALSE       NA    NA\n#&gt;       q.cpue_traps    1.0000    TRUE 0.000000   Inf\n#&gt;     q.cpue_gillnet    1.0000    TRUE 0.000000   Inf\n#&gt;    q.cpue_linefish    1.0000    TRUE 0.000000   Inf\n#&gt;           q.survey    1.0000    TRUE 0.000000   Inf\n#&gt;     sdi.cpue_traps    0.1000    TRUE 0.000000   Inf\n#&gt;   sdi.cpue_gillnet    0.1000    TRUE 0.000000   Inf\n#&gt;  sdi.cpue_linefish    0.1000    TRUE 0.000000   Inf\n#&gt;         sdi.survey    0.1000    TRUE 0.000000   Inf\n#&gt;        growth.linf   60.1100   FALSE       NA    NA\n#&gt;           growth.k    0.1925   FALSE       NA    NA\n#&gt;          growth.t0   -0.1000   FALSE       NA    NA\n#&gt;          growth.cv    0.1000   FALSE       NA    NA\n\nNames are block.gear.parameter (sel.gillnet.mode, q.survey, sr.h); values and bounds are on the natural scale (lengths in cm, q, h). par_set() changes rows:\n\npp2 &lt;- par_set(pp, \"sel.gillnet.mode\", value = 37, est = FALSE)      # fix\npp2 &lt;- par_set(pp2, \"sel.*.SL50\", lo = 5, hi = 60)                   # bounds, by regular expression\npp2 &lt;- par_set(pp2, \"q.survey\", prior = pr_lnorm(1e-4, 0.5))         # prior\npp2 &lt;- par_set(pp2, \"sr.h\", est = TRUE, prior = pr_norm(0.7, 0.1))   # estimate with a prior\npp2[pp2$set, c(\"name\", \"value\", \"est\", \"lower\", \"upper\", \"prior\")]\n#&gt;               name  value   est    lower upper             prior\n#&gt;   sel.gillnet.mode 37.000 FALSE 0.006011 109.5                  \n#&gt;  sel.linefish.SL50 43.000  TRUE 5.000000  60.0                  \n#&gt;    sel.survey.SL50 13.000  TRUE 5.000000  60.0                  \n#&gt;               sr.h  0.647  TRUE       NA    NA    norm(0.7, 0.1)\n#&gt;           q.survey  1.000  TRUE 0.000000   Inf lnorm(1e-04, 0.5)\n\n\nfit &lt;- fit_flacc(dat, st, fleets = fl2, pars = pp2)\nfit2 &lt;- update_flacc(fit, pars = par_set(flacc_pars(fit), \"sel.gillnet.mode\", est = TRUE), start = \"fit\")\n\nThe fitted table (flacc_pars(fit)) adds estimates, standard errors, gradients and a flag for parameters at a bound; it marks the rows you set and shows all priors, however they were given.",
+    "crumbs": [
+      "Reference",
+      "Settings, the fleet table and the parameter table"
+    ]
+  },
+  {
+    "objectID": "reference/settings.html#time-variation-and-priors-by-name",
+    "href": "reference/settings.html#time-variation-and-priors-by-name",
+    "title": "Settings, the fleet table and the parameter table",
+    "section": "Time variation and priors by name",
+    "text": "Time variation and priors by name\n\nst &lt;- list(sel_tv = list(OTB = list(mode = tv_rw(2002:2024, se = 1.5))),   # random walk in one parameter\n           sel_prior = list(LLS = list(rsd = pr_lnorm(12, 0.3))))\n\nOlder forms (parameters by position, bounds on the internal scale) are still read and give the same model.",
+    "crumbs": [
+      "Reference",
+      "Settings, the fleet table and the parameter table"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html",
+    "href": "integrated/seabream.html",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "",
+    "text": "The blackspot seabream (Pagellus bogaraveo) of the Strait of Gibraltar and Alboran Sea (GSA 1-3), the SS3 model used as an example in the JABBA3 paper: 1983-2024, two sexes, ages 0-17, two fleets (Spain and Morocco) with catches, CPUE 2009-2024 and length compositions by sex, M at age, Beverton-Holt recruitment with h = 0.7.\nBlackspot seabream is a protandrous hermaphrodite: fish mature as males and many later turn into females. SS3 models this with its hermaphroditism option (-1, male to female): every recruit is male, and at each age a share of the males becomes female, asymptote x pnorm((age - inflection) / SD), with the three parameters estimated. New in FLacc for it:\nIt is off by default; the other stocks give the same objective as before.\nsuppressPackageStartupMessages({\n  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)\n  library(ggplot2); library(data.table); library(patchwork)\n})\ntimed &lt;- function(expr) {   # wall time of a fit: building, fitting and the Hessian\n  t0 &lt;- Sys.time(); x &lt;- expr; x$wall &lt;- as.numeric(difftime(Sys.time(), t0, units = \"secs\")); x\n}\nss3_seconds &lt;- function(rep) {   # SS3's own run time, from the report header (\"0 hours, 5 minutes, 3 seconds.\")\n  sum(as.numeric(regmatches(rep$RunTime, gregexpr(\"[0-9]+\", rep$RunTime))[[1]]) * c(3600, 60, 1))\n}\nth &lt;- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())\ngdir &lt;- \"fits/sbr_13\"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)\nkeep &lt;- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit\n  fl &lt;- file.path(gdir, paste0(name, \".rds\"))\n  if (file.exists(fl) && !identical(Sys.getenv(\"REFIT\"), \"true\")) return(readRDS(fl))\n  x &lt;- expr\n  y &lt;- x; if (inherits(y, \"flacc_fit\")) y$obj &lt;- NULL   # the TMB object cannot be saved; FLacc rebuilds it when needed\n  saveRDS(y, fl); x\n}",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#convert-the-ss3-report",
+    "href": "integrated/seabream.html#convert-the-ss3-report",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "Convert the SS3 report",
+    "text": "Convert the SS3 report\nflacc_input() reads the SS3 report: data as SS3 used them, biology at SS3’s estimates (M at age, growth, maturity, the sex change), SS3’s selectivity forms and parameters (sel_form = \"ss3\") and SS3’s estimates as start values. The notes list what it took from SS3, the sex change among them:\n\ninp &lt;- flacc_input(rep, type = \"ss3rep\", sel_form = \"ss3\")\n#&gt; ss3rep_to_flacc notes:\n#&gt;  - M varies with age in SS3: M at age used \n#&gt;  - catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3 \n#&gt;  - sex change male to female (SS3 hermaphroditism): rate by age 0, 0.082, 0.272, 0.468, 0.56, 0.579, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58, 0.58 \n#&gt;  - SS3 addtocomp: len ESP 1e-07, MOR 1e-07 (added to observed and expected proportions) \n#&gt;  - SS3 soft bounds on selectivity parameters (symmetric beta, SD 0.001) \n#&gt;  - CV young / old from SS3 (CVmin / CVmax) at ages -1.01 / 17, interpolated in length (SS3 CV=f(LAA)) \n#&gt;  - recruitment deviations 1983-2023 (SS3 early / main / late in the model years) \n#&gt;  - SS3 main recruitment deviations (1997-2023) sum to zero (do_recdev 1): rec_sum0 = 0.001 \n#&gt;  - SS3 initial F (0.024, 0.003): FLacc initial F fixed at their sum over fleets (mean over seasons), 0.027\n\nThe sex change as FLacc holds it (settings$sex_change): the share of males of each age that become female, from SS3’s Herma_Trans by age:\n\nstr(inp$settings$sex_change)\n#&gt; List of 4\n#&gt;  $ from  : chr \"M\"\n#&gt;  $ rate  : num [1:18] 0 0.082 0.272 0.468 0.56 ...\n#&gt;  $ timing: chr \"age\"\n#&gt;  $ eq    : chr \"ss3\"\n\nTo set it by hand instead, give the rates by age or SS3’s three parameters, e.g. settings = list(sex_change = list(from = \"M\", a50 = 2.05, sd = 1.08, asym = 0.58)).",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#step-1-the-ss3-approximation",
+    "href": "integrated/seabream.html#step-1-the-ss3-approximation",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "Step 1: the SS3 approximation",
+    "text": "Step 1: the SS3 approximation\nSelectivity fixed at SS3’s estimates; FLacc estimates R0, the recruitment deviations, F and the catchabilities:\n\ninp1 &lt;- flacc_input(rep, type = \"ss3rep\", sel_form = \"ss3\", sel = \"fixed\", verbose = FALSE)\nf1 &lt;- keep(\"f1\", fit_flacc_input(inp1))\nf1\n#&gt; FLacc fit: 1 growth group(s), 2 sex(es), obs_model mn | objective 2160.95 | max gradient 0.0051 | convergence 0 \n#&gt; time (s): total 13.24 , optimisation 9.84 \n#&gt; SSB/SSB0 2024 : 0.024 | SSB/SSBmsy: 0.083  | F/Fmsy: 1.588",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#step-2-selectivity-estimated",
+    "href": "integrated/seabream.html#step-2-selectivity-estimated",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "Step 2: selectivity estimated",
+    "text": "Step 2: selectivity estimated\nThe selectivity parameters that SS3 estimates are estimated as well. update_flacc() refits step 1 with the changes (SS3’s fixed values only, sel_fixed, and its estimates as start values, sel_init), started from the first fit’s estimates (start = \"fit\") with a few Newton steps, so that the fit ends with a small gradient:\n\nf2 &lt;- keep(\"f2\", timed(update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map = NULL, start = \"fit\",\n                                    newton = 5, control = list(iter.max = 2000, eval.max = 4000))))\nf2\n#&gt; FLacc fit: 1 growth group(s), 2 sex(es), obs_model mn | objective 2152.39 | max gradient 9.4e-05 | convergence 0 \n#&gt; time (s): total 22.04 , optimisation 17.08 \n#&gt; SSB/SSB0 2024 : 0.022 | SSB/SSBmsy: 0.078  | F/Fmsy: 1.664\nc(max_gradient = signif(max(abs(f2$opt$gradient %||% f2$sdrep$gradient.fixed)), 2), pdHess = f2$sdrep$pdHess)\n#&gt; max_gradient       pdHess \n#&gt;      9.4e-05      1.0e+00",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#without-sex-change",
+    "href": "integrated/seabream.html#without-sex-change",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "Without sex change",
+    "text": "Without sex change\nSwitching the sex change off (sex_change = NULL) shows what it does here: all recruits are male, so without it there are no females and no spawning stock:\n\nf0 &lt;- keep(\"f0\", update_flacc(f2, settings = list(sex_change = NULL), se = FALSE))\nc(SSB0 = f0$report$SSB0, SSB_last = tail(f0$report$SSB, 1))\n#&gt;         SSB0     SSB_last \n#&gt; 0.0088844731 0.0001018151",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#sex-ratio-by-age",
+    "href": "integrated/seabream.html#sex-ratio-by-age",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "Sex ratio by age",
+    "text": "Sex ratio by age\nThe female share by age in the unfished stock, FLacc (from its equilibrium with sex change) against SS3 (numbers at age by sex in the virgin state), with the rate of sex change by age:\n\ns &lt;- f2$setup\nn0 &lt;- FLacc:::eq_npr_num(s$M_v, s$na, s$nb, s$wb, s$sc)\nages &lt;- inp$data$biol$ages\nfl &lt;- data.table(age = ages, FLacc = n0[s$sc$to] / (n0[s$sc$to] + n0[s$sc$from]))\nna3 &lt;- as.data.table(rep$natage)[`Beg/Mid` == \"B\" & Era == \"VIRG\"]\nac &lt;- as.character(ages)\nss &lt;- data.table(age = ages, SS3 = unlist(na3[Sex == 1, ..ac]) / (unlist(na3[Sex == 1, ..ac]) + unlist(na3[Sex == 2, ..ac])))\nsr &lt;- merge(fl, ss, by = \"age\")[, rate := s$sc$rate]\nknitr::kable(sr[, lapply(.SD, round, 3)])\n\n\n\n\nage\nFLacc\nSS3\nrate\n\n\n\n\n0\n0.000\n0.000\n0.000\n\n\n1\n0.000\n0.000\n0.082\n\n\n2\n0.082\n0.082\n0.272\n\n\n3\n0.331\n0.331\n0.468\n\n\n4\n0.644\n0.644\n0.560\n\n\n5\n0.843\n0.843\n0.579\n\n\n6\n0.934\n0.934\n0.580\n\n\n7\n0.972\n0.972\n0.580\n\n\n8\n0.988\n0.988\n0.580\n\n\n9\n0.995\n0.995\n0.580\n\n\n10\n0.998\n0.998\n0.580\n\n\n11\n0.999\n0.999\n0.580\n\n\n12\n1.000\n1.000\n0.580\n\n\n13\n1.000\n1.000\n0.580\n\n\n14\n1.000\n1.000\n0.580\n\n\n15\n1.000\n1.000\n0.580\n\n\n16\n1.000\n1.000\n0.580\n\n\n17\n1.000\n1.000\n0.580\n\n\n\n\n\nFLacc’s female share by age equals SS3’s at every age: by age 6 over 90% of the fish are female. The rate column is the share of the males of that age that change sex before the next age.\n\nggplot(melt(sr, id.vars = \"age\"), aes(age, value, colour = variable, linetype = variable)) + geom_line() + geom_point(size = 1) +\n  scale_linetype_manual(values = c(1, 2, 3)) +\n  labs(x = \"Age\", y = \"Female share / rate of change\", colour = NULL, linetype = NULL) + th + theme(legend.position = \"top\")",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#flacc-against-ss3",
+    "href": "integrated/seabream.html#flacc-against-ss3",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "FLacc against SS3",
+    "text": "FLacc against SS3\nUnfished SSB, SSB in the last year, status and fitting time:\n\nd &lt;- inp$data; ny &lt;- length(d$years)\nfits &lt;- list(\"SS3 approximation\" = f1, \"selectivity estimated\" = f2)\ntab &lt;- rbindlist(lapply(names(fits), function(m) {\n  f &lt;- fits[[m]]\n  data.table(model = m, objective = round(f$opt$objective, 1), SSB0 = signif(f$report$SSB0, 5), SSB_last = signif(f$report$SSB[ny], 5),\n             SSB_SSB0 = round(f$report$SSB[ny] / f$report$SSB0, 3), SSB_SSBmsy = round(f$report$SSB[ny] / f$refpts[[\"SSBmsy\"]], 3),\n             SSBmsy_SSB0 = round(f$refpts[[\"SSBmsy\"]] / f$report$SSB0, 3), MSY = signif(f$refpts[[\"MSY\"]], 4),\n             seconds = round(f$time[[\"total\"]]))\n}))\ntab &lt;- rbind(data.table(model = \"SS3\", SSB0 = signif(dq(\"SSB_unfished\"), 5), SSB_last = signif(dq(paste0(\"SSB_\", ey)), 5),\n                        SSB_SSB0 = round(dq(paste0(\"SSB_\", ey)) / dq(\"SSB_unfished\"), 3),\n                        SSB_SSBmsy = round(dq(paste0(\"SSB_\", ey)) / dq(\"SSB_MSY\"), 3),\n                        SSBmsy_SSB0 = round(dq(\"SSB_MSY\") / dq(\"SSB_unfished\"), 3), MSY = signif(dq(\"Dead_Catch_MSY\"), 4)), tab, fill = TRUE)\nknitr::kable(tab)\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nmodel\nSSB0\nSSB_last\nSSB_SSB0\nSSB_SSBmsy\nSSBmsy_SSB0\nMSY\nobjective\nseconds\n\n\n\n\nSS3\n7058.7\n157.65\n0.022\n0.078\n0.287\n342.6\nNA\nNA\n\n\nSS3 approximation\n6905.6\n163.27\n0.024\n0.083\n0.287\n333.9\n2160.9\n13\n\n\nselectivity estimated\n7047.1\n157.35\n0.022\n0.078\n0.287\n340.7\n2152.4\n22\n\n\n\n\n\n\nts3 &lt;- rep$timeseries[rep$timeseries$Era == \"TIME\", ]\nts3 &lt;- aggregate(cbind(SpawnBio, Recruit_0) ~ Yr, ts3[, c(\"Yr\", \"SpawnBio\", \"Recruit_0\")], sum)\ntrj &lt;- rbind(data.table(model = \"SS3\", year = ts3$Yr, SSB = ts3$SpawnBio, R = ts3$Recruit_0),\n             rbindlist(lapply(names(fits), function(m)\n               data.table(model = paste(\"FLacc\", m), year = d$years, SSB = fits[[m]]$report$SSB, R = fits[[m]]$report$R))))\nggplot(melt(trj, id.vars = c(\"model\", \"year\")), aes(year, value, colour = model, linetype = model)) + geom_line() +\n  facet_wrap(~variable, ncol = 1, scales = \"free_y\") + scale_linetype_manual(values = c(1, 1, 2)) +\n  labs(x = NULL, y = NULL, colour = NULL, linetype = NULL) + th + theme(legend.position = \"top\")\n\n\n\n\n\n\n\n\nSSB of FLacc relative to SS3 by year:\n\nratio &lt;- trj[model != \"SS3\"][ts3, on = .(year = Yr), nomatch = 0][, .(model, year, ratio = SSB / SpawnBio)]\nratio[, .(min = round(min(ratio), 3), max = round(max(ratio), 3), last = round(ratio[.N], 3)), by = model]\n#&gt;                          model   min   max  last\n#&gt;                         &lt;char&gt; &lt;num&gt; &lt;num&gt; &lt;num&gt;\n#&gt; 1:     FLacc SS3 approximation 0.976 1.214 1.036\n#&gt; 2: FLacc selectivity estimated 0.976 1.013 0.998\n\nWith the sex change taken from SS3, FLacc reproduces SS3’s unfished SSB, MSY and SSBmsy within 0.3% and the SSB trajectory within a few percent, with the same status in the last year. The sex change parameters are fixed at SS3’s estimates (estimating them in FLacc is a later option).",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#diagnostics-of-flacc-selectivity-estimated",
+    "href": "integrated/seabream.html#diagnostics-of-flacc-selectivity-estimated",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "Diagnostics of FLacc (selectivity estimated)",
+    "text": "Diagnostics of FLacc (selectivity estimated)\n\nrp &lt;- flacc2ss3rep(f2)\n\n\nss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = \"exp\"))\n\n\n\n\n\n\n\n\n\nss3plot_runs(rp)\n\n\n\n\n\n\n\n\nFits to the length compositions (FLacc, selectivity estimated):\n\nss3plot_comps(ss3_lencomp(rp), fit = ss3_lencomp(rp, what = \"exp\"), type = \"mean\")",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/seabream.html#flstockr-and-the-advice-plot",
+    "href": "integrated/seabream.html#flstockr-and-the-advice-plot",
+    "title": "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
+    "section": "FLStockR and the advice plot",
+    "text": "FLStockR and the advice plot\nflacc2FLStockR() of the fit with selectivity estimated, with 100 parameter draws; the FLR slots reproduce the model (spawning stock = females):\n\nstk &lt;- keep(\"stk\", flacc2FLStockR(f2, nsim = 100, name = \"sbr\"))\nflacc_flr_check(stk, f2)\n#&gt;                    quantity max_rel_diff\n#&gt; 1                       SSB 1.110223e-16\n#&gt; 2                     catch 2.220446e-16\n#&gt; 3               recruitment 0.000000e+00\n#&gt; 4                  survival 4.440892e-16\n#&gt; 5           Baranov catch.n 4.440892e-16\n#&gt; 6              m vs input M 1.776357e-15\n#&gt; 7 Fbar vs flacc_fbar (mean) 1.189525e-16\n\n\nplotAdvice(stk, rpts = iterMedians(stk@refpts)[intersect(c(\"Ftgt\", \"Btgt\", \"MSY\", \"B0\", \"R0\", \"Blim\", \"Bthr\"), dimnames(stk@refpts)$params)])",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc"
+    ]
+  },
+  {
+    "objectID": "integrated/index.html",
+    "href": "integrated/index.html",
+    "title": "Integrated assessments: from Stock Synthesis to FLacc",
+    "section": "",
+    "text": "FLacc reads a Stock Synthesis run (the report as read by r4ss::SS_output(), saved as an .rds; r4ss is not needed afterwards) and builds the same model structure: fleets and surveys, seasons, sexes, selectivity and retention forms, time-varying selectivity, discards, the stock-recruitment settings and the data weighting. Each page follows three steps:\n\nConvert the SS3 run (ss3rep_to_flacc(), or ss3rep_to_flacc_ssa() for the most complex structures). The conversion returns the data, settings and the fleet table ($fleets); flacc_pars(conversion) gives the parameter table.\nReproduce: evaluate FLacc at SS3’s estimates and compare likelihood components and derived quantities.\nRefit with FLacc and compare status, reference points and run time with SS3.\n\n\n\n\nPage\nStock\nStructure\n\n\n\n\nPandalus\npra.27.3a4a (ICES)\nfour seasons, sex change, retention and discards, many fleets and sample partitions\n\n\nBlackspot seabream\nsbr.37.1-3 (GFCM)\none sex, length compositions, catch and CPUE: a simpler integrated model\n\n\n\nThese are the most complex models in the guide but not the most data-poor; read the data-limited pages first for the basic workflow.",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Integrated assessments: from Stock Synthesis to FLacc"
+    ]
+  },
+  {
+    "objectID": "data-limited/snapper.html",
+    "href": "data-limited/snapper.html",
+    "title": "Snapper: two sexes and age-length keys",
+    "section": "",
+    "text": "Note\n\n\n\nThis page is being prepared. It will fit a two-sex reef snapper (Lutjanus bohar) with sexual growth dimorphism (males reach about 70% of the female asymptotic length), unsexed trap and gillnet lengths, sexed linefish and survey lengths, and age-length samples from the linefish catch, and compare:\n\nthe two-sex model with and without the age-length samples,\na pooled one-sex model with female growth (the usual practice),\nthe full series and a catch + length series.\n\nThe simulation behind it is being checked: its catch, index and length samples must be consistent with its own dynamics before the comparison with the truth means anything.\n\n\nMeanwhile, the settings for a two-sex model in FLacc are only in the life history: give lhpar as a list by sex,\n\nlhpar &lt;- list(F = list(linf = 71.4, k = 0.21, t0 = -0.1, M = 0.325, L50 = 34.5, L95 = 39.7, a = 1e-5, b = 3.04,\n                       s = 0.68, sigR = 0.44, tmax = 16),\n              M = list(linf = 50.0, k = 0.30, t0 = -0.1, M = 0.325, a = 1e-5, b = 3.04))\ndat &lt;- flacc_data(catch = catch, lfd = lfd, indices = indices, lhpar = lhpar, sel_fun = sel_fun,\n                  alk = alk)          # age-length samples: data frame of age, len, sex, n, year, gear\n\nSexed length compositions are FLQuants with units F and M; unsexed ones have one unit and are predicted as the sum over sexes.",
+    "crumbs": [
+      "Data-limited",
+      "Snapper: two sexes and age-length keys"
+    ]
+  },
+  {
+    "objectID": "data-limited/index.html",
+    "href": "data-limited/index.html",
+    "title": "Data-limited assessments",
+    "section": "",
+    "text": "The examples in this tab are simulated reef fisheries (FLOSS reef_3fleets): three fleets with different selectivities (traps, gillnet, linefish) and a survey, simulated with growth-type groups so that the length compositions carry realistic growth variability. Because the truth is known, every page compares the estimates with it.",
+    "crumbs": [
+      "Data-limited",
+      "Data-limited assessments"
+    ]
+  },
+  {
+    "objectID": "data-limited/index.html#from-flicc-to-flacc",
+    "href": "data-limited/index.html#from-flicc-to-flacc",
+    "title": "Data-limited assessments",
+    "section": "From FLicc to FLacc",
+    "text": "From FLicc to FLacc\nFLicc fits length compositions under equilibrium. FLacc adds the dynamics: with a catch series, the length data inform selectivity and recent mortality while the catch scales the population, which is the age-structured production model (ASPM) idea extended to lengths. Three points from the simulations behind these pages:\n\nAn index is worth having. With catch and lengths alone the status is estimated without bias on average, but the spread across iterations roughly halves when an index is added.\nThe series can start when the lengths start. A spin-up of a few years reconstructs the fished state at the start; assuming an unfished start in a fished year biases the result.\nOne growth-type group is enough for these data; more groups change little and cost time.",
+    "crumbs": [
+      "Data-limited",
+      "Data-limited assessments"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html",
+    "href": "age-based/sole.html",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "",
+    "text": "This guide reproduces the FLacc assessment of North Sea sole from the SS3 base run (SS3 3.30.24), in plain R. It is the first age-based FLacc assessment: there are no length data, the model fits catch, age compositions of the fishery, the discards and two surveys (BTS, COAST), and uses SS3’s empirical weight at age by year. Each step is a few lines; all fits take seconds.\nPackages: FLacc (the model), FLCore and ggplotFL (FLR objects), FLRef (reference points and the advice plot), ss3diags2 (SS3-style diagnostics, which also read FLacc fits converted with flacc2ss3rep()), ggplot2. r4ss is only needed to read an SS3 run that has not been read before.\nsuppressPackageStartupMessages({\n  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)\n  library(ggplot2); library(data.table); library(patchwork)\n})\ntimed &lt;- function(expr) {   # wall time of a fit: building, fitting and the Hessian\n  t0 &lt;- Sys.time(); x &lt;- expr; x$wall &lt;- as.numeric(difftime(Sys.time(), t0, units = \"secs\")); x\n}\nss3_seconds &lt;- function(rep) {   # SS3's own run time, from the report header (\"0 hours, 5 minutes, 3 seconds.\")\n  sum(as.numeric(regmatches(rep$RunTime, gregexpr(\"[0-9]+\", rep$RunTime))[[1]]) * c(3600, 60, 1))\n}\nth &lt;- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#step-1-the-ss3-approximation",
+    "href": "age-based/sole.html#step-1-the-ss3-approximation",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Step 1: the SS3 approximation",
+    "text": "Step 1: the SS3 approximation\nSelectivity and its random walk fixed at SS3’s estimates. FLacc estimates R0, F, the recruitment deviations, the initial numbers and the survey thetas with SS3’s data, weights and biology. This shows how close the two models are with the same selectivity.\n\ninp1 &lt;- inp\ninp1$sel_fixed &lt;- inp$sel_ss3\nf1 &lt;- fit_flacc_input(inp1, settings = bio, sel_devs = \"fixed\")\nf1\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23485.35 | max gradient 0.41 | convergence 0 \n#&gt; time (s): total 4.53 , optimisation 2.47 \n#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.889  | F/Fmsy: 0.175",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#step-2-the-base",
+    "href": "age-based/sole.html#step-2-the-base",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Step 2: the base",
+    "text": "Step 2: the base\nThe selectivity parameters that SS3 estimates are estimated (SS3’s fixed ones stay fixed, with SS3’s bounds), and so are the random-walk deviations of the fishery logistic.\n\nf2 &lt;- timed(fit_flacc_input(inp, settings = bio))\nwall_base &lt;- f2$wall\nf2\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23481.6 | max gradient 0.25 | convergence 0 \n#&gt; time (s): total 4.18 , optimisation 3.14 \n#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.887  | F/Fmsy: 0.175\n\nCheck the optimum with a jitter: six refits from random starts around the estimates (SD 0.1 on the parameter scale). The double normal of the BTS survey has a flat ridge in its top width (SS3’s parameter 2, the width of the plateau), along which the optimiser can stop early: jitter runs then end lower. flacc_jitter() keeps the estimates of the best run and update_flacc() refits from them; repeat until a jitter finds nothing lower:\n\nfor (r in 1:5) {\n  jt &lt;- flacc_jitter(f2, n = 6, sd = 0.1, seed = r)\n  print(jt)\n  if (is.null(attr(jt, \"best\"))) break\n  f2 &lt;- update_flacc(f2, start = attr(jt, \"best\"))\n}\n#&gt;   run     nll      maxgrad conv       dep          dnll\n#&gt; 1   1 23481.6 2.118746e-04    0 0.3982891  5.250513e-07\n#&gt; 2   2 23481.6 2.843920e-04    0 0.3982891 -3.100176e-07\n#&gt; 3   3 23481.6 4.150761e-04    0 0.3982891 -3.141613e-07\n#&gt; 4   4 23481.6 4.393087e-04    0 0.3982891 -3.142741e-07\n#&gt; 5   5 23481.6 3.787106e-04    0 0.3982891 -3.123387e-07\n#&gt; 6   6 23481.6 7.260685e-05    0 0.3982891 -3.153582e-07\nf2\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23481.6 | max gradient 0.25 | convergence 0 \n#&gt; time (s): total 4.18 , optimisation 3.14 \n#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.887  | F/Fmsy: 0.175\n\nThe BTS top width moves along the ridge, the rest hardly changes (SSB in 2025 by well under 1%):\n\nround(f2$par$Sm[f2$setup$sel_start[2] + 1:6], 3)\n#&gt; [1]  1.123 -2.902 -2.771 -4.000 -3.436  1.637",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#step-3-flicc-selectivity-forms-at-age",
+    "href": "age-based/sole.html#step-3-flicc-selectivity-forms-at-age",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Step 3: FLicc selectivity forms at age",
+    "text": "Step 3: FLicc selectivity forms at age\nupdate_flacc() refits a model with changes, here the selectivity forms: the FLicc logistic at age for the fishery (random walk on the age at 50%) and the FLicc double-sided normal at age for the surveys and discards. The SS3 values, fixed parameters and bounds of the changed gears are dropped.\n\nf3 &lt;- update_flacc(f2, sel_fun = list(Fleet = \"logistic_age\", BTS = \"dsnormal_age\", COAST = \"dsnormal_age\",\n                                      Discards = \"dsnormal_age\"),\n                   settings = list(sel_tv = list(Fleet = list(par = 1, years = c(2009, 2021), se = 0.5, link = 23))))\nf3\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23459.31 | max gradient 0.37 | convergence 0 \n#&gt; time (s): total 4.81 , optimisation 3.76 \n#&gt; SSB/SSB0 2025 : 0.412 | SSB/SSBmsy: 0.922  | F/Fmsy: 0.175\n\nThe printed maximum gradient includes parameters held at their bounds (here the survey thetas of the Dirichlet-multinomial, at their upper bound); the gradient of the free parameters shows convergence:\n\nf3$at_bound\n#&gt; [1] \"log_dm\" \"log_dm\"\nf3$maxgrad_free\n#&gt; [1] 2.164522e-05",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#the-steps-against-ss3",
+    "href": "age-based/sole.html#the-steps-against-ss3",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "The steps against SS3",
+    "text": "The steps against SS3\n\nfits &lt;- list(\"SS3 approximation\" = f1, \"base\" = f2, \"FLicc forms at age\" = f3)\ndq &lt;- function(l) rep$derived_quants[l, \"Value\"]\nny &lt;- length(d$years)\n\ntab &lt;- rbindlist(lapply(names(fits), function(m) {\n  f &lt;- fits[[m]]\n  data.table(model = m, npar = length(f$opt$par), objective = round(f$opt$objective, 1),\n             SSB0 = round(f$report$SSB0), SSB2025 = round(f$report$SSB[ny]), F2025 = round(flacc_fbar(f)$Fbar[ny], 4),\n             Fmsy = round(attr(f$refpts, \"table\")$Fbar[1], 3), seconds = round(f$time[[\"total\"]], 1))\n}))\ntab &lt;- rbind(data.table(model = \"SS3\", SSB0 = round(dq(\"SSB_Virgin\")), SSB2025 = round(dq(\"SSB_2025\")),\n                        F2025 = round(dq(\"F_2025\"), 4), Fmsy = round(dq(\"annF_MSY\"), 3), seconds = 32), tab, fill = TRUE)\nknitr::kable(tab)\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nmodel\nSSB0\nSSB2025\nF2025\nFmsy\nseconds\nnpar\nobjective\n\n\n\n\nSS3\n171462\n69198\n0.0523\n0.301\n32.0\nNA\nNA\n\n\nSS3 approximation\n170218\n67759\n0.0535\n0.309\n4.5\n220\n23485.3\n\n\nbase\n170220\n67797\n0.0538\n0.310\n4.2\n259\n23481.6\n\n\nFLicc forms at age\n170562\n70273\n0.0526\n0.304\n4.8\n244\n23459.3\n\n\n\n\n\nOne SS3 fit with the Hessian takes 32 seconds on the same 2-core machine; FLacc fits with standard errors in 3-7 seconds. FLacc’s MSY quantities differ from SS3’s mainly because SS3 holds the discards (a bycatch fleet) at their mean F in the MSY search, while FLacc scales all fleets.\nSSB, F (ages 2-6) and recruitment:\n\nts3 &lt;- rep$timeseries[rep$timeseries$Era == \"TIME\", ]\nf3s &lt;- rep$derived_quants[paste0(\"F_\", d$years), \"Value\"]\ntrj &lt;- rbind(data.table(model = \"SS3\", year = ts3$Yr, SSB = ts3$SpawnBio, F = f3s[match(ts3$Yr, d$years)], R = ts3$Recruit_0),\n             rbindlist(lapply(names(fits), function(m) {\n               f &lt;- fits[[m]]\n               data.table(model = paste(\"FLacc\", m), year = d$years, SSB = f$report$SSB, F = flacc_fbar(f)$Fbar, R = f$report$R)\n             })))\ntrj &lt;- melt(trj, id.vars = c(\"model\", \"year\"))\nggplot(trj, aes(year, value, colour = model)) + geom_line(linewidth = 0.6) +\n  facet_wrap(~variable, ncol = 1, scales = \"free_y\") + labs(x = NULL, y = NULL, colour = NULL) + th +\n  theme(legend.position = \"top\")\n\n\n\n\n\n\n\n\nThe base (step 2) keeps SS3’s structure and is used below. The FLicc forms at age fit better (lower objective with fewer parameters) and are an alternative to explore.\n\nfb &lt;- f2",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#selectivity-at-age",
+    "href": "age-based/sole.html#selectivity-at-age",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Selectivity at age",
+    "text": "Selectivity at age\nSS3 and FLacc in the last year, and the fishery’s random walk over time:\n\nss3plot_sel(ss3_sel(rep, what = \"age\")) + labs(title = \"SS3\") +\n  ss3plot_sel(ss3_sel(rp, what = \"age\")) + labs(title = \"FLacc base\") + plot_layout(ncol = 1)\n\n\n\n\n\n\n\n\n\nplot_sel_tv_flacc(fb, gears = \"Fleet\", type = \"lines\") + th",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#fits-to-the-indices-and-age-compositions",
+    "href": "age-based/sole.html#fits-to-the-indices-and-age-compositions",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Fits to the indices and age compositions",
+    "text": "Fits to the indices and age compositions\n\nss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = \"exp\"))\n\n\n\n\n\n\n\n\nMean age by fleet with Francis’s intervals:\n\nss3plot_francis(ss3_francis(rp, \"age\"))\n\n\n\n\n\n\n\n\nAge compositions and their residuals:\n\nss3plot_comps(ss3_agecomp(rp), type = \"bubble\")\n\n\n\n\n\n\n\n\n\nss3plot_resid(ss3_resid(rp, \"age\"), type = \"bubble\")",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#runs-tests",
+    "href": "age-based/sole.html#runs-tests",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Runs tests",
+    "text": "Runs tests\nIndices and mean age:\n\nss3plot_runs(ss3_iresid(rp, \"cpue\"))\n\n\n\n\n\n\n\nss3plot_runs(ss3_iresid(rp, \"age\"))\n\n\n\n\n\n\n\n\n\nknitr::kable(rbind(cbind(data = \"index\", as.data.table(ss3_runs(ss3_iresid(rp, \"cpue\")))),\n                   cbind(data = \"mean age\", as.data.table(ss3_runs(ss3_iresid(rp, \"age\")))), fill = TRUE), digits = 3)\n\n\n\n\ndata\nindex\nruns.p\ntest\nsigma3.lo\nsigma3.hi\n\n\n\n\nindex\nBTS\n0.001\nFailed\n-0.487\n0.487\n\n\nindex\nCOAST\n0.249\nPassed\n-0.492\n0.492\n\n\nmean age\nBTS\n0.010\nFailed\n-0.216\n0.216\n\n\nmean age\nCOAST\n0.095\nPassed\n-0.474\n0.474\n\n\nmean age\nFleet\n0.001\nFailed\n-0.107\n0.107\n\n\nmean age\nDiscards\n0.350\nPassed\n-0.209\n0.209",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#retrospective-analysis-and-hindcasts",
+    "href": "age-based/sole.html#retrospective-analysis-and-hindcasts",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "Retrospective analysis and hindcasts",
+    "text": "Retrospective analysis and hindcasts\nFive peels, each refitted from the full fit’s estimates. The age compositions of the peeled years are kept as ghost data, so the hindcasts of mean age can be computed:\n\nro &lt;- flacc_retro(fb, peels = 0:5)\nro &lt;- lapply(Filter(Negate(is.null), ro), flacc2ss3rep)\nss3_mohn(ro)[peel == \"Combined\"]\n#&gt;     quant     peel       rho      fcrho\n#&gt;    &lt;char&gt;   &lt;char&gt;     &lt;num&gt;      &lt;num&gt;\n#&gt; 1:    SSB Combined  0.193078  0.2209995\n#&gt; 2:      F Combined -0.179185 -0.1760166\n\n\nss3plot_retro(ss3_retro(ro))\n\n\n\n\n\n\n\n\n\nss3plot_hcxval(ss3_hindcast(ro)) + labs(title = \"Indices\")\n\n\n\n\n\n\n\nss3plot_hcxval(ss3_hindcast(ro, \"age\")) + labs(title = \"Mean age\")",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#flstockr-with-iterations",
+    "href": "age-based/sole.html#flstockr-with-iterations",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "FLStockR with iterations",
+    "text": "FLStockR with iterations\nflacc2FLStockR() gives an FLStockR (FLStock with reference points). Iterations are parameter draws from the fit’s covariance, each run through the model, so numbers and F at age carry the estimation uncertainty. Weights at age by year come from SS3’s wtatage.ss.\n\nstk &lt;- flacc2FLStockR(fb, nsim = 200, name = \"sol.27.4\")\ndim(stk)\n#&gt; [1]  11  69   1   1   1 200\nrange(stk)\n#&gt;       min       max plusgroup   minyear   maxyear   minfbar   maxfbar \n#&gt;         0        10        10      1957      2025         2         6\n\nThe FLR slots reproduce the model exactly:\n\nflacc_flr_check(stk, fb)\n#&gt;                    quantity max_rel_diff\n#&gt; 1                       SSB 0.000000e+00\n#&gt; 2                     catch 2.220446e-16\n#&gt; 3               recruitment 0.000000e+00\n#&gt; 4                  survival 0.000000e+00\n#&gt; 5           Baranov catch.n 4.440892e-16\n#&gt; 6              m vs input M 6.661338e-16\n#&gt; 7 Fbar vs flacc_fbar (mean) 1.126313e-16\n\nReference points (FLRef names; Blim and Bthr are 0.3 and 0.5 of Btgt, change them with flacc2FLStockR(blim = , bthr = )):\n\niterMedians(stk@refpts)\n#&gt; An object of class \"FLPar\"\n#&gt; params\n#&gt;        Ftgt        Btgt         MSY          B0          R0        Blim \n#&gt;    3.08e-01    7.66e+04    2.35e+04    1.70e+05    2.33e+06    2.30e+04 \n#&gt;        Bthr Fmsy_apical \n#&gt;    3.83e+04    3.65e-01 \n#&gt; units:  NA NA NA NA NA NA NA NA\n\n\nplot(stk) + th",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/sole.html#the-advice-plot",
+    "href": "age-based/sole.html#the-advice-plot",
+    "title": "North Sea sole: age-based FLacc from the SS3 base run",
+    "section": "The advice plot",
+    "text": "The advice plot\nFLRef::plotAdvice() with the reference points in FLR’s F (Fbar); FLacc’s apical Fmsy (Fmsy_apical) is left out:\n\nrps &lt;- iterMedians(stk@refpts)[c(\"Ftgt\", \"Btgt\", \"MSY\", \"B0\", \"R0\", \"Blim\", \"Bthr\")]\nplotAdvice(stk, rpts = rps)",
+    "crumbs": [
+      "Age-based",
+      "North Sea sole: age-based FLacc from the SS3 base run"
+    ]
+  },
+  {
+    "objectID": "age-based/index.html",
+    "href": "age-based/index.html",
+    "title": "Age-based assessments",
+    "section": "",
+    "text": "These pages fit FLacc to age-based assessments of record and compare the results with them. The inputs are taken from the published Stock Synthesis runs with flacc_input(), which reads catch, age compositions with their sample sizes, indices, weights at age, maturity and the stock-recruitment settings.\n\n\n\nPage\nStock\nWhat it shows\n\n\n\n\nNorth Sea sole\nsol.27.4 (ICES)\nfishery, discard and two survey age compositions; Dirichlet-multinomial weighting as SS3; selectivity at age with a random walk\n\n\nCentral Baltic herring\nher.27.25-2932 (ICES)\ncatch at age and acoustic surveys\n\n\nPacific hake\nUS-Canada\ntime-varying selectivity at age; acoustic survey; strong recruitment variability\n\n\n\nAge-based pages are less data-limited than the reef examples but simpler in structure than the integrated ones: there are no length compositions, and weights at age are given rather than modelled from growth.\nThe same three objects (settings, fleet table, parameter table) apply: flacc_fleets(fit) and flacc_pars(fit) show the tables of any fit on these pages.",
+    "crumbs": [
+      "Age-based",
+      "Age-based assessments"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html",
+    "href": "age-based/herring.html",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "",
+    "text": "This guide reproduces the SS3 assessment of central Baltic herring in FLacc, in plain R. The SS3 example in ss3diags2 holds three runs that differ only in natural mortality, which SS3 replaces year by year. Two things are new for FLacc compared with the sole guide:\nThe age compositions are fitted with the Dirichlet-multinomial as in SS3. All fits take a few seconds.\nsuppressPackageStartupMessages({\n  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)\n  library(ggplot2); library(data.table); library(patchwork)\n})\ntimed &lt;- function(expr) {   # wall time of a fit: building, fitting and the Hessian\n  t0 &lt;- Sys.time(); x &lt;- expr; x$wall &lt;- as.numeric(difftime(Sys.time(), t0, units = \"secs\")); x\n}\nss3_seconds &lt;- function(rep) {   # SS3's own run time, from the report header (\"0 hours, 5 minutes, 3 seconds.\")\n  sum(as.numeric(regmatches(rep$RunTime, gregexpr(\"[0-9]+\", rep$RunTime))[[1]]) * c(3600, 60, 1))\n}\nth &lt;- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#step-1-the-ss3-approximation",
+    "href": "age-based/herring.html#step-1-the-ss3-approximation",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Step 1: the SS3 approximation",
+    "text": "Step 1: the SS3 approximation\nSelectivity fixed at SS3’s estimates; FLacc estimates R0, steepness, F, the recruitment deviations and the two thetas.\n\ninp1 &lt;- inp\ninp1$sel_fixed &lt;- inp$sel_ss3\nf1 &lt;- fit_flacc_input(inp1, settings = bio)\nf1\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15062.11 | max gradient 0.32 | convergence 0 \n#&gt; time (s): total 3.11 , optimisation 1.11 \n#&gt; SSB/SSB0 2024 : 0.226 | SSB/SSBmsy: 0.674  | F/Fmsy: 0.382",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#step-2-the-base",
+    "href": "age-based/herring.html#step-2-the-base",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Step 2: the base",
+    "text": "Step 2: the base\nThe selectivity parameters that SS3 estimates (ages 2-5 of both gears) are estimated as well:\n\nf2 &lt;- timed(fit_flacc_input(inp, settings = bio))\nwall_base &lt;- f2$wall\nf2\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15057.44 | max gradient 0.34 | convergence 0 \n#&gt; time (s): total 1.98 , optimisation 1.15 \n#&gt; SSB/SSB0 2024 : 0.235 | SSB/SSBmsy: 0.7  | F/Fmsy: 0.364\n\nCheck the optimum with a jitter (six refits from random starts around the estimates); if a run ends lower, refit from it and repeat:\n\nfor (r in 1:5) {\n  jt &lt;- flacc_jitter(f2, n = 6, sd = 0.1, seed = r)\n  print(jt)\n  if (is.null(attr(jt, \"best\"))) break\n  f2 &lt;- update_flacc(f2, start = attr(jt, \"best\"))\n}\n#&gt;   run      nll      maxgrad conv      dep          dnll\n#&gt; 1   1 15057.44 2.499025e-06    0 0.234893 -5.456968e-11\n#&gt; 2   2 15057.44 2.475328e-06    0 0.234893 -3.456080e-11\n#&gt; 3   3 15057.44 2.356192e-06    0 0.234893 -7.275958e-11\n#&gt; 4   4 15057.44 5.797621e-06    0 0.234893 -1.637090e-11\n#&gt; 5   5 15057.44 1.300205e-06    0 0.234893 -2.546585e-11\n#&gt; 6   6 15057.44 2.464884e-06    0 0.234893 -2.728484e-11",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#step-3-flicc-logistic-at-age",
+    "href": "age-based/herring.html#step-3-flicc-logistic-at-age",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Step 3: FLicc logistic at age",
+    "text": "Step 3: FLicc logistic at age\nupdate_flacc() refits with other selectivity forms: the FLicc logistic at age for the fishery and the survey, two parameters each instead of SS3’s four estimated ones.\n\nf3 &lt;- update_flacc(f2, sel_fun = list(Fleet = \"logistic_age\", Acoustics = \"logistic_age\"))\nf3\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15121.34 | max gradient 0.11 | convergence 0 \n#&gt; time (s): total 1.61 , optimisation 0.94 \n#&gt; SSB/SSB0 2024 : 0.24 | SSB/SSBmsy: 0.713  | F/Fmsy: 0.365",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#the-steps-against-ss3",
+    "href": "age-based/herring.html#the-steps-against-ss3",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "The steps against SS3",
+    "text": "The steps against SS3\n\nfits &lt;- list(\"SS3 approximation\" = f1, \"base\" = f2, \"FLicc logistic at age\" = f3)\ndq &lt;- function(l) rep$derived_quants[l, \"Value\"]\nny &lt;- length(d$years)\n\ntab &lt;- rbindlist(lapply(names(fits), function(m) {\n  f &lt;- fits[[m]]\n  data.table(model = m, npar = length(f$opt$par), objective = round(f$opt$objective, 1),\n             SSB0 = round(f$report$SSB0), SSB2024 = round(f$report$SSB[ny]), F2024 = round(flacc_fbar(f)$Fbar[ny], 3),\n             h = round(f$report$h, 3), seconds = round(f$time[[\"total\"]], 1))\n}))\ntab &lt;- rbind(data.table(model = \"SS3\", SSB0 = round(dq(\"SSB_Virgin\")), SSB2024 = round(dq(\"SSB_2024\")),\n                        F2024 = round(dq(\"F_2024\"), 3), h = round(rep$parameters[\"SR_BH_steep\", \"Value\"], 3)), tab, fill = TRUE)\nknitr::kable(tab)\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nmodel\nSSB0\nSSB2024\nF2024\nh\nnpar\nobjective\nseconds\n\n\n\n\nSS3\n3634290\n843110\n0.110\n0.756\nNA\nNA\nNA\n\n\nSS3 approximation\n3596193\n814205\n0.114\n0.760\n186\n15062.1\n3.1\n\n\nbase\n3590811\n843456\n0.109\n0.761\n194\n15057.4\n2.0\n\n\nFLicc logistic at age\n3747930\n901087\n0.104\n0.741\n190\n15121.3\n1.6\n\n\n\n\n\nSSB, F (ages 3-6) and recruitment:\n\nts3 &lt;- rep$timeseries[rep$timeseries$Era == \"TIME\", ]\nf3s &lt;- rep$derived_quants[paste0(\"F_\", d$years), \"Value\"]\ntrj &lt;- rbind(data.table(model = \"SS3\", year = ts3$Yr, SSB = ts3$SpawnBio, F = f3s[match(ts3$Yr, d$years)], R = ts3$Recruit_0),\n             rbindlist(lapply(names(fits), function(m) {\n               f &lt;- fits[[m]]\n               data.table(model = paste(\"FLacc\", m), year = d$years, SSB = f$report$SSB, F = flacc_fbar(f)$Fbar, R = f$report$R)\n             })))\ntrj &lt;- melt(trj, id.vars = c(\"model\", \"year\"))\nggplot(trj, aes(year, value, colour = model)) + geom_line(linewidth = 0.6) +\n  facet_wrap(~variable, ncol = 1, scales = \"free_y\") + labs(x = NULL, y = NULL, colour = NULL) + th +\n  theme(legend.position = \"top\")\n\n\n\n\n\n\n\n\nfb &lt;- f2",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#selectivity-at-age",
+    "href": "age-based/herring.html#selectivity-at-age",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Selectivity at age",
+    "text": "Selectivity at age\n\nss3plot_sel(ss3_sel(rep, what = \"age\")) + labs(title = \"SS3\") +\n  ss3plot_sel(ss3_sel(rp, what = \"age\")) + labs(title = \"FLacc base\") + plot_layout(ncol = 1)",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#fits-to-the-index-and-the-age-compositions",
+    "href": "age-based/herring.html#fits-to-the-index-and-the-age-compositions",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Fits to the index and the age compositions",
+    "text": "Fits to the index and the age compositions\n\nss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = \"exp\"))\n\n\n\n\n\n\n\n\n\nss3plot_francis(ss3_francis(rp, \"age\"))\n\n\n\n\n\n\n\n\n\nss3plot_comps(ss3_agecomp(rp), type = \"bubble\")\n\n\n\n\n\n\n\n\n\nss3plot_resid(ss3_resid(rp, \"age\"), type = \"bubble\")",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#runs-tests",
+    "href": "age-based/herring.html#runs-tests",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Runs tests",
+    "text": "Runs tests\n\nss3plot_runs(ss3_iresid(rp, \"cpue\"))\n\n\n\n\n\n\n\nss3plot_runs(ss3_iresid(rp, \"age\"))",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#retrospective-analysis-and-hindcasts",
+    "href": "age-based/herring.html#retrospective-analysis-and-hindcasts",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "Retrospective analysis and hindcasts",
+    "text": "Retrospective analysis and hindcasts\n\nro &lt;- flacc_retro(fb, peels = 0:5)\nro &lt;- lapply(Filter(Negate(is.null), ro), flacc2ss3rep)\nss3_mohn(ro)[peel == \"Combined\"]\n#&gt;     quant     peel          rho        fcrho\n#&gt;    &lt;char&gt;   &lt;char&gt;        &lt;num&gt;        &lt;num&gt;\n#&gt; 1:    SSB Combined -0.007598612  0.025827058\n#&gt; 2:      F Combined  0.004127545 -0.008701115\n\n\nss3plot_retro(ss3_retro(ro))\n\n\n\n\n\n\n\n\n\nss3plot_hcxval(ss3_hindcast(ro)) + labs(title = \"Index\")\n\n\n\n\n\n\n\nss3plot_hcxval(ss3_hindcast(ro, \"age\")) + labs(title = \"Mean age\")",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#flstockr-with-iterations",
+    "href": "age-based/herring.html#flstockr-with-iterations",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "FLStockR with iterations",
+    "text": "FLStockR with iterations\nflacc2FLStockR() for each run: 200 parameter draws from the fit’s covariance, each run through the model, with M and weights at age by year in the FLR slots.\n\nstks &lt;- FLStocks(lapply(names(bases), function(k) flacc2FLStockR(bases[[k]], nsim = 200, name = k)))\nnames(stks) &lt;- names(bases)\nlapply(stks, dim)\n#&gt; $Run1\n#&gt; [1]   9 122   1   1   1 200\n#&gt; \n#&gt; $Run2\n#&gt; [1]   9 122   1   1   1 200\n#&gt; \n#&gt; $Run3\n#&gt; [1]   9 122   1   1   1 200\n\nThe FLR slots reproduce the model exactly (Run1):\n\nflacc_flr_check(stks$Run1, bases$Run1)\n#&gt;                    quantity max_rel_diff\n#&gt; 1                       SSB 2.220446e-16\n#&gt; 2                     catch 2.220446e-16\n#&gt; 3               recruitment 0.000000e+00\n#&gt; 4                  survival 0.000000e+00\n#&gt; 5           Baranov catch.n 5.551115e-16\n#&gt; 6              m vs input M 1.443290e-15\n#&gt; 7 Fbar vs flacc_fbar (mean) 2.056643e-16\niterMedians(stks$Run1@refpts)\n#&gt; An object of class \"FLPar\"\n#&gt; params\n#&gt;        Ftgt        Btgt         MSY          B0          R0        Blim \n#&gt;    2.99e-01    1.20e+06    2.69e+05    3.58e+06    2.86e+07    3.60e+05 \n#&gt;        Bthr Fmsy_apical \n#&gt;    6.00e+05    3.79e-01 \n#&gt; units:  NA NA NA NA NA NA NA NA\n\n\nplot(stks) + th",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/herring.html#the-advice-plot",
+    "href": "age-based/herring.html#the-advice-plot",
+    "title": "Central Baltic herring: age-based FLacc",
+    "section": "The advice plot",
+    "text": "The advice plot\nFLRef::plotAdvice() by run, with the reference points in Fbar (FLacc’s apical Fmsy left out):\n\nrpn &lt;- c(\"Ftgt\", \"Btgt\", \"MSY\", \"B0\", \"R0\", \"Blim\", \"Bthr\")\nfor (k in names(stks)) print(plotAdvice(stks[[k]], rpts = iterMedians(stks[[k]]@refpts)[rpn]) + labs(title = k))",
+    "crumbs": [
+      "Age-based",
+      "Central Baltic herring: age-based FLacc"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html",
+    "href": "age-based/pacific-hake.html",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "",
+    "text": "The 2019 Pacific hake assessment (US-Canada, SS3 3.30.14) as stored in ss3diags2 (data(ss3phk)): 1966-2019, one sex, ages 0-20, a fishery and an acoustic survey with age compositions only, empirical weight at age, fishery selectivity varying by year (SS3 age pattern 17 with additive deviations 1991-2019), Dirichlet-multinomial weighting, steepness estimated with a beta prior and recruitment deviations with sigmaR 1.4. New in FLacc for it:\nsuppressPackageStartupMessages({\n  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)\n  library(ggplot2); library(data.table); library(patchwork)\n})\ntimed &lt;- function(expr) {   # wall time of a fit: building, fitting and the Hessian\n  t0 &lt;- Sys.time(); x &lt;- expr; x$wall &lt;- as.numeric(difftime(Sys.time(), t0, units = \"secs\")); x\n}\nss3_seconds &lt;- function(rep) {   # SS3's own run time, from the report header (\"0 hours, 5 minutes, 3 seconds.\")\n  sum(as.numeric(regmatches(rep$RunTime, gregexpr(\"[0-9]+\", rep$RunTime))[[1]]) * c(3600, 60, 1))\n}\nth &lt;- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())\ngdir &lt;- \"fits/phk_pac\"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)\nkeep &lt;- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit\n  fl &lt;- file.path(gdir, paste0(name, \".rds\"))\n  if (file.exists(fl) && !identical(Sys.getenv(\"REFIT\"), \"true\")) return(readRDS(fl))\n  x &lt;- expr\n  y &lt;- x; if (inherits(y, \"flacc_fit\")) y$obj &lt;- NULL   # the TMB object cannot be saved; FLacc rebuilds it when needed\n  saveRDS(y, fl); x\n}",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html#convert-the-ss3-report",
+    "href": "age-based/pacific-hake.html#convert-the-ss3-report",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "Convert the SS3 report",
+    "text": "Convert the SS3 report\nflacc_input() reads the SS3 report: data as SS3 used them (with SS3’s sample sizes, SEs and ageing error), biology at SS3’s estimates, SS3’s selectivity forms and parameters (sel_form = \"ss3\"), and SS3’s estimates of R0 and the recruitment deviations as start values. The notes list what it took from SS3:\n\ninp &lt;- flacc_input(rep, type = \"ss3rep\", sel_form = \"ss3\", comp_error = \"dm\")\n#&gt; ss3rep_to_flacc notes:\n#&gt;  - fleet Fishery: no length data; selectivity at age (SS3 age pattern) \n#&gt;  - fleet Acoustic_Survey: no length data; selectivity at age (SS3 age pattern) \n#&gt;  - fleet Fishery: SS3 random walk on P3, P4, P5, P6, P7 (1991-2019) \n#&gt;  - ageing error by observation: 45 SS3 definitions used by the age data \n#&gt;  - empirical weight at age, table not in the report: catch and stock weight from SS3's body weight at age by fleet and year (ageselex), spawning output = maturity x stock weight with maturity at age solved from SS3's SSB (max relative residual 2.9e-06) \n#&gt;  - catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3 \n#&gt;  - SS3 addtocomp: age Fishery 0.001 (added to observed and expected proportions) \n#&gt;  - DM parameters ln(EffN_mult)_1, ln(EffN_mult)_2 matched to fleets with compositions in order \n#&gt;  - Dirichlet-multinomial as in SS3 (linear): ln(theta) Fishery -0.16, Acoustic_Survey 2.25 \n#&gt;  - CV young / old from SS3 (CVmin / CVmax) at ages 1 / 20, interpolated in length (SS3 CV=f(LAA)) \n#&gt;  - recruitment deviations 1966-2019 (SS3 early / main / late in the model years) \n#&gt;  - steepness estimated as in SS3 (0.854; bounds 0.2-1; full beta prior mean 0.777, SD 0.113)",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html#step-1-the-ss3-approximation",
+    "href": "age-based/pacific-hake.html#step-1-the-ss3-approximation",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "Step 1: the SS3 approximation",
+    "text": "Step 1: the SS3 approximation\nSelectivity (and its deviations by year) fixed at SS3’s estimates; FLacc estimates R0, the recruitment deviations, F and the catchabilities:\n\ninp1 &lt;- flacc_input(rep, type = \"ss3rep\", sel_form = \"ss3\", sel = \"fixed\", comp_error = \"dm\", verbose = FALSE)\nf1 &lt;- keep(\"f1\", fit_flacc_input(inp1, sel_devs = \"fixed\"))\nf1\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15896.23 | max gradient 8.4 | convergence 0 \n#&gt; time (s): total 4.65 , optimisation 2.43 \n#&gt; SSB/SSB0 2019 : 0.726 | SSB/SSBmsy: 3.678  | F/Fmsy: 0.36",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html#step-2-selectivity-estimated",
+    "href": "age-based/pacific-hake.html#step-2-selectivity-estimated",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "Step 2: selectivity estimated",
+    "text": "Step 2: selectivity estimated\nThe selectivity parameters (and deviations) that SS3 estimates are estimated as well: update_flacc() refits step 1 with the changes: SS3’s fixed values only (sel_fixed), SS3’s estimates as start values (sel_init) and no map, so the selectivity parameters and deviations are estimated:\n\nf2 &lt;- keep(\"f2\", timed(update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map = NULL)))\nf2\n#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15891.99 | max gradient 0.48 | convergence 0 \n#&gt; time (s): total 19.83 , optimisation 18.63 \n#&gt; SSB/SSB0 2019 : 0.735 | SSB/SSBmsy: 3.693  | F/Fmsy: 0.384",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html#flacc-against-ss3",
+    "href": "age-based/pacific-hake.html#flacc-against-ss3",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "FLacc against SS3",
+    "text": "FLacc against SS3\nUnfished SSB, SSB in the last year and status:\n\nd &lt;- inp$data; ny &lt;- length(d$years)\nfits &lt;- list(\"SS3 approximation\" = f1, \"selectivity estimated\" = f2)\ntab &lt;- rbindlist(lapply(names(fits), function(m) {\n  f &lt;- fits[[m]]\n  data.table(model = m, objective = round(f$opt$objective, 1), SSB0 = signif(f$report$SSB0, 5), SSB_last = signif(f$report$SSB[ny], 5),\n             SSB_SSB0 = round(f$report$SSB[ny] / f$report$SSB0, 3), SSB_SSBmsy = round(f$report$SSB[ny] / f$refpts[[\"SSBmsy\"]], 3),\n             seconds = round(f$time[[\"total\"]]))\n}))\ntab &lt;- rbind(data.table(model = \"SS3\", SSB0 = signif(dq(\"SSB_Virgin\"), 5), SSB_last = signif(dq(paste0(\"SSB_\", ey)), 5),\n                        SSB_SSB0 = round(dq(paste0(\"SSB_\", ey)) / dq(\"SSB_Virgin\"), 3),\n                        SSB_SSBmsy = round(dq(paste0(\"SSB_\", ey)) / dq(\"SSB_MSY\"), 3)), tab, fill = TRUE)\nknitr::kable(tab)\n\n\n\n\n\n\n\n\n\n\n\n\n\nmodel\nSSB0\nSSB_last\nSSB_SSB0\nSSB_SSBmsy\nobjective\nseconds\n\n\n\n\nSS3\n2769300\n2094600\n0.756\n3.157\nNA\nNA\n\n\nSS3 approximation\n2849700\n2067500\n0.726\n3.678\n15896.2\n5\n\n\nselectivity estimated\n2848800\n2094400\n0.735\n3.693\n15892.0\n20\n\n\n\n\n\n\nts3 &lt;- rep$timeseries[rep$timeseries$Era == \"TIME\", ]\nts3 &lt;- ts3[, c(\"Yr\", \"SpawnBio\", \"Recruit_0\")]; ts3 &lt;- aggregate(cbind(SpawnBio, Recruit_0) ~ Yr, ts3, sum)\ntrj &lt;- rbind(data.table(model = \"SS3\", year = ts3$Yr, SSB = ts3$SpawnBio, R = ts3$Recruit_0),\n             rbindlist(lapply(names(fits), function(m)\n               data.table(model = paste(\"FLacc\", m), year = d$years, SSB = fits[[m]]$report$SSB, R = fits[[m]]$report$R))))\nggplot(melt(trj, id.vars = c(\"model\", \"year\")), aes(year, value, colour = model, linetype = model)) + geom_line() +\n  facet_wrap(~variable, ncol = 1, scales = \"free_y\") + scale_linetype_manual(values = c(1, 1, 2)) +\n  labs(x = NULL, y = NULL, colour = NULL, linetype = NULL) + th + theme(legend.position = \"top\")\n\n\n\n\n\n\n\n\nSSB of FLacc relative to SS3 by year:\n\nratio &lt;- trj[model != \"SS3\"][ts3, on = .(year = Yr), nomatch = 0][, .(model, year, ratio = SSB / SpawnBio)]\nratio[, .(min = round(min(ratio), 3), max = round(max(ratio), 3), last = round(ratio[.N], 3)), by = model]\n#&gt;                          model   min   max  last\n#&gt;                         &lt;char&gt; &lt;num&gt; &lt;num&gt; &lt;num&gt;\n#&gt; 1:     FLacc SS3 approximation 0.986 1.064 0.987\n#&gt; 2: FLacc selectivity estimated 0.993 1.072 1.000\n\nFLacc reproduces SS3’s SSB within a few percent across the series and to 1% in the last year, and its steepness (0.856 against 0.854). SSBmsy differs: FLacc’s reference points use the mean weight at age of the last three years (settings$bio.years), SS3’s its benchmark years.",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html#diagnostics-of-flacc-selectivity-estimated",
+    "href": "age-based/pacific-hake.html#diagnostics-of-flacc-selectivity-estimated",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "Diagnostics of FLacc (selectivity estimated)",
+    "text": "Diagnostics of FLacc (selectivity estimated)\n\nrp &lt;- flacc2ss3rep(f2)\n\n\nss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = \"exp\"))\n\n\n\n\n\n\n\n\n\nss3plot_runs(rp)\n\n\n\n\n\n\n\n\nFits to the age compositions (FLacc, selectivity estimated):\n\nss3plot_comps(ss3_agecomp(rp), fit = ss3_agecomp(rp, what = \"exp\"), type = \"mean\")",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "age-based/pacific-hake.html#flstockr-and-the-advice-plot",
+    "href": "age-based/pacific-hake.html#flstockr-and-the-advice-plot",
+    "title": "Pacific hake: age-based FLacc from the SS3 assessment",
+    "section": "FLStockR and the advice plot",
+    "text": "FLStockR and the advice plot\nflacc2FLStockR() of the fit with selectivity estimated, with 100 parameter draws; the FLR slots reproduce the model:\n\nstk &lt;- keep(\"stk\", flacc2FLStockR(f2, nsim = 100, name = \"phk\"))\nflacc_flr_check(stk, f2)\n#&gt;                    quantity max_rel_diff\n#&gt; 1                       SSB 2.220446e-16\n#&gt; 2                     catch 2.220446e-16\n#&gt; 3               recruitment 0.000000e+00\n#&gt; 4                  survival 0.000000e+00\n#&gt; 5           Baranov catch.n 4.440892e-16\n#&gt; 6              m vs input M 1.110223e-15\n#&gt; 7 Fbar vs flacc_fbar (mean) 1.788693e-16\n\n\nplotAdvice(stk, rpts = iterMedians(stk@refpts)[intersect(c(\"Ftgt\", \"Btgt\", \"MSY\", \"B0\", \"R0\", \"Blim\", \"Bthr\"), dimnames(stk@refpts)$params)])",
+    "crumbs": [
+      "Age-based",
+      "Pacific hake: age-based FLacc from the SS3 assessment"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html",
+    "href": "data-limited/emperor.html",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "",
+    "text": "This page walks through a complete FLacc assessment of a simulated reef emperor (Lethrinus mahsena), from data to status, and then asks how much of the answer survives when the series starts only when the length samples start, and when there is no abundance index. Because the data are simulated, every estimate can be checked against the truth.",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html#data",
+    "href": "data-limited/emperor.html#data",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "Data",
+    "text": "Data\n\nem &lt;- readRDS(\"data/emperor.rds\")\ninp &lt;- em$inputs\nnames(inp)\n#&gt;  [1] \"catch\"       \"lfd\"         \"lhpar\"       \"sel_fun\"     \"surveys\"    \n#&gt;  [6] \"timing\"      \"ess\"         \"indices\"     \"index.sel\"   \"index.units\"\n#&gt; [11] \"index.time\"\nsapply(inp$catch, function(x) paste(range(as.numeric(names(x))), collapse = \"-\"))   # catch years by fleet\n#&gt;       traps     gillnet    linefish \n#&gt; \"1971-2025\" \"1971-2025\" \"1971-2025\"\nsapply(inp$lfd, function(x) paste(range(as.numeric(colnames(x))), collapse = \"-\"))   # length years by gear\n#&gt;       traps     gillnet    linefish      survey \n#&gt; \"2021-2025\" \"2016-2025\" \"2011-2025\" \"2001-2025\"\nsapply(inp$indices, function(x) paste(range(x$year), collapse = \"-\"))                # index years\n#&gt;    cpue_traps  cpue_gillnet cpue_linefish        survey \n#&gt;   \"2021-2025\"   \"2016-2025\"   \"2011-2025\"   \"2001-2025\"\nstr(inp$lhpar)\n#&gt; List of 11\n#&gt;  $ linf: num 60.1\n#&gt;  $ k   : num 0.193\n#&gt;  $ t0  : num -0.1\n#&gt;  $ M   : num 0.32\n#&gt;  $ s   : num 0.647\n#&gt;  $ sigR: num 0.466\n#&gt;  $ tmax: int 23\n#&gt;  $ L50 : num 32\n#&gt;  $ L95 : num 36.9\n#&gt;  $ a   : num 1e-05\n#&gt;  $ b   : num 3.04\n\nThe catch starts in 1971, the survey (index and lengths) in 2001, the linefish lengths in 2011, the gillnet in 2016 and the traps only in 2021. The life history (growth, M, maturity, steepness) is the true one; how to handle uncertain life history is left to the reference pages.\nflacc_data() collects the inputs into one object. Lengths are matrices (length × year) by gear, indices data frames with year, value and SE; index.sel links each index to the selectivity of a gear, index.time gives the fraction of the year at which it is observed, and index.units whether it is in biomass or numbers.\n\ndat &lt;- do.call(flacc_data, inp)\ndat\n#&gt; FLacc data: 1971 - 2025 | 3 fleet(s): traps, gillnet, linefish \n#&gt;   lengths traps (fleet) - 5 years, sel_fun dsnormal , timing continuous  \n#&gt;   lengths gillnet (fleet) - 10 years, sel_fun normal , timing continuous  \n#&gt;   lengths linefish (fleet) - 15 years, sel_fun logistic , timing continuous  \n#&gt;   lengths survey (survey) - 25 years, sel_fun logistic , timing point 0 \n#&gt;   index cpue_traps - 5 years, sel traps , biomass , time 0.5 \n#&gt;   index cpue_gillnet - 10 years, sel gillnet , biomass , time 0.5 \n#&gt;   index cpue_linefish - 15 years, sel linefish , biomass , time 0.5 \n#&gt;   index survey - 25 years, sel survey , biomass , time 0 \n#&gt;   ages 0-23, 36 length bins\n\n\nplot_data_flacc(dat)",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html#what-will-be-estimated",
+    "href": "data-limited/emperor.html#what-will-be-estimated",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "What will be estimated",
+    "text": "What will be estimated\nSettings are model-wide switches. Here only one: a single growth-type group (ngtg = 1). Thirteen groups, the FLicc default, give the same answer on these data and take 5-10 times longer.\n\nst &lt;- list(ngtg = 1)\nflacc_spec(dat, st)\n#&gt; FLacc model: 127 estimated fixed-effect parameters \n#&gt;    block estimated random\n#&gt;        F        55      0\n#&gt;        q         4      0\n#&gt;  rec.dev        54      0\n#&gt;      sdi         4      0\n#&gt;      sel         9      0\n#&gt;       sr         1      0\n#&gt; - F: hybrid, hybrid, parameter (traps, gillnet, linefish)\n\nChoices that are made once per fleet, gear or index are in the fleet table:\n\nfl &lt;- flacc_fleets(dat, st)\nfl\n#&gt;  name          catch comps index catch_sd F_method  sel      lambda_lfd\n#&gt;  traps         x     x           0.05     hybrid    dsnormal 1         \n#&gt;  gillnet       x     x           0.05     hybrid    normal   1         \n#&gt;  linefish      x     x           0.05     parameter logistic 1         \n#&gt;  survey              x     x     .        .         logistic 1         \n#&gt;  cpue_traps                x     .        .         .        .         \n#&gt;  cpue_gillnet              x     .        .         .        .         \n#&gt;  cpue_linefish             x     .        .         .        .         \n#&gt;  ess_mult dm_fixed comp_part lambda_index se_add q_group       var_group    \n#&gt;  1                 total     .            .      .             .            \n#&gt;  1                 total     .            .      .             .            \n#&gt;  1                 total     .            .      .             .            \n#&gt;  1                 total     1            0      survey        survey       \n#&gt;  .        .        .         1            0      cpue_traps    cpue_traps   \n#&gt;  .        .        .         1            0      cpue_gillnet  cpue_gillnet \n#&gt;  .        .        .         1            0      cpue_linefish cpue_linefish\n\nand every estimable parameter, by name and on its natural scale, is in the parameter table:\n\npp &lt;- flacc_pars(dat, settings = st)\npp[pp$block %in% c(\"sr\", \"sel\", \"q\"), ]\n#&gt;               name n     value   est    lower upper se     grad at_bound prior\n#&gt;              sr.R0 1 9590.0000  TRUE 0.000000   Inf NA -3500000    FALSE      \n#&gt;            sr.sigR 1    0.4655 FALSE       NA    NA NA       NA    FALSE      \n#&gt;     sel.traps.mode 1   27.0000  TRUE 0.006011 109.5 NA -1400000    FALSE      \n#&gt;      sel.traps.lsd 1    6.0110  TRUE 1.000000   Inf NA   470000    FALSE      \n#&gt;      sel.traps.rsd 1    6.0110  TRUE 1.000000   Inf NA    63000    FALSE      \n#&gt;   sel.gillnet.mode 1   29.0000  TRUE 0.006011 109.5 NA -1700000    FALSE      \n#&gt;     sel.gillnet.sd 1    6.0110  TRUE 1.000000   Inf NA   730000    FALSE      \n#&gt;  sel.linefish.SL50 1   43.0000  TRUE 0.000000   Inf NA -3400000    FALSE      \n#&gt;  sel.linefish.SL95 1   49.0100  TRUE 0.000000   Inf NA    22000    FALSE      \n#&gt;    sel.survey.SL50 1   13.0000  TRUE 0.000000   Inf NA    -2900    FALSE      \n#&gt;    sel.survey.SL95 1   19.0100  TRUE 0.000000   Inf NA      400    FALSE      \n#&gt;               sr.h 1    0.6470 FALSE       NA    NA NA       NA    FALSE      \n#&gt;       q.cpue_traps 1    1.0000  TRUE 0.000000   Inf NA    -1200    FALSE      \n#&gt;     q.cpue_gillnet 1    1.0000  TRUE 0.000000   Inf NA    -2300    FALSE      \n#&gt;    q.cpue_linefish 1    1.0000  TRUE 0.000000   Inf NA    -1300    FALSE      \n#&gt;           q.survey 1    1.0000  TRUE 0.000000   Inf NA     -450    FALSE      \n#&gt;  set\n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt;     \n#&gt; \n\nBoth tables are inputs as well as summaries: change a cell with fleet_set() or par_set() and give the table to fit_flacc() (see below).",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html#the-full-model",
+    "href": "data-limited/emperor.html#the-full-model",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "The full model",
+    "text": "The full model\n\nfit &lt;- keep(\"emperor_full\", fit_flacc(dat, st))\nc(convergence = fit$opt$convergence, max_gradient = signif(fit$maxgrad, 2), seconds = round(fit$wall, 1))\n#&gt;  convergence max_gradient      seconds \n#&gt;        0.000        0.066        6.300\n\n\nFits to the data\n\nplot_index_flacc(fit)\n\n\n\n\n\n\n\n\n\nplot_mlen_flacc(fit)\n\n\n\n\n\n\n\n\nThe mean length of each gear’s samples, observed and predicted: a quick check that the model reproduces the size structure of every gear. plot_len_flacc(fit) shows the full length compositions, plot_resid_flacc(fit) the residuals and plot_runs_flacc(fit) runs tests of the index residuals.\n\n\nSelectivity and status\n\nplot_sel_flacc(fit)\n\n\n\n\n\n\n\n\n\nplot_vs_truth(trj(full = fit), em$truth)\n\n\n\n\n\n\n\n\n\nfit_table(list(full = fit), em$truth)\n#&gt;     model     years SSB/SSB0 truth  error max gradient seconds\n#&gt;    &lt;char&gt;    &lt;char&gt;    &lt;num&gt; &lt;num&gt; &lt;char&gt;        &lt;num&gt;   &lt;num&gt;\n#&gt; 1:   full 1971-2025    0.488 0.481    +1%        0.066     6.3\n\nThe full model follows the true depletion from the unfished start in 1971 to the last year.",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html#changing-the-model-through-the-tables",
+    "href": "data-limited/emperor.html#changing-the-model-through-the-tables",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "Changing the model through the tables",
+    "text": "Changing the model through the tables\nA few typical changes, each a line or two. Down-weight the commercial CPUE series (they tend to track abundance less well than a survey) and let them share one catchability:\n\nfl2 &lt;- fleet_set(fl, \"cpue_.*\", lambda_index = 0.5, q_group = \"cpue\")\nfl2[, c(\"name\", \"lambda_index\", \"q_group\")]\n#&gt;  name          lambda_index q_group\n#&gt;  traps         .            .      \n#&gt;  gillnet       .            .      \n#&gt;  linefish      .            .      \n#&gt;  survey        1            survey \n#&gt;  cpue_traps    0.5          cpue   \n#&gt;  cpue_gillnet  0.5          cpue   \n#&gt;  cpue_linefish 0.5          cpue\n\nFix the gillnet’s peak selectivity at 37 cm and put a prior on the survey’s L50:\n\npp2 &lt;- par_set(pp, \"sel.gillnet.mode\", value = 37, est = FALSE)\npp2 &lt;- par_set(pp2, \"sel.survey.SL50\", prior = pr_lnorm(12, 0.3))\n\n\nfit2 &lt;- keep(\"emperor_tables\", update_flacc(fit, fleets = fl2, pars = pp2, start = \"fit\"))\np2 &lt;- flacc_pars(fit2)\np2[p2$block %in% c(\"sel\", \"q\"), c(\"name\", \"value\", \"est\", \"se\", \"prior\", \"set\")]\n#&gt;               name     value   est     se          prior set\n#&gt;     sel.traps.mode 2.396e+01  TRUE 0.1580                   \n#&gt;      sel.traps.lsd 7.049e+00  TRUE 0.2740                   \n#&gt;      sel.traps.rsd 1.869e+01  TRUE 0.3060                   \n#&gt;   sel.gillnet.mode 3.700e+01 FALSE     NA                  *\n#&gt;     sel.gillnet.sd 1.135e+01  TRUE 0.0440                   \n#&gt;  sel.linefish.SL50 3.675e+01  TRUE 0.0184                   \n#&gt;  sel.linefish.SL95 4.658e+01  TRUE 0.0649                   \n#&gt;    sel.survey.SL50 1.196e+01  TRUE 0.0206 lnorm(12, 0.3)   *\n#&gt;    sel.survey.SL95 1.698e+01  TRUE 0.0955                   \n#&gt;             q.cpue 1.406e-04  TRUE 0.1810                   \n#&gt;           q.survey 8.169e-05  TRUE 0.1430\n\nThe fitted table marks the rows you set (*) and shows the priors, whichever way they were given. fit2$args keeps both tables, so update_flacc(fit2, ...) starts from them.",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html#starting-when-the-length-data-start",
+    "href": "data-limited/emperor.html#starting-when-the-length-data-start",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "Starting when the length data start",
+    "text": "Starting when the length data start\nOften the catch series is long but the length samples start much later. FLacc can start the model in the first year with length data and reconstruct the history before it with a spin-up: a few years, before the first data year, in which F follows a random walk from the unfished state to the F of the first data year. The number of years is set from the life history (enough for the age structure to reach the plus group, at most 20), and the spin-up catches are not fitted.\nflacc_cut_years() cuts every data type to the years kept:\n\ndat01 &lt;- flacc_cut_years(dat, first = 2001)\nrange(dat01$years)\n#&gt; [1] 2001 2025\nflacc_spinup_n(dat01)          # spin-up years for this life history\n#&gt; [1] 9\n\n\nfit_sp &lt;- keep(\"emperor_spinup\", fit_flacc(dat01, list(ngtg = 1, spinup = TRUE)))\n\nWithout the spin-up, the model would assume the stock was unfished in 2001:\n\nfit_unf &lt;- keep(\"emperor_2001_unfished\", fit_flacc(dat01, list(ngtg = 1)))\n\n\nCatch and lengths only\nWithout any abundance index (no survey and no CPUE), the information on stock size comes only from the catch and the shape of the length compositions:\n\ninp_cl &lt;- inp[setdiff(names(inp), c(\"indices\", \"index.sel\", \"index.units\", \"index.time\"))]\ninp_cl$lfd &lt;- inp_cl$lfd[c(\"traps\", \"gillnet\", \"linefish\")]\ninp_cl$sel_fun &lt;- inp_cl$sel_fun[names(inp_cl$lfd)]; inp_cl$timing &lt;- inp_cl$timing[names(inp_cl$lfd)]\ninp_cl$ess &lt;- inp_cl$ess[names(inp_cl$lfd)]; inp_cl$surveys &lt;- NULL\ndat_cl &lt;- do.call(flacc_data, inp_cl)\nfit_cl &lt;- keep(\"emperor_cl\", fit_flacc(dat_cl, st))\nfit_cl_sp &lt;- keep(\"emperor_cl_spinup\", fit_flacc(flacc_cut_years(dat_cl, first = 2011), list(ngtg = 1, spinup = TRUE)))\n\nThe catch + length short series starts in 2011, when the first fleet lengths (linefish) start.\n\n\nComparison\n\nfits &lt;- list(`full series` = fit, `2001 + spin-up` = fit_sp, `2001 unfished start` = fit_unf,\n             `catch + length` = fit_cl, `catch + length, 2011 + spin-up` = fit_cl_sp)\nplot_vs_truth(do.call(trj, fits), em$truth)\n\n\n\n\n\n\n\n\n\nfit_table(fits, em$truth)\n#&gt;                             model     years SSB/SSB0 truth  error max gradient\n#&gt;                            &lt;char&gt;    &lt;char&gt;    &lt;num&gt; &lt;num&gt; &lt;char&gt;        &lt;num&gt;\n#&gt; 1:                    full series 1971-2025    0.488 0.481    +1%      6.6e-02\n#&gt; 2:                 2001 + spin-up 1992-2025    0.474 0.481    -1%      3.1e-06\n#&gt; 3:            2001 unfished start 2001-2025    0.747 0.481   +55%      1.2e-05\n#&gt; 4:                 catch + length 1971-2025    0.453 0.481    -6%      4.8e-02\n#&gt; 5: catch + length, 2011 + spin-up 2002-2025    0.423 0.481   -12%      3.8e-06\n#&gt;    seconds\n#&gt;      &lt;num&gt;\n#&gt; 1:     6.3\n#&gt; 2:     3.3\n#&gt; 3:     2.3\n#&gt; 4:     4.9\n#&gt; 5:     1.4\n\n\nWith the spin-up, the short series recovers the status of the full series; an unfished start in 2001 does not.\nCatch and lengths alone also get close here, but less reliably: across the 50 iterations the error spread (q10-q90) was about −40% to +80% without an index against −13% to +42% with it.\nThe spin-up takes seconds: the model is the same, with a few extra years.",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/emperor.html#summary",
+    "href": "data-limited/emperor.html#summary",
+    "title": "Emperor: catch, index and lengths, one sex, annual",
+    "section": "Summary",
+    "text": "Summary\n\n\n\n\n\n\n\n\nData\nStart\nSetting\n\n\n\n\ncatch, index, lengths\nfirst catch year\ndefault\n\n\ncatch, index, lengths\nfirst length year\nspinup = TRUE\n\n\ncatch, lengths\nfirst length year\nspinup = TRUE; precision drops without an index\n\n\n\nNext: a two-sex stock with age-length keys (snapper) and seasonal dynamics (rabbitfish).",
+    "crumbs": [
+      "Data-limited",
+      "Emperor: catch, index and lengths, one sex, annual"
+    ]
+  },
+  {
+    "objectID": "data-limited/rabbitfish.html",
+    "href": "data-limited/rabbitfish.html",
+    "title": "Rabbitfish: seasonal dynamics",
+    "section": "",
+    "text": "Rabbitfish (Siganus sutor) grow fast and recruit within the year, so annual length compositions blur the modes that carry the growth and mortality signal. FLacc can run the dynamics by season: growth, mortality and fishing within the year, with the length samples of each quarter predicted at the quarter’s mid point.",
+    "crumbs": [
+      "Data-limited",
+      "Rabbitfish: seasonal dynamics"
+    ]
+  },
+  {
+    "objectID": "data-limited/rabbitfish.html#data-by-quarter",
+    "href": "data-limited/rabbitfish.html#data-by-quarter",
+    "title": "Rabbitfish: seasonal dynamics",
+    "section": "Data by quarter",
+    "text": "Data by quarter\n\nrb &lt;- readRDS(\"data/rabbitfish.rds\")\ninp &lt;- rb$inputs\nnames(inp$lfd)                  # one gear per fleet and quarter: traps, traps_q2, ..., survey\n#&gt;  [1] \"traps\"       \"traps_q2\"    \"traps_q3\"    \"traps_q4\"    \"gillnet\"    \n#&gt;  [6] \"gillnet_q2\"  \"gillnet_q3\"  \"gillnet_q4\"  \"linefish\"    \"linefish_q2\"\n#&gt; [11] \"linefish_q3\" \"linefish_q4\" \"survey\"\nunlist(inp$timing)[1:4]         # quarter mid points\n#&gt;    traps traps_q2 traps_q3 traps_q4 \n#&gt;    0.125    0.375    0.625    0.875\nrb$settings$nseason\n#&gt; [1] 4\nhead(unlist(rb$settings$comp_fleet), 3)   # quarterly samples are predicted through their fleet\n#&gt; traps_q2 traps_q3 traps_q4 \n#&gt;  \"traps\"  \"traps\"  \"traps\"\n\nEach fleet’s lengths are split into four gears, one per quarter, each sampled at the quarter’s mid point. comp_fleet links the quarter gears to their fleet: they share the fleet’s selectivity and F, so only the timing differs.\n\ndat &lt;- do.call(flacc_data, inp)\nst &lt;- c(rb$settings, list(ngtg = 1))\nfl &lt;- flacc_fleets(dat, st)\nfl[, c(\"name\", \"catch\", \"comps\", \"index\", \"sel\", \"F_method\")]\n#&gt;  name          catch comps index sel      F_method \n#&gt;  traps         x     x           dsnormal parameter\n#&gt;  gillnet       x     x           normal   hybrid   \n#&gt;  linefish      x     x           logistic hybrid   \n#&gt;  traps_q2            x           dsnormal .        \n#&gt;  traps_q3            x           dsnormal .        \n#&gt;  traps_q4            x           dsnormal .        \n#&gt;  gillnet_q2          x           normal   .        \n#&gt;  gillnet_q3          x           normal   .        \n#&gt;  gillnet_q4          x           normal   .        \n#&gt;  linefish_q2         x           logistic .        \n#&gt;  linefish_q3         x           logistic .        \n#&gt;  linefish_q4         x           logistic .        \n#&gt;  survey              x     x     logistic .        \n#&gt;  cpue_traps                x     .        .        \n#&gt;  cpue_gillnet              x     .        .        \n#&gt;  cpue_linefish             x     .        .",
+    "crumbs": [
+      "Data-limited",
+      "Rabbitfish: seasonal dynamics"
+    ]
+  },
+  {
+    "objectID": "data-limited/rabbitfish.html#the-seasonal-model",
+    "href": "data-limited/rabbitfish.html#the-seasonal-model",
+    "title": "Rabbitfish: seasonal dynamics",
+    "section": "The seasonal model",
+    "text": "The seasonal model\n\nfit &lt;- keep(\"rabbitfish_full\", fit_flacc(dat, st))\nc(convergence = fit$opt$convergence, max_gradient = signif(fit$maxgrad, 2), seconds = round(fit$wall, 1))\n#&gt;  convergence max_gradient      seconds \n#&gt;       0.0000       0.0002       6.4000\n\n\nplot_mlen_flacc(fit)\n\n\n\n\n\n\n\n\nThe mean lengths of the quarterly samples rise and fall within the year as the cohort grows and recruits enter; the seasonal model follows that pattern, which an annual model cannot.",
+    "crumbs": [
+      "Data-limited",
+      "Rabbitfish: seasonal dynamics"
+    ]
+  },
+  {
+    "objectID": "data-limited/rabbitfish.html#starting-in-2001-with-a-spin-up-and-catch-and-lengths-only",
+    "href": "data-limited/rabbitfish.html#starting-in-2001-with-a-spin-up-and-catch-and-lengths-only",
+    "title": "Rabbitfish: seasonal dynamics",
+    "section": "Starting in 2001 with a spin-up, and catch and lengths only",
+    "text": "Starting in 2001 with a spin-up, and catch and lengths only\n\ncut &lt;- flacc_cut_years(dat, first = 2001, settings = st)   # with settings: list(data, settings)\nfit_sp &lt;- keep(\"rabbitfish_spinup\", fit_flacc(cut$data, c(cut$settings, list(spinup = TRUE))))\n\n\ninp_cl &lt;- inp[setdiff(names(inp), c(\"indices\", \"index.sel\", \"index.units\", \"index.time\"))]\ng &lt;- setdiff(names(inp_cl$lfd), \"survey\")\ninp_cl$lfd &lt;- inp_cl$lfd[g]; inp_cl$sel_fun &lt;- inp_cl$sel_fun[g]; inp_cl$timing &lt;- inp_cl$timing[g]\ninp_cl$ess &lt;- inp_cl$ess[g]; inp_cl$surveys &lt;- setdiff(inp_cl$surveys, \"survey\")\nfit_cl &lt;- keep(\"rabbitfish_cl\", fit_flacc(do.call(flacc_data, inp_cl), st))\n\n\nfits &lt;- list(`full series` = fit, `2001 + spin-up` = fit_sp, `catch + length` = fit_cl)\nplot_vs_truth(do.call(trj, fits), rb$truth)\n\n\n\n\n\n\n\n\n\nfit_table(fits, rb$truth)\n#&gt;             model     years SSB/SSB0 truth  error max gradient seconds\n#&gt;            &lt;char&gt;    &lt;char&gt;    &lt;num&gt; &lt;num&gt; &lt;char&gt;        &lt;num&gt;   &lt;num&gt;\n#&gt; 1:    full series 1971-2025    0.498 0.544    -9%      2.0e-04     6.4\n#&gt; 2: 2001 + spin-up 1996-2025    0.526 0.544    -3%      8.9e-06     3.9\n#&gt; 3: catch + length 1971-2025    0.475 0.544   -13%      2.8e-04     5.5",
+    "crumbs": [
+      "Data-limited",
+      "Rabbitfish: seasonal dynamics"
+    ]
+  },
+  {
+    "objectID": "data-limited/rabbitfish.html#notes",
+    "href": "data-limited/rabbitfish.html#notes",
+    "title": "Rabbitfish: seasonal dynamics",
+    "section": "Notes",
+    "text": "Notes\n\nnseason = 4 switches on the seasonal dynamics; the catch can be given by year (split by season with season_F, equal shares by default) or by season (C_season).\nThe spin-up works for seasonal models as for annual ones: F by season in the spin-up years follows the season shares of the first data years.\nSeasonal fits take a few times longer than annual ones, still seconds.",
+    "crumbs": [
+      "Data-limited",
+      "Rabbitfish: seasonal dynamics"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "FLacc user guide",
+    "section": "",
+    "text": "FLacc is an integrated, age-structured stock assessment model written in RTMB. It fits catches, abundance indices, length and age compositions and age-length samples, with one or two sexes, annual or seasonal dynamics, several fleets and areas. The same model covers a wide range of data situations:\nFits take seconds, which makes it practical to try alternative structures, run diagnostics and ensembles."
+  },
+  {
+    "objectID": "index.html#how-the-guide-is-organised",
+    "href": "index.html#how-the-guide-is-organised",
+    "title": "FLacc user guide",
+    "section": "How the guide is organised",
+    "text": "How the guide is organised\nThe tabs go from fewer data to more structure:\n\n\n\nTab\nExamples\nWhat you learn\n\n\n\n\nData-limited\nemperor, snapper, rabbitfish (simulated, with the truth known)\ndata, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons\n\n\nAge-based\nNorth Sea sole, Baltic herring, Pacific hake\nage compositions, weights at age, comparison with the assessment of record\n\n\nIntegrated (SS3)\nPandalus, blackspot seabream\nconverting an SS3 run, reproducing it, then refitting\n\n\nReference\n\nsettings, the fleet and parameter tables, functions by task\n\n\n\nEach page runs top to bottom in R. Fits are stored the first time they run (in guide/fits/), so the pages render quickly afterwards."
+  },
+  {
+    "objectID": "index.html#installation",
+    "href": "index.html#installation",
+    "title": "FLacc user guide",
+    "section": "Installation",
+    "text": "Installation\n\ninstall.packages(c(\"RTMB\", \"data.table\", \"ggplot2\", \"patchwork\"))\ninstall.packages(c(\"FLCore\", \"ggplotFL\", \"FLRef\"), repos = c(\"https://flr.r-universe.dev\", \"https://cloud.r-project.org\"))\nremotes::install_github(\"henning-winker/flacc\")"
+  },
+  {
+    "objectID": "index.html#a-model-in-three-objects",
+    "href": "index.html#a-model-in-three-objects",
+    "title": "FLacc user guide",
+    "section": "A model in three objects",
+    "text": "A model in three objects\n\nlibrary(FLacc)\ndat &lt;- flacc_data(catch = catch, lfd = lfd, indices = indices, lhpar = lhpar, sel_fun = sel_fun)  # the data\nst  &lt;- list(ngtg = 1)                                       # settings: model-wide switches\nfl  &lt;- fleet_set(flacc_fleets(dat, st), \"cpue\", lambda_index = 0.5)   # fleet table: per fleet, gear, index\npp  &lt;- par_set(flacc_pars(dat, settings = st), \"sel.LLS.mode\", value = 60, lo = 30, hi = 80)  # parameter table\nfit &lt;- fit_flacc(dat, st, fleets = fl, pars = pp)\n\n\nSettings hold the choices made once for the model (growth groups, seasons, recruitment, initial state).\nThe fleet table holds what is chosen once per fleet, gear or index (catch SD, F method, selectivity form, likelihood weights, shared catchability).\nThe parameter table lists every estimable parameter by name on its natural scale, with its value, whether it is estimated, bounds and prior.\n\nflacc_spec(dat, st) prints what will be estimated; flacc_pars(fit) and flacc_fleets(fit) show the tables of a fit."
+  },
+  {
+    "objectID": "integrated/pandalus.html",
+    "href": "integrated/pandalus.html",
+    "title": "Pandalus (pra.27.3a4a): the SS3 structure in FLacc",
+    "section": "",
+    "text": "Northern shrimp (Pandalus borealis) in the Skagerrak and Norwegian Deep (ICES 3.a and 4.a East) is assessed with SS3 in a structure well beyond an annual age-structured model: four seasons, two areas (3.a and 4.a, no movement), two sexes with sex change (shrimp are born male and turn female at age 2-3), six fishing fleets by area with retention and discards, and two surveys. The SS3 example in ss3diags2 holds the fitted model and its input files.\nFLacc’s main model (fit_flacc()) now holds this structure with switchable modules, all off by default:\n\nseasons of any length (nseason, season_dur), M by season and age, F by season (as parameters or hybrid, solved to each season’s catch), samples at their time in the season;\nsex change by age (sex_change), here at the start of every season, with exact equilibria;\nareas (areas): the stock’s rows repeated by area, each with its share of the recruits (a base share and random-walk deviations by year); fleets fish and surveys sample their area; one spawning stock;\nretention and discards (retention): logistic retention in length by fleet with random-walk deviations of the inflection, discard mortality, discards fitted, length samples of the retained, discarded or whole catch;\nSS3’s conventions where they matter: initial F by season and fleet with the equilibrium catch, robust catch likelihood, CompressBins and addtocomp, first-year recruitment from the stock-recruitment curve, exact sum-to-zero of the main recruitment deviations, SS3’s length keys at the start and middle of each season.\n\nThe separate seasonal-spatial engine that FLacc used for this stock until now (R/flacc_ssa.R) is retired: it still reads the SS3 report (ss3rep_to_flacc_ssa()), and it is kept as a test of the main model.\n\nsuppressPackageStartupMessages({\n  library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)\n  library(ggplot2); library(data.table)\n})\ngdir &lt;- \"fits/pra_3a4a\"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)\nkeep &lt;- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit\n  fl &lt;- file.path(gdir, paste0(name, \".rds\"))\n  if (file.exists(fl) && !identical(Sys.getenv(\"REFIT\"), \"true\")) return(readRDS(fl))\n  x &lt;- expr\n  strip &lt;- function(z) { if (inherits(z, \"flacc_fit\")) z$obj &lt;- NULL; z }\n  y &lt;- if (inherits(x, \"flacc_fit\")) strip(x) else if (is.list(x) && !isS4(x)) structure(lapply(x, strip), class = class(x)) else x\n  saveRDS(y, fl); x\n}\n\n\nThe SS3 run\nThe SS3 report (r4ss::SS_output(), SS3 3.30.22) as stored in ss3diags2:\n\nrep &lt;- readRDS(\"data/pra_3a4a/pra.27.3a4a.rds\")\nc(seasons = rep$nseasons, areas = rep$nareas, sexes = rep$nsexes, ages = rep$accuage, years = paste(rep$startyr, rep$endyr, sep = \"-\"))\n#&gt;     seasons       areas       sexes        ages       years \n#&gt;         \"4\"         \"2\"         \"2\"         \"8\" \"1970-2024\"\ndata.table(fleet = rep$FleetNames, type = c(\"fishery\", \"bycatch\", \"survey\")[rep$fleet_type], area = rep$fleet_area)\n#&gt;          fleet    type  area\n#&gt;         &lt;char&gt;  &lt;char&gt; &lt;int&gt;\n#&gt; 1:        DK3a fishery     1\n#&gt; 2:        DK4a fishery     2\n#&gt; 3:       NOR3a fishery     1\n#&gt; 4:       NOR4a fishery     2\n#&gt; 5:       SWE3a fishery     1\n#&gt; 6:       SWE4a fishery     2\n#&gt; 7: NORSURVEY3a  survey     1\n#&gt; 8: NORSURVEY4a  survey     2\n\ndq &lt;- rep$derived_quants\nknitr::kable(data.table(quantity = c(\"SSB0\", \"SSB 2024\", \"SSB 2024 / SSB0\"),\n                        SS3 = signif(c(dq[\"SSB_Virgin\", \"Value\"], dq[\"SSB_2024\", \"Value\"], dq[\"SSB_2024\", \"Value\"] / dq[\"SSB_Virgin\", \"Value\"]), 4)))\n\n\n\n\nquantity\nSS3\n\n\n\n\nSSB0\n4.966e+04\n\n\nSSB 2024\n5.552e+03\n\n\nSSB 2024 / SSB0\n1.118e-01\n\n\n\n\n\n\n\nFLacc input\nss3rep_to_flacc_ssa() reads the SS3 report: catch and discards by season, length compositions by fleet, season and partition, indices, SS3’s biology by season (length keys, M), the sex change, the recruitment split, selectivity, retention and their deviations. ssa_to_flacc() turns it into data and settings of the main model:\n\nd &lt;- ss3rep_to_flacc_ssa(rep)\n#&gt; - hermaphroditism male to female: SS3's transition rate by age (0, 0.069, 0.446, 0.885, 0.994, 1, 1, 1, 1) applied at the start of every season\n#&gt; - recruitment split between areas: base and random-walk deviations 1984-2024 (SD 1.5) for area 2\n#&gt; - F as parameters for DK3a, NOR3a, NOR4a, SWE3a (catch fitted, lognormal SE 0.2); hybrid F for DK4a, SWE4a\n#&gt; - discards (biomass) of 6 fleets: normal likelihood, SD = SS3's (CV x observation)\n#&gt; - length compositions of DK3a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of DK4a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of NOR3a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of NOR4a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of SWE3a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of SWE4a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of NORSURVEY3a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - length compositions of NORSURVEY4a: 6 upper bins pooled into the last, 0.001 added to every bin (SS3 CompressBins, addtocomp)\n#&gt; - 725 length compositions (partitions 0, 1, 2; sexes 0, 3), multinomial with SS3's sample sizes\n#&gt; - indices: NORSURVEY3a, NORSURVEY4a (biomass, biomass), lognormal with SS3's SE, analytical q\nb &lt;- ssa_to_flacc(d)\n\nThe modules switched on (settings), in brief:\n\nst &lt;- b$settings\nstr(st[c(\"nseason\", \"season_dur\", \"sex_change\", \"rec_first\", \"rec_sum0\", \"catch_lik\", \"comp_catch\")], max.level = 1, give.attr = FALSE)\n#&gt; List of 7\n#&gt;  $ nseason   : num 4\n#&gt;  $ season_dur: num [1:4] 0.25 0.25 0.25 0.25\n#&gt;  $ sex_change:List of 4\n#&gt;  $ rec_first : chr \"sr\"\n#&gt;  $ rec_sum0  : chr \"exact\"\n#&gt;  $ catch_lik : chr \"ss3\"\n#&gt;  $ comp_catch: logi TRUE\nstr(st$areas, max.level = 1, give.attr = FALSE)\n#&gt; List of 6\n#&gt;  $ names   : chr [1:2] \"area1\" \"area2\"\n#&gt;  $ fleets  : Named chr [1:6] \"area1\" \"area2\" \"area1\" \"area2\" ...\n#&gt;  $ gears   : Named chr [1:2] \"area1\" \"area2\"\n#&gt;  $ rec_frac: num [1:2] 0.524 0.476\n#&gt;  $ est     : logi TRUE\n#&gt;  $ dev     :List of 3\nstr(st$retention[[1]], max.level = 1, give.attr = FALSE)\n#&gt; List of 6\n#&gt;  $ infl : num 1.11\n#&gt;  $ width: num 0.215\n#&gt;  $ asym : num 1\n#&gt;  $ dmort: num 1\n#&gt;  $ est  : logi [1:2] TRUE TRUE\n#&gt;  $ dev  :List of 4\n\nThe length samples are held by one gear per fleet, season and partition (retained, discarded or whole catch), linked to their fleet (comp_fleet), with SS3’s pooled upper bins (comp_nkeep) and added constant:\n\nc(gears = length(b$data$gears), sample_gears = length(b$names$comp_gears), samples = length(d$comps))\n#&gt;        gears sample_gears      samples \n#&gt;           74           66          725\nhead(unlist(st$comp_fleet), 6)\n#&gt; DK3a_s3_disc  DK3a_s3_ret DK3a_s4_disc  DK3a_s4_ret DK3a_s1_disc  DK3a_s1_ret \n#&gt;       \"DK3a\"       \"DK3a\"       \"DK3a\"       \"DK3a\"       \"DK3a\"       \"DK3a\"\n\n\n\nFLacc at SS3’s estimates\nStarted at SS3’s estimates, without optimising, the main model reproduces the retired engine (and so SS3):\n\nf0 &lt;- suppressWarnings(fit_flacc(b$data, settings = st, sel_init = b$sel_init, start = b$start,\n                                 control = list(iter.max = 0, eval.max = 1), newton = 0, se = FALSE))\nr0 &lt;- f0$obj$report(f0$obj$par)\no0 &lt;- FLacc:::ssa_run(d, FLacc:::ssa_start(d))\ns3 &lt;- d$ss3$SSB[match(d$years, d$ss3$SSB[[1]]), 2]\ndata.table(quantity = c(\"SSB0\", \"SSB ratio to the engine (range)\", \"SSB ratio to SS3 (range)\", \"R ratio to the engine (range)\"),\n           value = c(sprintf(\"%.1f (engine %.1f, SS3 %.1f)\", r0$SSB0, o0$SSB0, d$ss3$SSB0),\n                     paste(round(range(r0$SSB / o0$SSB), 5), collapse = \" - \"), paste(round(range(r0$SSB / s3), 4), collapse = \" - \"),\n                     paste(round(range(r0$R / o0$R), 5), collapse = \" - \")))\n#&gt;                           quantity                                 value\n#&gt;                             &lt;char&gt;                                &lt;char&gt;\n#&gt; 1:                            SSB0 49666.4 (engine 49666.4, SS3 49664.3)\n#&gt; 2: SSB ratio to the engine (range)                                 1 - 1\n#&gt; 3:        SSB ratio to SS3 (range)                            1 - 1.0001\n#&gt; 4:   R ratio to the engine (range)                                 1 - 1\n\n\n\nFit\nFLacc estimates what SS3 estimates: R0, the recruitment deviations, the recruitment split and its deviations, selectivity and retention by fleet with the retention deviations, initial F by season and fleet, F by season for the fleets with F as parameters (the others hybrid) and the survey catchabilities:\n\nfit &lt;- keep(\"fit\", {\n  t0 &lt;- Sys.time()\n  f &lt;- fit_flacc(b$data, settings = st, sel_init = b$sel_init, start = b$start,\n                 control = list(iter.max = 3000, eval.max = 6000), newton = 2, se = TRUE)\n  f$wall &lt;- as.numeric(difftime(Sys.time(), t0, units = \"secs\")); f })   # building, fitting and the Hessian\nc(parameters = length(fit$opt$par), seconds_with_Hessian = round(fit$wall), seconds_fit = round(fit$time[[\"total\"]]),\n  convergence = fit$opt$convergence, max_gradient = signif(fit$maxgrad, 2), Hessian_pd = fit$sdrep$pdHess)\n#&gt;           parameters seconds_with_Hessian          seconds_fit \n#&gt;            1.045e+03            1.250e+02            1.230e+02 \n#&gt;          convergence         max_gradient           Hessian_pd \n#&gt;            0.000e+00            1.800e-04            1.000e+00\n\n\n\nComparison with SS3\nplot_compare_flacc() puts FLacc and SS3 on the same definitions: F is SS3’s (Z - M averaged over ages 1-3, read from the report), catch is the dead catch (landings and dead discards), and B/Btgt and F/Ftgt use SS3’s benchmark, Btgt = 30% SSB0 and Ftgt the F that gives it (FLacc’s own, from its fit). Intervals are 95%, lognormal from SS3’s standard deviations and from FLacc’s sdreport.\n\nflacc_ss3_basis(rep)\n#&gt; $ages\n#&gt; [1] 1 3\n#&gt; \n#&gt; $target\n#&gt; [1] 0.3000002\n#&gt; \n#&gt; $ref\n#&gt; [1] \"Btgt\"\n\n\nplot_compare_flacc(list(SS3 = rep, FLacc = fit))\n\n\n\n\n\n\n\n\n\ncmp &lt;- as.data.table(plot_compare_flacc(list(SS3 = rep, FLacc = fit), data = TRUE))\ndcast(cmp[year == max(year)], quant ~ model, value.var = \"est\")[, ratio := round(FLacc / SS3, 4)][]\n#&gt; Key: &lt;quant&gt;\n#&gt;          quant        FLacc          SS3  ratio\n#&gt;         &lt;char&gt;        &lt;num&gt;        &lt;num&gt;  &lt;num&gt;\n#&gt; 1:      B/Btgt 3.727373e-01 3.726511e-01 1.0002\n#&gt; 2:       Catch 4.635692e+03 4.635875e+03 1.0000\n#&gt; 3:           F 2.240885e-01 2.239570e-01 1.0006\n#&gt; 4:      F/Ftgt 8.184730e-01 8.046774e-01 1.0171\n#&gt; 5: Recruitment 4.582460e+07 4.625370e+07 0.9907\n#&gt; 6:         SSB 5.551183e+03 5.552240e+03 0.9998\n\ndata.table(SSB_ratio_range = paste(round(range(fit$report$SSB / s3), 4), collapse = \" - \"),\n           SSB_ratio_2024 = round(tail(fit$report$SSB / s3, 1), 4), SSB0 = round(fit$report$SSB0), SSB0_SS3 = round(d$ss3$SSB0))\n#&gt;    SSB_ratio_range SSB_ratio_2024  SSB0 SSB0_SS3\n#&gt;             &lt;char&gt;          &lt;num&gt; &lt;num&gt;    &lt;num&gt;\n#&gt; 1: 0.9994 - 1.0003         0.9998 49643    49664\n\nDynamics by area: SSB, total biomass at the start of the year, recruitment and dead catch in 3.a and 4.a, FLacc against SS3, and the share of each area:\n\nplot_area_flacc(list(SS3 = rep, FLacc = fit), areas = c(\"3.a\", \"4.a\"))\n\n\n\n\n\n\n\n\n\nplot_area_flacc(list(SS3 = rep, FLacc = fit), type = c(\"SSB\", \"Recruitment\"), share = TRUE, areas = c(\"3.a\", \"4.a\"))\n\n\n\n\n\n\n\n\n\n\nDiagnostics with ss3diags2\nflacc2ss3rep() writes the FLacc fit as an SS3-style report, with SS3’s seasons, areas and partitions (retained, discarded or whole catch), so ss3diags2 runs on it as on SS3. Season colours follow r4ss.\n\nrp &lt;- flacc2ss3rep(fit)\nss3_fleets(rp)\n#&gt;    fleet        name   type  area catch_units survey_units ncatch nindex  nlen\n#&gt;    &lt;int&gt;      &lt;char&gt; &lt;char&gt; &lt;int&gt;      &lt;char&gt;       &lt;char&gt;  &lt;int&gt;  &lt;int&gt; &lt;int&gt;\n#&gt; 1:     1        DK3a  catch     1     biomass      biomass    220      0    93\n#&gt; 2:     2        DK4a  catch     2     biomass      biomass    214      0    87\n#&gt; 3:     3       NOR3a  catch     1     biomass      biomass    220      0   136\n#&gt; 4:     4       NOR4a  catch     2     biomass      biomass    220      0   104\n#&gt; 5:     5       SWE3a  catch     1     biomass      biomass    220      0   173\n#&gt; 6:     6       SWE4a  catch     2     biomass      biomass    163      0    50\n#&gt; 7:     7 NORSURVEY3a survey     1        &lt;NA&gt;      biomass      0     41    41\n#&gt; 8:     8 NORSURVEY4a survey     2        &lt;NA&gt;      biomass      0     41    41\n#&gt;     nage\n#&gt;    &lt;int&gt;\n#&gt; 1:     0\n#&gt; 2:     0\n#&gt; 3:     0\n#&gt; 4:     0\n#&gt; 5:     0\n#&gt; 6:     0\n#&gt; 7:     0\n#&gt; 8:     0\n\nRetained catch by fleet, season and area (FLacc’s observed catch, as SS3):\n\nss3plot_catch(ss3_catch(rp), by = c(\"season\", \"area\"))\n\n\n\n\n\n\n\n\nDiscards by fleet and season (observed), and the fits of FLacc and SS3 (summed over seasons):\n\nss3plot_catch(ss3_discards(rp), by = \"season\", ylab = \"Discards (t)\")\n\n\n\n\n\n\n\nplot_discards_flacc(fit, ss3 = rep)\n\n\n\n\n\n\n\n\nSurvey indices (season 3) with the FLacc fit, SS3 for comparison:\n\nss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = \"exp\"), by = \"season\") + labs(title = \"FLacc\")\n\n\n\n\n\n\n\nss3plot_indices(ss3_indices(rep), fit = ss3_indices(rep, what = \"exp\"), by = \"season\") + labs(title = \"SS3\")\n\n\n\n\n\n\n\n\nRuns tests of the index residuals:\n\nss3plot_runs(ss3_iresid(rp, \"cpue\"))\n\n\n\n\n\n\n\n\nLength compositions by fleet and partition, pooled over years, coloured by season (FLacc fit as lines):\n\nlf &lt;- ss3_lencomp(rp); lfe &lt;- ss3_lencomp(rp, what = \"exp\")\n\n\nss3plot_comps(lf, fit = lfe, fleets = c(\"DK3a\", \"NOR3a\", \"SWE3a\"), by = \"season\")\n\n\n\n\n\n\n\n\n\nss3plot_comps(lf, fit = lfe, fleets = c(\"DK4a\", \"NOR4a\", \"SWE4a\"), by = \"season\")\n\n\n\n\n\n\n\n\nThe surveys by sex (protandry: the large shrimp are females), and their Pearson residuals:\n\nss3plot_comps(lf, fit = lfe, fleets = c(\"NORSURVEY3a\", \"NORSURVEY4a\"), by = \"unit\")\n\n\n\n\n\n\n\n\n\nss3plot_resid(ss3_resid(rp, fleets = c(\"NORSURVEY3a\", \"NORSURVEY4a\")))\n\n\n\n\n\n\n\n\nMean length by fleet and partition with the runs test:\n\nss3plot_runs(ss3_iresid(rp, \"len\"))\n\n\n\n\n\n\n\n\nSelectivity and retention at length in 2024:\n\nss3plot_sel(ss3_sel(rp), ret = ss3_sel(rp, \"ret\"))\n\n\n\n\n\n\n\n\nThe stock by area (SSB, biomass and recruits) and F at age:\n\nss3plot_byarea(ss3_byarea(rp))\n\n\n\n\n\n\n\n\n\nss3plot_fa(ss3_fa(rp))\n\n\n\n\n\n\n\n\nPartial F by country (Denmark, Norway, Sweden; both areas):\n\ncountries &lt;- list(Denmark = c(\"DK3a\", \"DK4a\"), Norway = c(\"NOR3a\", \"NOR4a\"), Sweden = c(\"SWE3a\", \"SWE4a\"))\n\n\nss3plot_partialF(ss3_partialF(rp, groups = countries))\n\n\n\n\n\n\n\n\n\n\nRetrospective analysis and hindcasts\nFive peels: the observations (indices, length compositions, discards) of the last 1-5 years are removed and the model refitted (catch kept), so each peel also predicts the removed observations (hindcasts, MASE). Each peel starts from the full fit (fast = TRUE: a quick search finished with Newton steps).\n\nro &lt;- keep(\"retro\", flacc_retro(fit, peels = 0:5, fast = TRUE, cores = 2))\nrr &lt;- lapply(Filter(Negate(is.null), ro), flacc2ss3rep)\nss3_mohn(rr)[peel == \"Combined\"]\n#&gt;     quant     peel        rho       fcrho\n#&gt;    &lt;char&gt;   &lt;char&gt;      &lt;num&gt;       &lt;num&gt;\n#&gt; 1:    SSB Combined  0.1250195  0.20429151\n#&gt; 2:      F Combined -0.1106827 -0.07294332\n\n\nss3plot_retro(ss3_retro(rr))\n\n\n\n\n\n\n\n\n\nss3plot_hcxval(ss3_hindcast(rr)) + labs(title = \"Indices\")\n\n\n\n\n\n\n\n\n\nss3plot_hcxval(ss3_hindcast(rr, \"len\")) + labs(title = \"Mean length\")\n\n\n\n\n\n\n\n\n\n\nReference points\nWith seasons the per-recruit equilibrium is walked season by season: M by season and age, each fleet’s seasonal F pattern of the last three years, retained yield, and the sex change at the start of every season. SS3’s benchmark for this stock is the F that keeps SSB at 30% of SSB0 (forecast option “MSY: set to F(Btgt)”, Btgt 0.3):\n\nrpts &lt;- flacc_refpts(fit)\nFt &lt;- rpts[[\"F_SB30\"]]; pb &lt;- flacc_prbrp(fit, Fseq = c(0, Ft))\nReq &lt;- FLacc:::eq_recruit(pb$SBPR[2], \"bevholt\", fit$report$R0, fit$report$SSB0, fit$report$h %||% fit$data$biol$h)\nq3 &lt;- function(k) dq[k, \"Value\"]\nknitr::kable(data.table(quantity = c(\"SSB0\", \"SSB at Btgt (30% SSB0)\", \"SPR at Btgt\", \"retained yield at Btgt\"),\n  FLacc = signif(c(fit$report$SSB0, Req * pb$SBPR[2], pb$SBPR[2] / pb$SBPR[1], Req * pb$YPR[2]), 5),\n  SS3 = signif(c(q3(\"SSB_Virgin\"), q3(\"SSB_MSY\"), q3(\"SPR_Btgt\"), q3(\"Ret_Catch_MSY\")), 5)), format.args = list(scientific = FALSE, big.mark = \",\"))\n\n\n\n\nquantity\nFLacc\nSS3\n\n\n\n\nSSB0\n49,643.00000\n49,664.00000\n\n\nSSB at Btgt (30% SSB0)\n14,893.00000\n14,899.00000\n\n\nSPR at Btgt\n0.36806\n0.36806\n\n\nretained yield at Btgt\n13,800.00000\n13,616.00000\n\n\n\n\n\nSPR and SSB at the target agree; the retained yield is about 1% higher in FLacc, which takes selectivity, retention and the fleets’ F shares of the last three years where SS3 averages over its benchmark years. # FLStockR\nflacc2FLStockR() turns the fit into an FLStockR (FLRef): numbers, M and F by age and year (seasons, sexes and areas combined), landings and discards by age from the fleets’ retention, the reference points (Btgt = SSBmsy, Ftgt = Fmsy as Fbar, MSY as landings, Blim and Bthr at 30% and 50% of Btgt), and 100 parameter draws from the covariance of the fit. The FLR slots reproduce the model: SSB, landings, discards, recruitment and survival. F and M by age are FLR’s annual aggregates over seasons, sexes and areas (from survival and catch at age), so m and Fbar differ from the model’s input M and its own Fbar by a few percent:\n\nstk &lt;- keep(\"stk\", flacc2FLStockR(fit, nsim = 100, seasons = FALSE, name = \"pra\"))\nflacc_flr_check(stk, fit)\n#&gt;                    quantity max_rel_diff\n#&gt; 1                       SSB 2.220446e-16\n#&gt; 2                  landings 3.330669e-16\n#&gt; 3               recruitment 2.220446e-16\n#&gt; 4                  survival 5.551115e-16\n#&gt; 5           Baranov catch.n 1.289169e-11\n#&gt; 6              m vs input M 8.850166e-02\n#&gt; 7 Fbar vs flacc_fbar (mean) 5.291317e-02\n#&gt; 8                  discards 2.220446e-16\n\n\nplotAdvice(stk, rpts = iterMedians(stk@refpts)[c(\"Ftgt\", \"Btgt\", \"MSY\", \"B0\", \"R0\", \"Blim\", \"Bthr\")])\n\n\n\n\n\n\n\n\nFor SS3’s benchmark, target = 0.3 sets Btgt = 30% SSB0 and Ftgt the F that gives it. plot_compare_flacc() also takes FLStocks, with intervals from the iterations; F is taken over SS3’s ages 1-3 and F/Ftgt on the stock’s own Fbar ages:\n\nstk30 &lt;- keep(\"stk30\", flacc2FLStockR(fit, nsim = 100, seasons = FALSE, target = 0.3, name = \"pra\"))\n\n\nplot_compare_flacc(list(SS3 = rep, FLStockR = stk30))\n\n\n\n\n\n\n\n\n\n\nRun time\nThe base model with the Hessian (as SS3 runs by default), both on this machine (2-core cloud machine): SS3 3.30.22.1 from the input files in FLaccWorld (pra_3a4a/data/ss3/); FLacc building, fitting and the Hessian.\n\nrt &lt;- data.table(stock = \"pra_3a4a\", model = c(\"SS3 (with Hessian)\", \"FLacc (with Hessian)\"),\n                 seconds = round(c(as.numeric(readLines(\"data/pra_3a4a/ss3_runtime.txt\")), fit$wall), 1),\n                 machine = c(\"this machine\", \"this machine\"))\nrt[, ratio := round(seconds[1] / seconds, 1)][]\n#&gt;       stock                model seconds      machine ratio\n#&gt;      &lt;char&gt;               &lt;char&gt;   &lt;num&gt;       &lt;char&gt; &lt;num&gt;\n#&gt; 1: pra_3a4a   SS3 (with Hessian)  1125.0 this machine     1\n#&gt; 2: pra_3a4a FLacc (with Hessian)   125.5 this machine     9\n\n\n\nNext\n\nMovement between areas and two spawning units with mixing of adults or recruits. # Session\n\n\nsessionInfo()\n#&gt; R version 4.5.3 (2026-03-11)\n#&gt; Platform: x86_64-conda-linux-gnu\n#&gt; Running under: Ubuntu 24.04.5 LTS\n#&gt; \n#&gt; Matrix products: default\n#&gt; BLAS/LAPACK: /root/.claude-science/cc/042486f3ed904967/compute.envs/gen/e54cfafcfeddd2432ce2343ed8ff6db534b3814af3282fdeaea02a16131b074e/lib/libopenblasp-r0.3.34.so;  LAPACK version 3.12.0\n#&gt; \n#&gt; locale:\n#&gt; [1] C\n#&gt; \n#&gt; time zone: Africa/Windhoek\n#&gt; tzcode source: system (glibc)\n#&gt; \n#&gt; attached base packages:\n#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     \n#&gt; \n#&gt; other attached packages:\n#&gt;  [1] ss3diags2_0.1.0.9000 FLacc_0.0.1          FLRef_1.14.1        \n#&gt;  [4] FLSRTMB_1.1.7        doFuture_1.4.0       foreach_1.5.2       \n#&gt;  [7] mse_2.4.14           progressr_1.1.0      future_1.83.0       \n#&gt; [10] data.table_1.18.6.1  FLasher_0.7.3        FLFishery_0.4.1     \n#&gt; [13] FLBRP_2.5.10         ggplotFL_2.7.4       ggplot2_4.0.3       \n#&gt; [16] FLCore_2.6.34        lattice_0.23-1      \n#&gt; \n#&gt; loaded via a namespace (and not attached):\n#&gt;  [1] generics_0.1.4      listenv_1.1.0       digest_0.6.39      \n#&gt;  [4] magrittr_2.0.5      evaluate_1.0.5      grid_4.5.3         \n#&gt;  [7] RColorBrewer_1.1-3  iterators_1.0.14    fastmap_1.2.0      \n#&gt; [10] jsonlite_2.0.0      Matrix_1.7-5        ggrepel_0.9.8      \n#&gt; [13] RTMB_2.0            gridExtra_2.3.1     scales_1.4.0       \n#&gt; [16] codetools_0.2-20    cli_3.6.6           rlang_1.3.0        \n#&gt; [19] future.apply_1.21.0 parallelly_1.50.0   cowplot_1.2.0      \n#&gt; [22] withr_3.0.3         yaml_2.3.12         tools_4.5.3        \n#&gt; [25] parallel_4.5.3      dplyr_1.2.1         globals_0.20.0     \n#&gt; [28] vctrs_0.7.3         R6_2.6.1            stats4_4.5.3       \n#&gt; [31] lifecycle_1.0.5     MASS_7.3-66         pkgconfig_2.0.3    \n#&gt; [34] pillar_1.11.1       gtable_0.3.6        glue_1.8.1         \n#&gt; [37] Rcpp_1.1.2          xfun_0.61           tibble_3.3.1       \n#&gt; [40] tidyselect_1.2.1    knitr_1.52          farver_2.1.2       \n#&gt; [43] htmltools_0.5.9     patchwork_1.3.2     labeling_0.4.3     \n#&gt; [46] rmarkdown_2.32      TMB_1.9.23          compiler_4.5.3     \n#&gt; [49] S7_0.2.2",
+    "crumbs": [
+      "Integrated (SS3)",
+      "Pandalus (pra.27.3a4a): the SS3 structure in FLacc"
+    ]
+  },
+  {
+    "objectID": "reference/index.html",
+    "href": "reference/index.html",
+    "title": "Reference",
+    "section": "",
+    "text": "Task\nFunctions\n\n\n\n\nData\nflacc_data(), flacc_input() (from SS3 or FLR objects), ss3rep_to_flacc(), read_flacc_csv(), flacc_cut_years(), plot_data_flacc()\n\n\nModel specification\nflacc_settings(), flacc_spec(), flacc_fleets() / fleet_set(), flacc_pars() / par_set(), tv_rw(), pr_lnorm(), pr_norm(), pr_symbeta(), sel_functions()\n\n\nFitting\nfit_flacc(), update_flacc(), tune_flacc() (Francis weighting), flacc_nuts()\n\n\nDiagnostics\nplot_index_flacc(), plot_len_flacc(), plot_mlen_flacc(), plot_resid_flacc(), plot_runs_flacc(), flacc_retro(), flacc_jitter(), flacc_profile(), flacc_gradient(), flacc_check()\n\n\nResults\nplot_trj_flacc(), plot_sel_flacc(), plot_kobe_flacc(), flacc_refpts(), flacc_flr(), flacc2ss3rep() (for ss3diags2)\n\n\nProjections\nflacc_fwd(), flacc_project(), flacc_fwdtable(), plot_flacc_projection()\n\n\n\nSee settings and tables for how a model is specified.",
+    "crumbs": [
+      "Reference"
+    ]
+  }
+]

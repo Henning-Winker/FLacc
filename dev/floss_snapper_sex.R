@@ -11,7 +11,7 @@ suppressPackageStartupMessages({library(FLCore); library(FLOSS)})
 CACHE <- "/root/claude-science-work/claude-042486f3/.cache"
 
 snapper_sex_om <- function(nsim = 50, male = list(linf_mult = 0.7, k = 0.3), relq = c(traps = 0.1, gillnet = 0.35, linefish = 0.495),
-                           R0 = 1000, seed = 1) {
+                           R0 = 1000, seed = 1, gtg = TRUE) {
   ref <- readRDS(file.path(CACHE, "reef_gtg_lutjanus_bohar_n50.rds"))
   sp <- ref$oms[[1]]$species; lh <- sp$lh
   fem <- list(linf = lh$linf, k = lh$k, t0 = lh$t0, a = lh$a / 1000, b = lh$b, L50 = lh$lm, L95 = lh$lm * 1.15, M = lh$M, cvl = 0.1)
@@ -24,8 +24,8 @@ snapper_sex_om <- function(nsim = 50, male = list(linf_mult = 0.7, k = 0.3), rel
   fb[, ac(y0)] <- fa; fa <- fb; years <- c(burn, y0)
   stk <- stock_sex(lhs, sp$sel, relq = relq[names(sp$sel)], tmax = lh$tmax, years = years[1:3],
                    lens = seq(0, ceiling(1.3 * lh$linf), by = 2))
-  sr <- sr_sex(stk, s = lh$s, R0 = R0, gtg = TRUE)
-  om <- om_sex(stk, sr, fapic = fa, years = years, sigR = lh$sigR, rho = lh$rho, seed = seed, gtg = TRUE)
+  sr <- sr_sex(stk, s = lh$s, R0 = R0, gtg = if (isTRUE(gtg)) TRUE else NULL)
+  om <- om_sex(stk, sr, fapic = fa, years = years, sigR = lh$sigR, rho = lh$rho, seed = seed, gtg = if (isTRUE(gtg)) TRUE else NULL)
   om$species <- sp; om$relq <- relq
   om
 }
