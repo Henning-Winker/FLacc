@@ -10,6 +10,10 @@
 #   relative-status input of Simple Stock Synthesis (SSS) for catch-only models.
 # * preset = "ssdl": SS-DL's defaults where the settings do not say otherwise: hybrid F with catch SD 0.01,
 #   recruitment deviations off (rec_devs "none"), sigR 0.5, init "eqcatch".
+#' SS-DL-style settings translated to FLacc settings
+#' @param data flacc_data
+#' @param settings flacc settings
+#' @export
 flacc_ssdl_settings <- function(data, settings) {
   if (identical(settings$preset, "ssdl")) {
     given <- settings$given %||% character(0)

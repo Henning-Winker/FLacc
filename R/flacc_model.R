@@ -343,7 +343,8 @@ flacc_setup <- function(data, settings) {
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age, sc = sc,
        ind = ind, Asex = Asex, sexes = sx_names,
        fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
-       nsp = settings$spinup$n %||% 0, spin = seq_len(ny) <= (settings$spinup$n %||% 0), spin_share = settings$spinup$share,
+       nsp = (if (is.list(settings$spinup)) settings$spinup$n) %||% 0, spin = seq_len(ny) <= ((if (is.list(settings$spinup)) settings$spinup$n) %||% 0),
+       spin_share = if (is.list(settings$spinup)) settings$spinup$share,
        Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
        AE = data$ageing_error,
        sets.q = sets.q, sets.var = sets.var, nq = max(c(0, sets.q)), nv = max(c(0, sets.var)))
@@ -841,11 +842,12 @@ flacc_objective <- function(data, settings, s) {
         Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- CFse[[y]] <- LDse[[y]] <- vector("list", nse)
         Zsum <- 0 * N; Fsum <- rep(0, nf) * R0
         for (q in seq_len(nse)) {
-          Fq <- if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] / dur[q] else exp(log_F[(y - 1) * nse + q, ])
+          Fq <- if (s$spin[y]) exp(log_Fsp[y]) * s$spin_share * (settings$spinup$season_share %||% s$fshare)[q, ] / dur[q]   # spin-up
+            else if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] / dur[q] else exp(log_F[(y - 1) * nse + q, ])
           Pmq <- PL[[s$key(s$smid[q])]]
           a0q <- if (is.null(s$a0s)) 1 else s$a0s$F[[q]] / s$a0f
           yvq <- if (is.null(s$ret)) NULL else lapply(seq_len(nf), function(f) if (is.null(retL[[f]])) NULL else ret_w(f, y, Pmq) * a0q)
-          if (any(s$hybrid)) {   # hybrid F by season: the season's catch (or the annual catch x the fleet's F share)
+          if (any(s$hybrid) && !s$spin[y]) {   # hybrid F by season: the season's catch (or the annual catch x the fleet's F share)
             Cq <- if (is.null(s$Cseason)) data$C[y, ] * s$fshare[q, ] else s$Cseason[y, q, ]
             Fq <- hybrid_F(Fq, N, Mq(y, q), lapply(seq_len(nf), function(f) vzsf(q, f, y)), cwts[[q]], Cq,
                            s$hybrid, s$hyb_iter, dt = dur[q], yv = yvq)
@@ -1348,7 +1350,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   fixF <- if (!is.null(s$Cseason)) matrix(aperm(s$Cseason, c(2, 1, 3)), ncol = s$nf) <= 0 else data$C <= 0
   if (any(s$hybrid)) fixF[, s$hybrid] <- TRUE        # hybrid fleets: F solved from the catch
-  if (isTRUE(settings$catch_free)) { fixF[] <- FALSE; fixF[s$spin, ] <- TRUE }   # no catch (SS-DL "estimate F"): F free by fleet and year
+  if (isTRUE(settings$catch_free)) { fixF[] <- FALSE; fixF[rep(s$spin, each = nrow(fixF) / s$ny), ] <- TRUE }   # no catch (SS-DL "estimate F"): F free by fleet and year
   if (any(fixF)) { par$log_F[fixF & !(col(fixF) %in% which(s$hybrid))] <- -20; mF <- seq_along(par$log_F); mF[fixF] <- NA; map$log_F <- factor(mF) }
   if (!is.null(sel_fixed)) {
     mS <- if (is.null(map$Sm)) seq_along(par$Sm) else as.integer(map$Sm)

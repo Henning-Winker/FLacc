@@ -11,8 +11,14 @@
 #   sigmaF = 0.2, dep_prior = NULL or c(median, sd) of SSB/SSB0 at the start of the spin-up (lognormal),
 #   share_years = 3)
 # "auto": min(max, max(min, min(plus group, round(log(20) / M)))), M the mean natural mortality over ages >= 1,
+# All model structures: annual or seasonal (F by season from season_F or the season catch shares), sexes, areas
+# (the F of an area model as in data years), empirical weight at age (first data year repeated).
 # i.e. about the time for 95% of a cohort to die from natural mortality.
 
+#' Number of spin-up years (settings$spinup$years = "auto")
+#' @param data flacc_data
+#' @param sp spin-up settings list
+#' @export
 flacc_spinup_n <- function(data, sp) {
   if (is.numeric(sp$years)) return(as.integer(sp$years))
   b <- data$biol; M <- b$M_a %||% b$M
@@ -20,28 +26,27 @@ flacc_spinup_n <- function(data, sp) {
   as.integer(min(sp$max %||% 20, max(sp$min %||% 5, min(max(b$ages), round(log(20) / Mm)))))
 }
 
-# prepend n years without data to a flacc_data object
+# prepend n years without data to a flacc_data object: every element indexed by year gets n leading years with no
+# data (zero catch, empty compositions, missing index values); empirical weight at age repeats the first data year
 flacc_extend_years <- function(data, n) {
   if (n <= 0) return(data)
-  if (!is.null(data$C_season)) stop("spinup: annual models only for now (catch by season given)")
-  if (!is.null(data$wtatage)) stop("spinup: empirical weight at age not supported yet")
-  y0 <- min(data$years); add <- seq(y0 - n, y0 - 1); yrs <- c(add, data$years)
+  ny <- length(data$years); y0 <- min(data$years); add <- seq(y0 - n, y0 - 1); yrs <- c(add, data$years)
   pre <- function(m, fill = 0) {
-    if (is.null(m)) return(m)
-    if (is.matrix(m)) { z <- matrix(fill, n, ncol(m), dimnames = list(add, colnames(m))); out <- rbind(z, m); rownames(out) <- yrs; return(out) }
-    out <- c(rep(fill, n), m); if (!is.null(names(m))) names(out) <- yrs; out
+    if (is.matrix(m) && nrow(m) == ny) {
+      z <- if (is.na(fill)) m[rep(1, n), , drop = FALSE] else matrix(fill, n, ncol(m))
+      out <- rbind(z, m); rownames(out) <- yrs; return(out)
+    }
+    if (is.numeric(m) && is.null(dim(m)) && length(m) == ny) { out <- c(rep(fill, n), m); if (!is.null(names(m))) names(out) <- yrs; return(out) }
+    m
   }
   data$C <- pre(data$C)
-  for (g in names(data$comps)) {
-    cp <- data$comps[[g]]
-    for (k in c("obs", "obsF", "obsM", "obsU")) cp[[k]] <- pre(cp[[k]])
-    for (k in c("n", "ess", "ess_s", "ess_u")) cp[[k]] <- pre(cp[[k]])
-    data$comps[[g]] <- cp
+  if (!is.null(data$C_season)) {           # years x seasons x fleets
+    cs <- data$C_season; z <- array(0, c(n, dim(cs)[2], dim(cs)[3])); out <- array(0, c(ny + n, dim(cs)[2], dim(cs)[3]))
+    out[seq_len(n), , ] <- z; out[n + seq_len(ny), , ] <- cs; data$C_season <- out
   }
-  for (i in names(data$indices)) {
-    data$indices[[i]]$obs <- pre(data$indices[[i]]$obs, NA_real_)
-    data$indices[[i]]$se <- pre(data$indices[[i]]$se, NA_real_)
-  }
+  for (g in names(data$comps)) data$comps[[g]] <- lapply(data$comps[[g]], pre)
+  for (i in names(data$indices)) for (k in c("obs", "se")) data$indices[[i]][[k]] <- pre(data$indices[[i]][[k]], NA_real_)
+  if (!is.null(data$wtatage)) data$wtatage <- lapply(data$wtatage, function(m) if (is.list(m) && !is.matrix(m)) lapply(m, pre, fill = NA) else pre(m, fill = NA))
   if (length(data$alks)) data$alks <- lapply(data$alks, function(a) { a$y <- a$y + n; a })
   if (length(data$caas)) data$caas <- lapply(data$caas, function(a) { a$y <- a$y + n; a })
   data$years <- yrs
@@ -60,6 +65,10 @@ flacc_spinup_setup <- function(data, settings) {
   if (sum(cs) <= 0) cs <- rep(1, length(data$fleets))     # no catch (catch_free): equal shares
   data <- flacc_extend_years(data, n)
   sp$n <- n; sp$share <- as.numeric(cs / sum(cs)); sp$sigmaF <- sp$sigmaF %||% 0.2
+  if (!is.null(data$C_season)) {           # catch by season given: season shares of each fleet's F from the first data years
+    cq <- apply(data$C_season[sp$n + k, , , drop = FALSE], c(2, 3), sum)
+    cq[, colSums(cq) <= 0] <- 1; sp$season_share <- sweep(cq, 2, colSums(cq), "/")
+  }
   sp$start <- match.arg(sp$start %||% "unfished", c("unfished", "F"))
   settings$init <- sp$start
   if (!is.null(settings$rec_years)) settings$rec_years[1] <- min(data$years)
@@ -68,7 +77,49 @@ flacc_spinup_setup <- function(data, settings) {
 }
 
 # drop the spin-up years from a fit's yearly results (for comparisons with the data years)
+#' Index of the data years of a fit (without spin-up years)
+#' @param fit a flacc fit
+#' @export
 flacc_data_years <- function(fit) {
   n <- fit$data$spin_n %||% 0
   if (n == 0) seq_along(fit$data$years) else seq(n + 1, length(fit$data$years))
+}
+
+#' Keep the years from `first` (to `last`) of a flacc_data object, and the settings that refer to years
+#'
+#' For tests of short series: drops the earlier years of catch, compositions, indices, age samples, empirical
+#' weight at age and discards. With `settings`, year ranges that start before `first` (recruitment deviation years,
+#' main period, selectivity deviation years, recruitment regimes) start at `first`.
+#' @param data flacc_data
+#' @param first,last first and last year to keep
+#' @param settings optional settings list to adjust
+#' @return the data, or `list(data, settings)` when settings are given
+#' @export
+flacc_cut_years <- function(data, first, last = max(data$years), settings = NULL) {
+  ny <- length(data$years); keep <- data$years >= first & data$years <= last; ki <- which(keep)
+  cut <- function(m) {
+    if (is.matrix(m) && nrow(m) == ny) return(m[keep, , drop = FALSE])
+    if (is.numeric(m) && is.null(dim(m)) && length(m) == ny) return(m[keep])
+    m
+  }
+  data$C <- cut(data$C)
+  if (!is.null(data$C_season)) data$C_season <- data$C_season[keep, , , drop = FALSE]
+  for (g in names(data$comps)) data$comps[[g]] <- lapply(data$comps[[g]], cut)
+  for (i in names(data$indices)) for (k in c("obs", "se")) data$indices[[i]][[k]] <- cut(data$indices[[i]][[k]])
+  if (!is.null(data$wtatage)) data$wtatage <- lapply(data$wtatage, function(m) if (is.list(m) && !is.matrix(m)) lapply(m, cut) else cut(m))
+  sub_y <- function(L) { L <- Filter(function(a) all(a$y %in% ki), L); lapply(L, function(a) { a$y <- match(a$y, ki); a }) }
+  if (length(data$alks)) data$alks <- sub_y(data$alks)
+  if (length(data$caas)) data$caas <- sub_y(data$caas)
+  if (!is.null(data$discards)) data$discards <- data$discards[data$discards$year >= first & data$discards$year <= last, ]
+  data$years <- data$years[keep]
+  if (is.null(settings)) return(data)
+  clamp <- function(r) if (is.null(r)) r else c(max(r[1], first), min(r[2], last))
+  settings$rec_years <- clamp(settings$rec_years); settings$rec_main <- clamp(settings$rec_main)
+  if (!is.null(settings$rec_regimes)) settings$rec_regimes <- settings$rec_regimes[settings$rec_regimes > first]
+  for (g in names(settings$sel_tv)) {
+    tv <- settings$sel_tv[[g]]
+    fix1 <- function(x) { if (!is.null(x$years)) x$years <- clamp(x$years); x }
+    settings$sel_tv[[g]] <- if (!is.null(tv$par)) fix1(tv) else lapply(tv, fix1)
+  }
+  list(data = data, settings = settings)
 }
