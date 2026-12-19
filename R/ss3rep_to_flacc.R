@@ -137,7 +137,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     lb$unit <- if (nsex == 1) "U" else ifelse(lb$Sexes == 0, "U", ifelse(lb$Sex == 1, "F", "M"))
   }
   lfd <- list(); timing <- list(); link_gears <- character(0)
-  for (gn in unique(lb$gear[order(lb$Fleet, lb$Part)])) {
+  for (gn in if (nrow(lb)) unique(lb$gear[order(lb$Fleet, lb$Part)]) else character(0)) {   # none for age-only reports
     d <- lb[lb$gear == gn, ]; f <- d$Fleet[1]
     un <- intersect(c("F", "M", "U"), unique(d$unit))
     a <- array(0, c(nlb, ny, length(un)), dimnames = list(len = lbin, year = years, unit = un))
