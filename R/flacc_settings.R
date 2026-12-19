@@ -315,7 +315,7 @@ flacc_settings <- function(...) {
             est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
-            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
+            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, q_group = NULL, var_group = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,

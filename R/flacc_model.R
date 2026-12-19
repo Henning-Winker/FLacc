@@ -1247,11 +1247,12 @@ flacc_objective <- function(data, settings, s) {
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
                       control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
-                      se = TRUE, silent = TRUE) {
+                      se = TRUE, silent = TRUE, build_only = FALSE) {
   t0 <- Sys.time()
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
+  settings <- flacc_tidy_settings(data, settings)   # names and natural-scale values -> internal forms
   if (!is.null(settings$comp_nodes)) data <- flacc_comp_nodes(data, settings$comp_nodes)
   if (!is.null(settings$spinup) && !isFALSE(settings$spinup)) { su <- flacc_spinup_setup(data, settings); data <- su$data; settings <- su$settings }
   settings <- flacc_ssdl_settings(data, settings)
@@ -1415,6 +1416,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
 
   p0 <- pmin(pmax(p0, lo), hi)
+  if (build_only) return(list(obj = obj, par = par, map = map, random = random, lo = lo, hi = hi, p0 = p0, setup = s,
+                              data = data, settings = settings, args = list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user)))
   # hybrid F: a start whose stock cannot take the observed catch (F at the cap, SSB near zero) is a flat region for the
   # optimiser; raise R0 in small steps until the catches are taken (SS3 starts hybrid fits from a large R0 for this)
   if (any(s$hybrid) && any(pn == "log_R0")) {
@@ -1465,6 +1468,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
   }
+  fit$bounds <- list(lo = stats::setNames(lo, names(opt$par)), hi = stats::setNames(hi, names(opt$par)))
+  fit$map <- map
   fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)
   # parameters held at a bound with the gradient pointing out of the box are at a constrained optimum
   gr <- as.numeric(obj$gr(opt$par)); ab <- (opt$par <= lo + 1e-8 & gr > 0) | (opt$par >= hi - 1e-8 & gr < 0)
@@ -1557,7 +1562,9 @@ flacc_sel_bounds <- function(data, settings, s) {
       lb <- switch(sf, ss3_logistic = , ss3_logistic_age = c(x0, 0.01), ss3_rw_age = rep(-5, nq), c(x0, -15, -15, -15, -1000, -1000))
       ub <- switch(sf, ss3_logistic = , ss3_logistic_age = c(A, A), ss3_rw_age = rep(9, nq), c(0.99 * A, 5, 15, 15, 5, 5))
       sb <- settings$sel_bounds[[data$gears[j]]]
-      if (!is.null(sb)) { lb <- sb$lo %||% lb; ub <- sb$hi %||% ub }
+      nb <- if (!is.null(sb)) sel_bounds_natural(sb, sf, nq, s$sel_scale[j])
+      if (!is.null(nb)) { lb[!is.na(nb$lo)] <- nb$lo[!is.na(nb$lo)]; ub[!is.na(nb$hi)] <- nb$hi[!is.na(nb$hi)] }
+      else if (!is.null(sb)) { lb <- sb$lo %||% lb; ub <- sb$hi %||% ub }
       lo[k0 + seq_len(nq)] <- lb; hi[k0 + seq_len(nq)] <- ub
       next
     }
@@ -1569,6 +1576,14 @@ flacc_sel_bounds <- function(data, settings, s) {
     xs <- s$sel_x[[j]]; sc <- s$sel_scale[j]; bwj <- if (sel_is_age(sf)) 0.1 else bw
     lo[k0 + bnd$mode] <- log(1e-4); hi[k0 + bnd$mode] <- log(1.5 * max(xs) / sc)
     lo[k0 + bnd$sd] <- log(bwj / 2 / sc)
+  }
+  # user bounds by name on the natural scale (all forms; FLicc forms through their packed transform)
+  for (j in seq_along(data$gears)) {
+    sb <- settings$sel_bounds[[data$gears[j]]]; sf <- data$sel_fun[[j]]
+    if (is.null(sb) || sel_is_ss3(sf)) next
+    nb <- sel_bounds_natural(sb, sf, s$sel_n[j], s$sel_scale[j]); if (is.null(nb)) next
+    k <- s$sel_start[j] + seq_len(s$sel_n[j])
+    lo[k][!is.na(nb$lo)] <- nb$lo[!is.na(nb$lo)]; hi[k][!is.na(nb$hi)] <- nb$hi[!is.na(nb$hi)]
   }
   so <- settings$sel_sex[data$gears[s$off$j]]
   list(lo = lo, hi = hi,
