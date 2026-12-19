@@ -263,6 +263,17 @@ sc2 <- tryCatch(ss3_scorecard(list(`C+L+I` = flacc2ss3rep(fit_cli_d), `C+L` = fl
 if (!is.null(sc2)) knitr::kable(sc2, digits = 3)
 ```
 
+```{r}
+mohn <- function(rr) as.data.frame(ss3_mohn(rr)[peel == "Combined", .(quant, rho = round(rho, 3))])
+merge(setNames(mohn(rr_cli), c("quant", "C+L+I")), setNames(mohn(rr_cl), c("quant", "C+L")))
+```
+
+The index is what keeps the emperor assessment stable as data are added. With it, the five peels give nearly the same
+SSB and F (Mohn's rho close to zero). Without it, each new year of length data moves the estimates: SSB is revised
+up and F down as years are added, and one peel overshoots F by a factor of three. The last-year status of the catch
++ length model happened to be close to the truth here (see the comparison above), but the retrospective shows that
+this was partly luck.
+
 ## Summary
 
 | Data | Start | Setting |

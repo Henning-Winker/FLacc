@@ -356,8 +356,14 @@ flacc_ss3rep_struct <- function(fit, out, peel_years = NULL) {
   if (nrow(ghost)) ghost$Fleet <- -ghost$Fleet
   if (!is.null(ld)) ld <- ld[!(ld$Yr %in% peel_years), ]
   # catch (retained; dead = retained + discards x discard mortality) and discards by season
-  Cs <- d$C_season %||% array(d$C, c(ny, 1, length(d$fleets)))
   Cp <- r$Cps %||% array(r$Cpred, c(ny, 1, length(d$fleets)))
+  Cs <- d$C_season %||% {
+    if (dim(Cp)[2] == 1) array(d$C, c(ny, 1, length(d$fleets)))
+    else {   # seasonal model with annual catch: the observed catch split by the predicted seasonal shares
+      sh <- sweep(Cp, c(1, 3), pmax(apply(Cp, c(1, 3), sum), 1e-12), "/")
+      sweep(sh, c(1, 3), matrix(d$C, ny, length(d$fleets)), "*")
+    }
+  }
   Dp <- r$Dps %||% (if (!is.null(r$Dpred)) array(r$Dpred, c(ny, 1, length(d$fleets))) else array(0, dim(Cp)))
   csd <- flacc_catch_sd(fit$settings$catch.sd, d$fleets)
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(nse), function(q)
