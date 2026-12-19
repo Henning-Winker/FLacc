@@ -26,7 +26,7 @@
 #' @param sel_fun named list or character vector of selectivity forms by gear to change, e.g.
 #'   `list(Fleet = "logistic_age", BTS = "dsnormal_age")` (see [sel_functions()]).
 #' @param start `"input"`, `"fit"`, `"default"` or a list of start values (see Details).
-#' @param ... other [fit_flacc()] arguments to change, by their full names (`sel_fixed`, `sel_init`, `map`, `control`,
+#' @param ... other [fit_flacc()] arguments to change, by their full names (`pars`, `sel_fixed`, `sel_init`, `map`, `control`,
 #'   `newton`, `newton_tol`, `se`, `silent`); unchanged arguments are taken from the fit.
 #' @return a new `flacc_fit`.
 #' @examples
@@ -34,6 +34,7 @@
 #' f1 <- update_flacc(fit, settings = list(sigR = 0.6))
 #' f2 <- update_flacc(fit, sel_fun = list(Fleet = "logistic_age", BTS = "dsnormal_age"))
 #' f3 <- update_flacc(fit, settings = list(obs_model = "dm"), start = "fit", se = FALSE)
+#' f5 <- update_flacc(fit, pars = par_set(flacc_pars(fit), "sel.OTB.mode", est = TRUE), start = "fit")
 #' f4 <- update(fit, settings = list(bio.years = c(2015, 2025)))   # the update() method
 #' }
 #' @seealso [fit_flacc()], [flacc_settings()]
@@ -45,7 +46,7 @@ update_flacc <- function(fit, ..., data = NULL, settings = NULL, sel_fun = NULL,
   args <- fit$args %||% list()
   if (is.null(fit$args)) warning("the fit has no stored fit_flacc() arguments: defaults are used unless given", call. = FALSE)
   # settings: replace the named ones (a complete flacc_settings() list is used as is)
-  set <- fit$settings
+  set <- fit$settings_user %||% fit$settings   # without what a parameter table put in (it is applied again)
   if (length(settings)) {
     if (!is.list(settings) || is.null(names(settings)) || any(names(settings) == ""))
       stop("settings must be a named list of flacc_settings()")

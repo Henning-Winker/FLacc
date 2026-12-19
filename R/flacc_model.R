@@ -268,7 +268,7 @@ flacc_setup <- function(data, settings) {
   for (g in intersect(names(sp), data$gears)) for (pn in names(sp[[g]])) {
     j <- match(g, data$gears); tr <- sel_par_transform(data$sel_fun[[j]], pn, flacc_sel_scale(data)[j])
     if (is.null(tr)) stop("sel_prior: no prior on ", pn, " of ", data$sel_fun[[j]], " (", g, ")")
-    spri <- rbind(spri, c(idx = ss0[j] + tr$pos, mu = tr$f(sp[[g]][[pn]][1]), sd = sp[[g]][[pn]][2]))
+    spri <- rbind(spri, c(idx = unname(ss0[j] + tr$pos), mu = unname(tr$f(sp[[g]][[pn]][1])), sd = unname(sp[[g]][[pn]][2])))
   }
   # recruitment regimes: index of the regime of each year (1 = baseline)
   rr <- settings$rec_regimes
@@ -1247,12 +1247,17 @@ flacc_objective <- function(data, settings, s) {
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
                       control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
-                      se = TRUE, silent = TRUE, build_only = FALSE) {
+                      se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL) {
   t0 <- Sys.time()
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
   settings <- flacc_tidy_settings(data, settings)   # names and natural-scale values -> internal forms
+  pars_tr <- NULL; sel_fixed0 <- sel_fixed; sel_init0 <- sel_init; settings0 <- settings
+  if (!is.null(pars)) {                             # parameter table (par_set()): into settings, sel_fixed / sel_init, start, map
+    pars_tr <- flacc_pars_apply(pars, data, settings, sel_fixed, sel_init)
+    settings <- pars_tr$settings; sel_fixed <- pars_tr$sel_fixed; sel_init <- pars_tr$sel_init
+  }
   if (!is.null(settings$comp_nodes)) data <- flacc_comp_nodes(data, settings$comp_nodes)
   if (!is.null(settings$spinup) && !isFALSE(settings$spinup)) { su <- flacc_spinup_setup(data, settings); data <- su$data; settings <- su$settings }
   settings <- flacc_ssdl_settings(data, settings)
@@ -1263,6 +1268,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     start <- start[setdiff(names(start), bad)]
   }
   par <- utils::modifyList(par0, start %||% list())
+  for (k in names(pars_tr$start)) { m <- pars_tr$start[[k]]; par[[k]][m[, 1]] <- m[, 2] }   # table values
   # growth-shape values that the settings fix (Richards shape rp, two-phase growth kmult / l2mult) come from the
   # settings, not from a start taken from another fit (whose value can be the default 1 of a fit without them)
   if (!"rp" %in% settings$est_growth) par$log_rp <- par0$log_rp
@@ -1383,6 +1389,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$est_growth && g_fixed && !isFALSE(settings$freeze_growth)) s <- flacc_precompute_growth(s, data, par)
   # one tape; starting log q at its conditional estimate given the other start values
   s$sbeta <- flacc_symbeta_terms(data, settings, s, map)
+  # parameter table: values set by the user (after any warm start) and the elements it fixes
+  for (k in names(pars_tr$start)) { m <- pars_tr$start[[k]]; par[[k]][m[, 1]] <- m[, 2] }
+  for (k in names(pars_tr$fix)) {
+    mk <- if (is.null(map[[k]])) seq_along(par[[k]]) else as.integer(map[[k]])
+    mk[pars_tr$fix[[k]]] <- NA; map[[k]] <- factor(mk, levels = unique(mk[!is.na(mk)]))
+  }
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, random = random, silent = silent)
   p0 <- obj$par
   if (s$nq > 0) {
@@ -1415,6 +1427,11 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     for (q in seq_along(sbx$lo)) { fi <- free[q]; if (!is.na(fi)) { lo[iS[fi]] <- sbx$lo[q]; hi[iS[fi]] <- sbx$hi[q] } }
   }
 
+  for (pb in settings$par_bounds) {                  # bounds from the parameter table (internal scale)
+    mk <- if (is.null(map[[pb$internal]])) seq_along(par[[pb$internal]]) else as.integer(map[[pb$internal]])
+    ii <- which(pn == pb$internal)
+    for (q in pb$idx) if (!is.na(mk[q])) { if (is.finite(pb$lo)) lo[ii[mk[q]]] <- pb$lo; if (is.finite(pb$hi)) hi[ii[mk[q]]] <- pb$hi }
+  }
   p0 <- pmin(pmax(p0, lo), hi)
   if (build_only) return(list(obj = obj, par = par, map = map, random = random, lo = lo, hi = hi, p0 = p0, setup = s,
                               data = data, settings = settings, args = list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user)))
@@ -1459,7 +1476,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         sdrep = sd, maxgrad = max(abs(obj$gr(opt$par))),
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
-  fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, start = start, map = map_user, control = control, newton = newton, se = se)
+  fit$args <- list(sel_fixed = sel_fixed0, sel_init = sel_init0, pars = pars, start = start, map = map_user, control = control, newton = newton, se = se)
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
   # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
   if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
@@ -1468,6 +1485,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
   }
+  if (!is.null(pars)) { fit$pars_in <- pars; fit$settings_user <- settings0 }   # settings before the table went in
   fit$bounds <- list(lo = stats::setNames(lo, names(opt$par)), hi = stats::setNames(hi, names(opt$par)))
   fit$map <- map
   fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)
