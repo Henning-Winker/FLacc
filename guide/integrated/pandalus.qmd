@@ -67,6 +67,23 @@ d <- ss3rep_to_flacc_ssa(rep)
 b <- ssa_to_flacc(d)
 ```
 
+## The data
+
+```{r}
+b$data
+```
+
+```{r}
+#| fig-height: 9
+plot_data_flacc(b$data)
+```
+
+The fleet table has one row per fleet, survey and sample gear (fleet × season × partition); the first rows:
+
+```{r}
+head(flacc_fleets(b$data, b$settings), 12)
+```
+
 The modules switched on (settings), in brief:
 
 ```{r}

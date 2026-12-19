@@ -330,6 +330,59 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       sr         1      0</span></span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; - F: hybrid, hybrid, parameter (traps, gillnet, linefish)</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
+<p>Everything else is a default, so the first model is this one line. The defaults that matter here:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ngtg</code></td>
+<td>13 (set to 1 here)</td>
+<td>growth-type groups within each cohort</td>
+</tr>
+<tr class="even">
+<td><code>init</code></td>
+<td><code>"unfished"</code></td>
+<td>the stock is unfished in the first year (see the spin-up below for series that start fished)</td>
+</tr>
+<tr class="odd">
+<td><code>rec_devs</code></td>
+<td><code>"penalised"</code></td>
+<td>annual recruitment deviations, penalised with <code>sigR</code> from the life history</td>
+</tr>
+<tr class="even">
+<td><code>est_h</code></td>
+<td><code>FALSE</code></td>
+<td>steepness fixed at the life-history value</td>
+</tr>
+<tr class="odd">
+<td><code>obs_model</code></td>
+<td><code>"mn"</code></td>
+<td>multinomial length compositions with the sample sizes given (<code>ess</code> caps them)</td>
+</tr>
+<tr class="even">
+<td><code>F_method</code></td>
+<td><code>"auto"</code></td>
+<td>F as parameters for fleets with precise catches, the hybrid method otherwise</td>
+</tr>
+<tr class="odd">
+<td><code>catch.sd</code></td>
+<td>0.05</td>
+<td>SD of log catch</td>
+</tr>
+</tbody>
+</table>
+<p><code>flacc_settings()</code> lists all settings with their defaults.</p>
 <p>Choices that are made once per fleet, gear or index are in the <strong>fleet table</strong>:</p>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">flacc_fleets</span>(dat, st)</span>
@@ -1144,158 +1197,172 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_spec</span>(dat, st)</span>
 <span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a>Choices that are made once per fleet, gear or index are in the **fleet table**:</span>
+<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a>Everything else is a default, so the first model is this one line. The defaults that matter here:</span>
 <span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">flacc_fleets</span>(dat, st)</span>
-<span id="cb22-76"><a href="#cb22-76" aria-hidden="true" tabindex="-1"></a>fl</span>
-<span id="cb22-77"><a href="#cb22-77" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-78"><a href="#cb22-78" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-79"><a href="#cb22-79" aria-hidden="true" tabindex="-1"></a>and every estimable parameter, by name and on its natural scale, is in the **parameter table**:</span>
-<span id="cb22-80"><a href="#cb22-80" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-83"><a href="#cb22-83" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-84"><a href="#cb22-84" aria-hidden="true" tabindex="-1"></a>pp <span class="ot">&lt;-</span> <span class="fu">flacc_pars</span>(dat, <span class="at">settings =</span> st)</span>
-<span id="cb22-85"><a href="#cb22-85" aria-hidden="true" tabindex="-1"></a>pp[pp<span class="sc">$</span>block <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"sr"</span>, <span class="st">"sel"</span>, <span class="st">"q"</span>), ]</span>
-<span id="cb22-86"><a href="#cb22-86" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-87"><a href="#cb22-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-88"><a href="#cb22-88" aria-hidden="true" tabindex="-1"></a>Both tables are inputs as well as summaries: change a cell with <span class="in">`fleet_set()`</span> or <span class="in">`par_set()`</span> and give the table to</span>
-<span id="cb22-89"><a href="#cb22-89" aria-hidden="true" tabindex="-1"></a><span class="in">`fit_flacc()`</span> (see <span class="co">[</span><span class="ot">below</span><span class="co">](#changing-the-model-through-the-tables)</span>).</span>
-<span id="cb22-90"><a href="#cb22-90" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-91"><a href="#cb22-91" aria-hidden="true" tabindex="-1"></a><span class="fu">## The full model</span></span>
+<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb22-73"><a href="#cb22-73" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ngtg`</span> | 13 (set to 1 here) | growth-type groups within each cohort |</span>
+<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a>| <span class="in">`init`</span> | <span class="in">`"unfished"`</span> | the stock is unfished in the first year (see the spin-up below for series that start fished) |</span>
+<span id="cb22-76"><a href="#cb22-76" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rec_devs`</span> | <span class="in">`"penalised"`</span> | annual recruitment deviations, penalised with <span class="in">`sigR`</span> from the life history |</span>
+<span id="cb22-77"><a href="#cb22-77" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_h`</span> | <span class="in">`FALSE`</span> | steepness fixed at the life-history value |</span>
+<span id="cb22-78"><a href="#cb22-78" aria-hidden="true" tabindex="-1"></a>| <span class="in">`obs_model`</span> | <span class="in">`"mn"`</span> | multinomial length compositions with the sample sizes given (<span class="in">`ess`</span> caps them) |</span>
+<span id="cb22-79"><a href="#cb22-79" aria-hidden="true" tabindex="-1"></a>| <span class="in">`F_method`</span> | <span class="in">`"auto"`</span> | F as parameters for fleets with precise catches, the hybrid method otherwise |</span>
+<span id="cb22-80"><a href="#cb22-80" aria-hidden="true" tabindex="-1"></a>| <span class="in">`catch.sd`</span> | 0.05 | SD of log catch |</span>
+<span id="cb22-81"><a href="#cb22-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-82"><a href="#cb22-82" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_settings()`</span> lists all settings with their defaults.</span>
+<span id="cb22-83"><a href="#cb22-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-84"><a href="#cb22-84" aria-hidden="true" tabindex="-1"></a>Choices that are made once per fleet, gear or index are in the **fleet table**:</span>
+<span id="cb22-85"><a href="#cb22-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-88"><a href="#cb22-88" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-89"><a href="#cb22-89" aria-hidden="true" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">flacc_fleets</span>(dat, st)</span>
+<span id="cb22-90"><a href="#cb22-90" aria-hidden="true" tabindex="-1"></a>fl</span>
+<span id="cb22-91"><a href="#cb22-91" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-92"><a href="#cb22-92" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-95"><a href="#cb22-95" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-96"><a href="#cb22-96" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_full"</span>, <span class="fu">fit_flacc</span>(dat, st))</span>
-<span id="cb22-97"><a href="#cb22-97" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">convergence =</span> fit<span class="sc">$</span>opt<span class="sc">$</span>convergence, <span class="at">max_gradient =</span> <span class="fu">signif</span>(fit<span class="sc">$</span>maxgrad, <span class="dv">2</span>), <span class="at">seconds =</span> <span class="fu">round</span>(fit<span class="sc">$</span>wall, <span class="dv">1</span>))</span>
-<span id="cb22-98"><a href="#cb22-98" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-99"><a href="#cb22-99" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-100"><a href="#cb22-100" aria-hidden="true" tabindex="-1"></a><span class="fu">### Fits to the data</span></span>
+<span id="cb22-93"><a href="#cb22-93" aria-hidden="true" tabindex="-1"></a>and every estimable parameter, by name and on its natural scale, is in the **parameter table**:</span>
+<span id="cb22-94"><a href="#cb22-94" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-97"><a href="#cb22-97" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-98"><a href="#cb22-98" aria-hidden="true" tabindex="-1"></a>pp <span class="ot">&lt;-</span> <span class="fu">flacc_pars</span>(dat, <span class="at">settings =</span> st)</span>
+<span id="cb22-99"><a href="#cb22-99" aria-hidden="true" tabindex="-1"></a>pp[pp<span class="sc">$</span>block <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"sr"</span>, <span class="st">"sel"</span>, <span class="st">"q"</span>), ]</span>
+<span id="cb22-100"><a href="#cb22-100" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-101"><a href="#cb22-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-104"><a href="#cb22-104" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-105"><a href="#cb22-105" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
-<span id="cb22-106"><a href="#cb22-106" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_index_flacc</span>(fit)</span>
-<span id="cb22-107"><a href="#cb22-107" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-108"><a href="#cb22-108" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-111"><a href="#cb22-111" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-112"><a href="#cb22-112" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
-<span id="cb22-113"><a href="#cb22-113" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span>
-<span id="cb22-114"><a href="#cb22-114" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-102"><a href="#cb22-102" aria-hidden="true" tabindex="-1"></a>Both tables are inputs as well as summaries: change a cell with <span class="in">`fleet_set()`</span> or <span class="in">`par_set()`</span> and give the table to</span>
+<span id="cb22-103"><a href="#cb22-103" aria-hidden="true" tabindex="-1"></a><span class="in">`fit_flacc()`</span> (see <span class="co">[</span><span class="ot">below</span><span class="co">](#changing-the-model-through-the-tables)</span>).</span>
+<span id="cb22-104"><a href="#cb22-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-105"><a href="#cb22-105" aria-hidden="true" tabindex="-1"></a><span class="fu">## The full model</span></span>
+<span id="cb22-106"><a href="#cb22-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-109"><a href="#cb22-109" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-110"><a href="#cb22-110" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_full"</span>, <span class="fu">fit_flacc</span>(dat, st))</span>
+<span id="cb22-111"><a href="#cb22-111" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">convergence =</span> fit<span class="sc">$</span>opt<span class="sc">$</span>convergence, <span class="at">max_gradient =</span> <span class="fu">signif</span>(fit<span class="sc">$</span>maxgrad, <span class="dv">2</span>), <span class="at">seconds =</span> <span class="fu">round</span>(fit<span class="sc">$</span>wall, <span class="dv">1</span>))</span>
+<span id="cb22-112"><a href="#cb22-112" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-113"><a href="#cb22-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-114"><a href="#cb22-114" aria-hidden="true" tabindex="-1"></a><span class="fu">### Fits to the data</span></span>
 <span id="cb22-115"><a href="#cb22-115" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-116"><a href="#cb22-116" aria-hidden="true" tabindex="-1"></a>The mean length of each gear's samples, observed and predicted: a quick check that the model reproduces the size</span>
-<span id="cb22-117"><a href="#cb22-117" aria-hidden="true" tabindex="-1"></a>structure of every gear. <span class="in">`plot_len_flacc(fit)`</span> shows the full length compositions, <span class="in">`plot_resid_flacc(fit)`</span> the</span>
-<span id="cb22-118"><a href="#cb22-118" aria-hidden="true" tabindex="-1"></a>residuals and <span class="in">`plot_runs_flacc(fit)`</span> runs tests of the index residuals.</span>
-<span id="cb22-119"><a href="#cb22-119" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-120"><a href="#cb22-120" aria-hidden="true" tabindex="-1"></a><span class="fu">### Selectivity and status</span></span>
-<span id="cb22-121"><a href="#cb22-121" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-124"><a href="#cb22-124" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-125"><a href="#cb22-125" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(fit)</span>
-<span id="cb22-126"><a href="#cb22-126" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-127"><a href="#cb22-127" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-130"><a href="#cb22-130" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-131"><a href="#cb22-131" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">trj</span>(<span class="at">full =</span> fit), em<span class="sc">$</span>truth)</span>
-<span id="cb22-132"><a href="#cb22-132" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-118"><a href="#cb22-118" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-119"><a href="#cb22-119" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb22-120"><a href="#cb22-120" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_index_flacc</span>(fit)</span>
+<span id="cb22-121"><a href="#cb22-121" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-122"><a href="#cb22-122" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-125"><a href="#cb22-125" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-126"><a href="#cb22-126" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb22-127"><a href="#cb22-127" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span>
+<span id="cb22-128"><a href="#cb22-128" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-129"><a href="#cb22-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-130"><a href="#cb22-130" aria-hidden="true" tabindex="-1"></a>The mean length of each gear's samples, observed and predicted: a quick check that the model reproduces the size</span>
+<span id="cb22-131"><a href="#cb22-131" aria-hidden="true" tabindex="-1"></a>structure of every gear. <span class="in">`plot_len_flacc(fit)`</span> shows the full length compositions, <span class="in">`plot_resid_flacc(fit)`</span> the</span>
+<span id="cb22-132"><a href="#cb22-132" aria-hidden="true" tabindex="-1"></a>residuals and <span class="in">`plot_runs_flacc(fit)`</span> runs tests of the index residuals.</span>
 <span id="cb22-133"><a href="#cb22-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-136"><a href="#cb22-136" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-137"><a href="#cb22-137" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(<span class="fu">list</span>(<span class="at">full =</span> fit), em<span class="sc">$</span>truth)</span>
-<span id="cb22-138"><a href="#cb22-138" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-139"><a href="#cb22-139" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-140"><a href="#cb22-140" aria-hidden="true" tabindex="-1"></a>The full model follows the true depletion from the unfished start in 1971 to the last year.</span>
+<span id="cb22-134"><a href="#cb22-134" aria-hidden="true" tabindex="-1"></a><span class="fu">### Selectivity and status</span></span>
+<span id="cb22-135"><a href="#cb22-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-138"><a href="#cb22-138" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-139"><a href="#cb22-139" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(fit)</span>
+<span id="cb22-140"><a href="#cb22-140" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-141"><a href="#cb22-141" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-142"><a href="#cb22-142" aria-hidden="true" tabindex="-1"></a><span class="fu">## Changing the model through the tables</span></span>
-<span id="cb22-143"><a href="#cb22-143" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-144"><a href="#cb22-144" aria-hidden="true" tabindex="-1"></a>A few typical changes, each a line or two. Down-weight the commercial CPUE series (they tend to track abundance</span>
-<span id="cb22-145"><a href="#cb22-145" aria-hidden="true" tabindex="-1"></a>less well than a survey) and let them share one catchability:</span>
-<span id="cb22-146"><a href="#cb22-146" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-149"><a href="#cb22-149" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-150"><a href="#cb22-150" aria-hidden="true" tabindex="-1"></a>fl2 <span class="ot">&lt;-</span> <span class="fu">fleet_set</span>(fl, <span class="st">"cpue_.*"</span>, <span class="at">lambda_index =</span> <span class="fl">0.5</span>, <span class="at">q_group =</span> <span class="st">"cpue"</span>)</span>
-<span id="cb22-151"><a href="#cb22-151" aria-hidden="true" tabindex="-1"></a>fl2[, <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"lambda_index"</span>, <span class="st">"q_group"</span>)]</span>
+<span id="cb22-144"><a href="#cb22-144" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-145"><a href="#cb22-145" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">trj</span>(<span class="at">full =</span> fit), em<span class="sc">$</span>truth)</span>
+<span id="cb22-146"><a href="#cb22-146" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-147"><a href="#cb22-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-150"><a href="#cb22-150" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-151"><a href="#cb22-151" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(<span class="fu">list</span>(<span class="at">full =</span> fit), em<span class="sc">$</span>truth)</span>
 <span id="cb22-152"><a href="#cb22-152" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-153"><a href="#cb22-153" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-154"><a href="#cb22-154" aria-hidden="true" tabindex="-1"></a>Fix the gillnet's peak selectivity at 37 cm and put a prior on the survey's L50:</span>
+<span id="cb22-154"><a href="#cb22-154" aria-hidden="true" tabindex="-1"></a>The full model follows the true depletion from the unfished start in 1971 to the last year.</span>
 <span id="cb22-155"><a href="#cb22-155" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-158"><a href="#cb22-158" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-159"><a href="#cb22-159" aria-hidden="true" tabindex="-1"></a>pp2 <span class="ot">&lt;-</span> <span class="fu">par_set</span>(pp, <span class="st">"sel.gillnet.mode"</span>, <span class="at">value =</span> <span class="dv">37</span>, <span class="at">est =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb22-160"><a href="#cb22-160" aria-hidden="true" tabindex="-1"></a>pp2 <span class="ot">&lt;-</span> <span class="fu">par_set</span>(pp2, <span class="st">"sel.survey.SL50"</span>, <span class="at">prior =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))</span>
-<span id="cb22-161"><a href="#cb22-161" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-162"><a href="#cb22-162" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-165"><a href="#cb22-165" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-166"><a href="#cb22-166" aria-hidden="true" tabindex="-1"></a>fit2 <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_tables"</span>, <span class="fu">update_flacc</span>(fit, <span class="at">fleets =</span> fl2, <span class="at">pars =</span> pp2, <span class="at">start =</span> <span class="st">"fit"</span>))</span>
-<span id="cb22-167"><a href="#cb22-167" aria-hidden="true" tabindex="-1"></a>p2 <span class="ot">&lt;-</span> <span class="fu">flacc_pars</span>(fit2)</span>
-<span id="cb22-168"><a href="#cb22-168" aria-hidden="true" tabindex="-1"></a>p2[p2<span class="sc">$</span>block <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"sel"</span>, <span class="st">"q"</span>), <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"value"</span>, <span class="st">"est"</span>, <span class="st">"se"</span>, <span class="st">"prior"</span>, <span class="st">"set"</span>)]</span>
-<span id="cb22-169"><a href="#cb22-169" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-170"><a href="#cb22-170" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-171"><a href="#cb22-171" aria-hidden="true" tabindex="-1"></a>The fitted table marks the rows you set (<span class="in">`*`</span>) and shows the priors, whichever way they were given. <span class="in">`fit2$args`</span></span>
-<span id="cb22-172"><a href="#cb22-172" aria-hidden="true" tabindex="-1"></a>keeps both tables, so <span class="in">`update_flacc(fit2, ...)`</span> starts from them.</span>
-<span id="cb22-173"><a href="#cb22-173" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-174"><a href="#cb22-174" aria-hidden="true" tabindex="-1"></a><span class="fu">## Starting when the length data start</span></span>
-<span id="cb22-175"><a href="#cb22-175" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-176"><a href="#cb22-176" aria-hidden="true" tabindex="-1"></a>Often the catch series is long but the length samples start much later. FLacc can start the model in the first year</span>
-<span id="cb22-177"><a href="#cb22-177" aria-hidden="true" tabindex="-1"></a>with length data and reconstruct the history before it with a **spin-up**: a few years, before the first data year,</span>
-<span id="cb22-178"><a href="#cb22-178" aria-hidden="true" tabindex="-1"></a>in which F follows a random walk from the unfished state to the F of the first data year. The number of years is set</span>
-<span id="cb22-179"><a href="#cb22-179" aria-hidden="true" tabindex="-1"></a>from the life history (enough for the age structure to reach the plus group, at most 20), and the spin-up catches are</span>
-<span id="cb22-180"><a href="#cb22-180" aria-hidden="true" tabindex="-1"></a>not fitted.</span>
-<span id="cb22-181"><a href="#cb22-181" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-182"><a href="#cb22-182" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_cut_years()`</span> cuts every data type to the years kept:</span>
-<span id="cb22-183"><a href="#cb22-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-186"><a href="#cb22-186" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-187"><a href="#cb22-187" aria-hidden="true" tabindex="-1"></a>dat01 <span class="ot">&lt;-</span> <span class="fu">flacc_cut_years</span>(dat, <span class="at">first =</span> <span class="dv">2001</span>)</span>
-<span id="cb22-188"><a href="#cb22-188" aria-hidden="true" tabindex="-1"></a><span class="fu">range</span>(dat01<span class="sc">$</span>years)</span>
-<span id="cb22-189"><a href="#cb22-189" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_spinup_n</span>(dat01)          <span class="co"># spin-up years for this life history</span></span>
-<span id="cb22-190"><a href="#cb22-190" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-191"><a href="#cb22-191" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-194"><a href="#cb22-194" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-195"><a href="#cb22-195" aria-hidden="true" tabindex="-1"></a>fit_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_spinup"</span>, <span class="fu">fit_flacc</span>(dat01, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">spinup =</span> <span class="cn">TRUE</span>)))</span>
-<span id="cb22-196"><a href="#cb22-196" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-156"><a href="#cb22-156" aria-hidden="true" tabindex="-1"></a><span class="fu">## Changing the model through the tables</span></span>
+<span id="cb22-157"><a href="#cb22-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-158"><a href="#cb22-158" aria-hidden="true" tabindex="-1"></a>A few typical changes, each a line or two. Down-weight the commercial CPUE series (they tend to track abundance</span>
+<span id="cb22-159"><a href="#cb22-159" aria-hidden="true" tabindex="-1"></a>less well than a survey) and let them share one catchability:</span>
+<span id="cb22-160"><a href="#cb22-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-163"><a href="#cb22-163" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-164"><a href="#cb22-164" aria-hidden="true" tabindex="-1"></a>fl2 <span class="ot">&lt;-</span> <span class="fu">fleet_set</span>(fl, <span class="st">"cpue_.*"</span>, <span class="at">lambda_index =</span> <span class="fl">0.5</span>, <span class="at">q_group =</span> <span class="st">"cpue"</span>)</span>
+<span id="cb22-165"><a href="#cb22-165" aria-hidden="true" tabindex="-1"></a>fl2[, <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"lambda_index"</span>, <span class="st">"q_group"</span>)]</span>
+<span id="cb22-166"><a href="#cb22-166" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-167"><a href="#cb22-167" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-168"><a href="#cb22-168" aria-hidden="true" tabindex="-1"></a>Fix the gillnet's peak selectivity at 37 cm and put a prior on the survey's L50:</span>
+<span id="cb22-169"><a href="#cb22-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-172"><a href="#cb22-172" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-173"><a href="#cb22-173" aria-hidden="true" tabindex="-1"></a>pp2 <span class="ot">&lt;-</span> <span class="fu">par_set</span>(pp, <span class="st">"sel.gillnet.mode"</span>, <span class="at">value =</span> <span class="dv">37</span>, <span class="at">est =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb22-174"><a href="#cb22-174" aria-hidden="true" tabindex="-1"></a>pp2 <span class="ot">&lt;-</span> <span class="fu">par_set</span>(pp2, <span class="st">"sel.survey.SL50"</span>, <span class="at">prior =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))</span>
+<span id="cb22-175"><a href="#cb22-175" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-176"><a href="#cb22-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-179"><a href="#cb22-179" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-180"><a href="#cb22-180" aria-hidden="true" tabindex="-1"></a>fit2 <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_tables"</span>, <span class="fu">update_flacc</span>(fit, <span class="at">fleets =</span> fl2, <span class="at">pars =</span> pp2, <span class="at">start =</span> <span class="st">"fit"</span>))</span>
+<span id="cb22-181"><a href="#cb22-181" aria-hidden="true" tabindex="-1"></a>p2 <span class="ot">&lt;-</span> <span class="fu">flacc_pars</span>(fit2)</span>
+<span id="cb22-182"><a href="#cb22-182" aria-hidden="true" tabindex="-1"></a>p2[p2<span class="sc">$</span>block <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"sel"</span>, <span class="st">"q"</span>), <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"value"</span>, <span class="st">"est"</span>, <span class="st">"se"</span>, <span class="st">"prior"</span>, <span class="st">"set"</span>)]</span>
+<span id="cb22-183"><a href="#cb22-183" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-184"><a href="#cb22-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-185"><a href="#cb22-185" aria-hidden="true" tabindex="-1"></a>The fitted table marks the rows you set (<span class="in">`*`</span>) and shows the priors, whichever way they were given. <span class="in">`fit2$args`</span></span>
+<span id="cb22-186"><a href="#cb22-186" aria-hidden="true" tabindex="-1"></a>keeps both tables, so <span class="in">`update_flacc(fit2, ...)`</span> starts from them.</span>
+<span id="cb22-187"><a href="#cb22-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-188"><a href="#cb22-188" aria-hidden="true" tabindex="-1"></a><span class="fu">## Starting when the length data start</span></span>
+<span id="cb22-189"><a href="#cb22-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-190"><a href="#cb22-190" aria-hidden="true" tabindex="-1"></a>Often the catch series is long but the length samples start much later. FLacc can start the model in the first year</span>
+<span id="cb22-191"><a href="#cb22-191" aria-hidden="true" tabindex="-1"></a>with length data and reconstruct the history before it with a **spin-up**: a few years, before the first data year,</span>
+<span id="cb22-192"><a href="#cb22-192" aria-hidden="true" tabindex="-1"></a>in which F follows a random walk from the unfished state to the F of the first data year. The number of years is set</span>
+<span id="cb22-193"><a href="#cb22-193" aria-hidden="true" tabindex="-1"></a>from the life history (enough for the age structure to reach the plus group, at most 20), and the spin-up catches are</span>
+<span id="cb22-194"><a href="#cb22-194" aria-hidden="true" tabindex="-1"></a>not fitted.</span>
+<span id="cb22-195"><a href="#cb22-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-196"><a href="#cb22-196" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_cut_years()`</span> cuts every data type to the years kept:</span>
 <span id="cb22-197"><a href="#cb22-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-198"><a href="#cb22-198" aria-hidden="true" tabindex="-1"></a>Without the spin-up, the model would assume the stock was unfished in 2001:</span>
-<span id="cb22-199"><a href="#cb22-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-202"><a href="#cb22-202" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-203"><a href="#cb22-203" aria-hidden="true" tabindex="-1"></a>fit_unf <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_2001_unfished"</span>, <span class="fu">fit_flacc</span>(dat01, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>)))</span>
+<span id="cb22-200"><a href="#cb22-200" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-201"><a href="#cb22-201" aria-hidden="true" tabindex="-1"></a>dat01 <span class="ot">&lt;-</span> <span class="fu">flacc_cut_years</span>(dat, <span class="at">first =</span> <span class="dv">2001</span>)</span>
+<span id="cb22-202"><a href="#cb22-202" aria-hidden="true" tabindex="-1"></a><span class="fu">range</span>(dat01<span class="sc">$</span>years)</span>
+<span id="cb22-203"><a href="#cb22-203" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_spinup_n</span>(dat01)          <span class="co"># spin-up years for this life history</span></span>
 <span id="cb22-204"><a href="#cb22-204" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb22-205"><a href="#cb22-205" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-206"><a href="#cb22-206" aria-hidden="true" tabindex="-1"></a><span class="fu">### Catch and lengths only</span></span>
-<span id="cb22-207"><a href="#cb22-207" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-208"><a href="#cb22-208" aria-hidden="true" tabindex="-1"></a>Without any abundance index (no survey and no CPUE), the information on stock size comes only from the catch and the</span>
-<span id="cb22-209"><a href="#cb22-209" aria-hidden="true" tabindex="-1"></a>shape of the length compositions:</span>
-<span id="cb22-210"><a href="#cb22-210" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-213"><a href="#cb22-213" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-214"><a href="#cb22-214" aria-hidden="true" tabindex="-1"></a>inp_cl <span class="ot">&lt;-</span> inp[<span class="fu">setdiff</span>(<span class="fu">names</span>(inp), <span class="fu">c</span>(<span class="st">"indices"</span>, <span class="st">"index.sel"</span>, <span class="st">"index.units"</span>, <span class="st">"index.time"</span>))]</span>
-<span id="cb22-215"><a href="#cb22-215" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>lfd <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>lfd[<span class="fu">c</span>(<span class="st">"traps"</span>, <span class="st">"gillnet"</span>, <span class="st">"linefish"</span>)]</span>
-<span id="cb22-216"><a href="#cb22-216" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>sel_fun <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>sel_fun[<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd)]; inp_cl<span class="sc">$</span>timing <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>timing[<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd)]</span>
-<span id="cb22-217"><a href="#cb22-217" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>ess <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>ess[<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd)]; inp_cl<span class="sc">$</span>surveys <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb22-218"><a href="#cb22-218" aria-hidden="true" tabindex="-1"></a>dat_cl <span class="ot">&lt;-</span> <span class="fu">do.call</span>(flacc_data, inp_cl)</span>
-<span id="cb22-219"><a href="#cb22-219" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_cl"</span>, <span class="fu">fit_flacc</span>(dat_cl, st))</span>
-<span id="cb22-220"><a href="#cb22-220" aria-hidden="true" tabindex="-1"></a>fit_cl_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_cl_spinup"</span>, <span class="fu">fit_flacc</span>(<span class="fu">flacc_cut_years</span>(dat_cl, <span class="at">first =</span> <span class="dv">2011</span>), <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">spinup =</span> <span class="cn">TRUE</span>)))</span>
-<span id="cb22-221"><a href="#cb22-221" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-222"><a href="#cb22-222" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-223"><a href="#cb22-223" aria-hidden="true" tabindex="-1"></a>The catch + length short series starts in 2011, when the first fleet lengths (linefish) start.</span>
+<span id="cb22-208"><a href="#cb22-208" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-209"><a href="#cb22-209" aria-hidden="true" tabindex="-1"></a>fit_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_spinup"</span>, <span class="fu">fit_flacc</span>(dat01, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">spinup =</span> <span class="cn">TRUE</span>)))</span>
+<span id="cb22-210"><a href="#cb22-210" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-211"><a href="#cb22-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-212"><a href="#cb22-212" aria-hidden="true" tabindex="-1"></a>Without the spin-up, the model would assume the stock was unfished in 2001:</span>
+<span id="cb22-213"><a href="#cb22-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-216"><a href="#cb22-216" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-217"><a href="#cb22-217" aria-hidden="true" tabindex="-1"></a>fit_unf <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_2001_unfished"</span>, <span class="fu">fit_flacc</span>(dat01, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>)))</span>
+<span id="cb22-218"><a href="#cb22-218" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-219"><a href="#cb22-219" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-220"><a href="#cb22-220" aria-hidden="true" tabindex="-1"></a><span class="fu">### Catch and lengths only</span></span>
+<span id="cb22-221"><a href="#cb22-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-222"><a href="#cb22-222" aria-hidden="true" tabindex="-1"></a>Without any abundance index (no survey and no CPUE), the information on stock size comes only from the catch and the</span>
+<span id="cb22-223"><a href="#cb22-223" aria-hidden="true" tabindex="-1"></a>shape of the length compositions:</span>
 <span id="cb22-224"><a href="#cb22-224" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-225"><a href="#cb22-225" aria-hidden="true" tabindex="-1"></a><span class="fu">### Comparison</span></span>
-<span id="cb22-226"><a href="#cb22-226" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-229"><a href="#cb22-229" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-230"><a href="#cb22-230" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
-<span id="cb22-231"><a href="#cb22-231" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">full series</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">2001 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_sp, <span class="st">`</span><span class="at">2001 unfished start</span><span class="st">`</span> <span class="ot">=</span> fit_unf,</span>
-<span id="cb22-232"><a href="#cb22-232" aria-hidden="true" tabindex="-1"></a>             <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl, <span class="st">`</span><span class="at">catch + length, 2011 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_cl_sp)</span>
-<span id="cb22-233"><a href="#cb22-233" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">do.call</span>(trj, fits), em<span class="sc">$</span>truth)</span>
-<span id="cb22-234"><a href="#cb22-234" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-235"><a href="#cb22-235" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-238"><a href="#cb22-238" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb22-239"><a href="#cb22-239" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(fits, em<span class="sc">$</span>truth)</span>
-<span id="cb22-240"><a href="#cb22-240" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb22-241"><a href="#cb22-241" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-242"><a href="#cb22-242" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>With the spin-up, the short series recovers the status of the full series; an unfished start in 2001 does not.</span>
-<span id="cb22-243"><a href="#cb22-243" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>Catch and lengths alone also get close here, but less reliably: across the 50 iterations the error spread</span>
-<span id="cb22-244"><a href="#cb22-244" aria-hidden="true" tabindex="-1"></a>  (q10-q90) was about −40% to +80% without an index against −13% to +42% with it.</span>
-<span id="cb22-245"><a href="#cb22-245" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The spin-up takes seconds: the model is the same, with a few extra years.</span>
-<span id="cb22-246"><a href="#cb22-246" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-247"><a href="#cb22-247" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb22-248"><a href="#cb22-248" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-249"><a href="#cb22-249" aria-hidden="true" tabindex="-1"></a>| Data | Start | Setting |</span>
-<span id="cb22-250"><a href="#cb22-250" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb22-251"><a href="#cb22-251" aria-hidden="true" tabindex="-1"></a>| catch, index, lengths | first catch year | default |</span>
-<span id="cb22-252"><a href="#cb22-252" aria-hidden="true" tabindex="-1"></a>| catch, index, lengths | first length year | <span class="in">`spinup = TRUE`</span> |</span>
-<span id="cb22-253"><a href="#cb22-253" aria-hidden="true" tabindex="-1"></a>| catch, lengths | first length year | <span class="in">`spinup = TRUE`</span>; precision drops without an index |</span>
-<span id="cb22-254"><a href="#cb22-254" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-255"><a href="#cb22-255" aria-hidden="true" tabindex="-1"></a>Next: a two-sex stock with age-length keys (<span class="co">[</span><span class="ot">snapper</span><span class="co">](snapper.qmd)</span>) and seasonal dynamics (<span class="co">[</span><span class="ot">rabbitfish</span><span class="co">](rabbitfish.qmd)</span>).</span>
+<span id="cb22-227"><a href="#cb22-227" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-228"><a href="#cb22-228" aria-hidden="true" tabindex="-1"></a>inp_cl <span class="ot">&lt;-</span> inp[<span class="fu">setdiff</span>(<span class="fu">names</span>(inp), <span class="fu">c</span>(<span class="st">"indices"</span>, <span class="st">"index.sel"</span>, <span class="st">"index.units"</span>, <span class="st">"index.time"</span>))]</span>
+<span id="cb22-229"><a href="#cb22-229" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>lfd <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>lfd[<span class="fu">c</span>(<span class="st">"traps"</span>, <span class="st">"gillnet"</span>, <span class="st">"linefish"</span>)]</span>
+<span id="cb22-230"><a href="#cb22-230" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>sel_fun <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>sel_fun[<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd)]; inp_cl<span class="sc">$</span>timing <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>timing[<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd)]</span>
+<span id="cb22-231"><a href="#cb22-231" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>ess <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>ess[<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd)]; inp_cl<span class="sc">$</span>surveys <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb22-232"><a href="#cb22-232" aria-hidden="true" tabindex="-1"></a>dat_cl <span class="ot">&lt;-</span> <span class="fu">do.call</span>(flacc_data, inp_cl)</span>
+<span id="cb22-233"><a href="#cb22-233" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_cl"</span>, <span class="fu">fit_flacc</span>(dat_cl, st))</span>
+<span id="cb22-234"><a href="#cb22-234" aria-hidden="true" tabindex="-1"></a>fit_cl_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"emperor_cl_spinup"</span>, <span class="fu">fit_flacc</span>(<span class="fu">flacc_cut_years</span>(dat_cl, <span class="at">first =</span> <span class="dv">2011</span>), <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">spinup =</span> <span class="cn">TRUE</span>)))</span>
+<span id="cb22-235"><a href="#cb22-235" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-236"><a href="#cb22-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-237"><a href="#cb22-237" aria-hidden="true" tabindex="-1"></a>The catch + length short series starts in 2011, when the first fleet lengths (linefish) start.</span>
+<span id="cb22-238"><a href="#cb22-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-239"><a href="#cb22-239" aria-hidden="true" tabindex="-1"></a><span class="fu">### Comparison</span></span>
+<span id="cb22-240"><a href="#cb22-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-243"><a href="#cb22-243" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-244"><a href="#cb22-244" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb22-245"><a href="#cb22-245" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">full series</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">2001 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_sp, <span class="st">`</span><span class="at">2001 unfished start</span><span class="st">`</span> <span class="ot">=</span> fit_unf,</span>
+<span id="cb22-246"><a href="#cb22-246" aria-hidden="true" tabindex="-1"></a>             <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl, <span class="st">`</span><span class="at">catch + length, 2011 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_cl_sp)</span>
+<span id="cb22-247"><a href="#cb22-247" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">do.call</span>(trj, fits), em<span class="sc">$</span>truth)</span>
+<span id="cb22-248"><a href="#cb22-248" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-249"><a href="#cb22-249" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-252"><a href="#cb22-252" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb22-253"><a href="#cb22-253" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(fits, em<span class="sc">$</span>truth)</span>
+<span id="cb22-254"><a href="#cb22-254" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb22-255"><a href="#cb22-255" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-256"><a href="#cb22-256" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>With the spin-up, the short series recovers the status of the full series; an unfished start in 2001 does not.</span>
+<span id="cb22-257"><a href="#cb22-257" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>Catch and lengths alone also get close here, but less reliably: across the 50 iterations the error spread</span>
+<span id="cb22-258"><a href="#cb22-258" aria-hidden="true" tabindex="-1"></a>  (q10-q90) was about −40% to +80% without an index against −13% to +42% with it.</span>
+<span id="cb22-259"><a href="#cb22-259" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The spin-up takes seconds: the model is the same, with a few extra years.</span>
+<span id="cb22-260"><a href="#cb22-260" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-261"><a href="#cb22-261" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb22-262"><a href="#cb22-262" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-263"><a href="#cb22-263" aria-hidden="true" tabindex="-1"></a>| Data | Start | Setting |</span>
+<span id="cb22-264"><a href="#cb22-264" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb22-265"><a href="#cb22-265" aria-hidden="true" tabindex="-1"></a>| catch, index, lengths | first catch year | default |</span>
+<span id="cb22-266"><a href="#cb22-266" aria-hidden="true" tabindex="-1"></a>| catch, index, lengths | first length year | <span class="in">`spinup = TRUE`</span> |</span>
+<span id="cb22-267"><a href="#cb22-267" aria-hidden="true" tabindex="-1"></a>| catch, lengths | first length year | <span class="in">`spinup = TRUE`</span>; precision drops without an index |</span>
+<span id="cb22-268"><a href="#cb22-268" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-269"><a href="#cb22-269" aria-hidden="true" tabindex="-1"></a>Next: a two-sex stock with age-length keys (<span class="co">[</span><span class="ot">snapper</span><span class="co">](snapper.qmd)</span>) and seasonal dynamics (<span class="co">[</span><span class="ot">rabbitfish</span><span class="co">](rabbitfish.qmd)</span>).</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

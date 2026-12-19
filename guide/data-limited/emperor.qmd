@@ -57,6 +57,20 @@ st <- list(ngtg = 1)
 flacc_spec(dat, st)
 ```
 
+Everything else is a default, so the first model is this one line. The defaults that matter here:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ngtg` | 13 (set to 1 here) | growth-type groups within each cohort |
+| `init` | `"unfished"` | the stock is unfished in the first year (see the spin-up below for series that start fished) |
+| `rec_devs` | `"penalised"` | annual recruitment deviations, penalised with `sigR` from the life history |
+| `est_h` | `FALSE` | steepness fixed at the life-history value |
+| `obs_model` | `"mn"` | multinomial length compositions with the sample sizes given (`ess` caps them) |
+| `F_method` | `"auto"` | F as parameters for fleets with precise catches, the hybrid method otherwise |
+| `catch.sd` | 0.05 | SD of log catch |
+
+`flacc_settings()` lists all settings with their defaults.
+
 Choices that are made once per fleet, gear or index are in the **fleet table**:
 
 ```{r}

@@ -286,21 +286,31 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  cpue_gillnet              x     .        .        </span></span>
 <span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  cpue_linefish             x     .        .</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_data_flacc</span>(dat)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="rabbitfish_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
 </section>
 <section id="the-seasonal-model" class="level2">
 <h2 class="anchored" data-anchor-id="the-seasonal-model">The seasonal model</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_full"</span>, <span class="fu">fit_flacc</span>(dat, st))</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">convergence =</span> fit<span class="sc">$</span>opt<span class="sc">$</span>convergence, <span class="at">max_gradient =</span> <span class="fu">signif</span>(fit<span class="sc">$</span>maxgrad, <span class="dv">2</span>), <span class="at">seconds =</span> <span class="fu">round</span>(fit<span class="sc">$</span>wall, <span class="dv">1</span>))</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  convergence max_gradient      seconds </span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       0.0000       0.0002       6.4000</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_full"</span>, <span class="fu">fit_flacc</span>(dat, st))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">convergence =</span> fit<span class="sc">$</span>opt<span class="sc">$</span>convergence, <span class="at">max_gradient =</span> <span class="fu">signif</span>(fit<span class="sc">$</span>maxgrad, <span class="dv">2</span>), <span class="at">seconds =</span> <span class="fu">round</span>(fit<span class="sc">$</span>wall, <span class="dv">1</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  convergence max_gradient      seconds </span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       0.0000       0.0002       6.4000</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="rabbitfish_files/figure-html/unnamed-chunk-5-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+<p><img src="rabbitfish_files/figure-html/unnamed-chunk-6-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
 </figure>
 </div>
 </div>
@@ -310,34 +320,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="starting-in-2001-with-a-spin-up-and-catch-and-lengths-only" class="level2">
 <h2 class="anchored" data-anchor-id="starting-in-2001-with-a-spin-up-and-catch-and-lengths-only">Starting in 2001 with a spin-up, and catch and lengths only</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>cut <span class="ot">&lt;-</span> <span class="fu">flacc_cut_years</span>(dat, <span class="at">first =</span> <span class="dv">2001</span>, <span class="at">settings =</span> st)   <span class="co"># with settings: list(data, settings)</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>fit_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_spinup"</span>, <span class="fu">fit_flacc</span>(cut<span class="sc">$</span>data, <span class="fu">c</span>(cut<span class="sc">$</span>settings, <span class="fu">list</span>(<span class="at">spinup =</span> <span class="cn">TRUE</span>))))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>cut <span class="ot">&lt;-</span> <span class="fu">flacc_cut_years</span>(dat, <span class="at">first =</span> <span class="dv">2001</span>, <span class="at">settings =</span> st)   <span class="co"># with settings: list(data, settings)</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>fit_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_spinup"</span>, <span class="fu">fit_flacc</span>(cut<span class="sc">$</span>data, <span class="fu">c</span>(cut<span class="sc">$</span>settings, <span class="fu">list</span>(<span class="at">spinup =</span> <span class="cn">TRUE</span>))))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>inp_cl <span class="ot">&lt;-</span> inp[<span class="fu">setdiff</span>(<span class="fu">names</span>(inp), <span class="fu">c</span>(<span class="st">"indices"</span>, <span class="st">"index.sel"</span>, <span class="st">"index.units"</span>, <span class="st">"index.time"</span>))]</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>g <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd), <span class="st">"survey"</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>lfd <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>lfd[g]; inp_cl<span class="sc">$</span>sel_fun <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>sel_fun[g]; inp_cl<span class="sc">$</span>timing <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>timing[g]</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>ess <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>ess[g]; inp_cl<span class="sc">$</span>surveys <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(inp_cl<span class="sc">$</span>surveys, <span class="st">"survey"</span>)</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_cl"</span>, <span class="fu">fit_flacc</span>(<span class="fu">do.call</span>(flacc_data, inp_cl), st))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>inp_cl <span class="ot">&lt;-</span> inp[<span class="fu">setdiff</span>(<span class="fu">names</span>(inp), <span class="fu">c</span>(<span class="st">"indices"</span>, <span class="st">"index.sel"</span>, <span class="st">"index.units"</span>, <span class="st">"index.time"</span>))]</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>g <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd), <span class="st">"survey"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>lfd <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>lfd[g]; inp_cl<span class="sc">$</span>sel_fun <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>sel_fun[g]; inp_cl<span class="sc">$</span>timing <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>timing[g]</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>ess <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>ess[g]; inp_cl<span class="sc">$</span>surveys <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(inp_cl<span class="sc">$</span>surveys, <span class="st">"survey"</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_cl"</span>, <span class="fu">fit_flacc</span>(<span class="fu">do.call</span>(flacc_data, inp_cl), st))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">full series</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">2001 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_sp, <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl)</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">do.call</span>(trj, fits), rb<span class="sc">$</span>truth)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">full series</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">2001 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_sp, <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">do.call</span>(trj, fits), rb<span class="sc">$</span>truth)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="rabbitfish_files/figure-html/unnamed-chunk-8-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+<p><img src="rabbitfish_files/figure-html/unnamed-chunk-9-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
 </figure>
 </div>
 </div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(fits, rb<span class="sc">$</span>truth)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;             model     years SSB/SSB0 truth  error max gradient seconds</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;            &lt;char&gt;    &lt;char&gt;    &lt;num&gt; &lt;num&gt; &lt;char&gt;        &lt;num&gt;   &lt;num&gt;</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    full series 1971-2025    0.498 0.544    -9%      2.0e-04     6.4</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: 2001 + spin-up 1996-2025    0.526 0.544    -3%      8.9e-06     3.9</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3: catch + length 1971-2025    0.475 0.544   -13%      2.8e-04     5.5</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(fits, rb<span class="sc">$</span>truth)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;             model     years SSB/SSB0 truth  error max gradient seconds</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;            &lt;char&gt;    &lt;char&gt;    &lt;num&gt; &lt;num&gt; &lt;char&gt;        &lt;num&gt;   &lt;num&gt;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    full series 1971-2025    0.498 0.544    -9%      2.0e-04     6.4</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: 2001 + spin-up 1996-2025    0.526 0.544    -3%      8.9e-06     3.9</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3: catch + length 1971-2025    0.475 0.544   -13%      2.8e-04     5.5</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="notes" class="level2">
@@ -831,93 +841,98 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
   <div class="nav-page nav-page-next">
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="sourceCode" id="cb9" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Rabbitfish: seasonal dynamics"</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "A fast-growing species with length samples by quarter"</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"_common.R"</span>)</span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>Rabbitfish (*Siganus sutor*) grow fast and recruit within the year, so annual length compositions blur the modes that</span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>carry the growth and mortality signal. FLacc can run the dynamics by season: growth, mortality and fishing within the</span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>year, with the length samples of each quarter predicted at the quarter's mid point.</span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; One iteration (10 of 50) of the FLOSS reef OM with growth-type groups; fleet lengths are sampled by quarter. In the</span></span>
-<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; 50-iteration design the seasonal model with catch, index and lengths was unbiased (median error −3% with a spin-up</span></span>
-<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; from 2001).</span></span>
-<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data by quarter</span></span>
-<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>rb <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/rabbitfish.rds"</span>)</span>
-<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> rb<span class="sc">$</span>inputs</span>
-<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp<span class="sc">$</span>lfd)                  <span class="co"># one gear per fleet and quarter: traps, traps_q2, ..., survey</span></span>
-<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="fu">unlist</span>(inp<span class="sc">$</span>timing)[<span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>]         <span class="co"># quarter mid points</span></span>
-<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>rb<span class="sc">$</span>settings<span class="sc">$</span>nseason</span>
-<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(<span class="fu">unlist</span>(rb<span class="sc">$</span>settings<span class="sc">$</span>comp_fleet), <span class="dv">3</span>)   <span class="co"># quarterly samples are predicted through their fleet</span></span>
-<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>Each fleet's lengths are split into four gears, one per quarter, each sampled at the quarter's mid point.</span>
-<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a><span class="in">`comp_fleet`</span> links the quarter gears to their fleet: they share the fleet's selectivity and F, so only the timing</span>
-<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>differs.</span>
-<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">do.call</span>(flacc_data, inp)</span>
-<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">c</span>(rb<span class="sc">$</span>settings, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>))</span>
-<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">flacc_fleets</span>(dat, st)</span>
-<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>fl[, <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"catch"</span>, <span class="st">"comps"</span>, <span class="st">"index"</span>, <span class="st">"sel"</span>, <span class="st">"F_method"</span>)]</span>
-<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a><span class="fu">## The seasonal model</span></span>
-<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_full"</span>, <span class="fu">fit_flacc</span>(dat, st))</span>
-<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">convergence =</span> fit<span class="sc">$</span>opt<span class="sc">$</span>convergence, <span class="at">max_gradient =</span> <span class="fu">signif</span>(fit<span class="sc">$</span>maxgrad, <span class="dv">2</span>), <span class="at">seconds =</span> <span class="fu">round</span>(fit<span class="sc">$</span>wall, <span class="dv">1</span>))</span>
-<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-58"><a href="#cb9-58" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-59"><a href="#cb9-59" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
-<span id="cb9-60"><a href="#cb9-60" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span>
-<span id="cb9-61"><a href="#cb9-61" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-62"><a href="#cb9-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-63"><a href="#cb9-63" aria-hidden="true" tabindex="-1"></a>The mean lengths of the quarterly samples rise and fall within the year as the cohort grows and recruits enter; the</span>
-<span id="cb9-64"><a href="#cb9-64" aria-hidden="true" tabindex="-1"></a>seasonal model follows that pattern, which an annual model cannot.</span>
-<span id="cb9-65"><a href="#cb9-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-66"><a href="#cb9-66" aria-hidden="true" tabindex="-1"></a><span class="fu">## Starting in 2001 with a spin-up, and catch and lengths only</span></span>
-<span id="cb9-67"><a href="#cb9-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-70"><a href="#cb9-70" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-71"><a href="#cb9-71" aria-hidden="true" tabindex="-1"></a>cut <span class="ot">&lt;-</span> <span class="fu">flacc_cut_years</span>(dat, <span class="at">first =</span> <span class="dv">2001</span>, <span class="at">settings =</span> st)   <span class="co"># with settings: list(data, settings)</span></span>
-<span id="cb9-72"><a href="#cb9-72" aria-hidden="true" tabindex="-1"></a>fit_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_spinup"</span>, <span class="fu">fit_flacc</span>(cut<span class="sc">$</span>data, <span class="fu">c</span>(cut<span class="sc">$</span>settings, <span class="fu">list</span>(<span class="at">spinup =</span> <span class="cn">TRUE</span>))))</span>
-<span id="cb9-73"><a href="#cb9-73" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-74"><a href="#cb9-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-77"><a href="#cb9-77" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-78"><a href="#cb9-78" aria-hidden="true" tabindex="-1"></a>inp_cl <span class="ot">&lt;-</span> inp[<span class="fu">setdiff</span>(<span class="fu">names</span>(inp), <span class="fu">c</span>(<span class="st">"indices"</span>, <span class="st">"index.sel"</span>, <span class="st">"index.units"</span>, <span class="st">"index.time"</span>))]</span>
-<span id="cb9-79"><a href="#cb9-79" aria-hidden="true" tabindex="-1"></a>g <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd), <span class="st">"survey"</span>)</span>
-<span id="cb9-80"><a href="#cb9-80" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>lfd <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>lfd[g]; inp_cl<span class="sc">$</span>sel_fun <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>sel_fun[g]; inp_cl<span class="sc">$</span>timing <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>timing[g]</span>
-<span id="cb9-81"><a href="#cb9-81" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>ess <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>ess[g]; inp_cl<span class="sc">$</span>surveys <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(inp_cl<span class="sc">$</span>surveys, <span class="st">"survey"</span>)</span>
-<span id="cb9-82"><a href="#cb9-82" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_cl"</span>, <span class="fu">fit_flacc</span>(<span class="fu">do.call</span>(flacc_data, inp_cl), st))</span>
-<span id="cb9-83"><a href="#cb9-83" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-84"><a href="#cb9-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-87"><a href="#cb9-87" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-88"><a href="#cb9-88" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
-<span id="cb9-89"><a href="#cb9-89" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">full series</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">2001 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_sp, <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl)</span>
-<span id="cb9-90"><a href="#cb9-90" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">do.call</span>(trj, fits), rb<span class="sc">$</span>truth)</span>
-<span id="cb9-91"><a href="#cb9-91" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-92"><a href="#cb9-92" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-95"><a href="#cb9-95" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb9-96"><a href="#cb9-96" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(fits, rb<span class="sc">$</span>truth)</span>
-<span id="cb9-97"><a href="#cb9-97" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb9-98"><a href="#cb9-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-99"><a href="#cb9-99" aria-hidden="true" tabindex="-1"></a><span class="fu">## Notes</span></span>
-<span id="cb9-100"><a href="#cb9-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-101"><a href="#cb9-101" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span><span class="in">`nseason = 4`</span> switches on the seasonal dynamics; the catch can be given by year (split by season with <span class="in">`season_F`</span>,</span>
-<span id="cb9-102"><a href="#cb9-102" aria-hidden="true" tabindex="-1"></a>  equal shares by default) or by season (<span class="in">`C_season`</span>).</span>
-<span id="cb9-103"><a href="#cb9-103" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The spin-up works for seasonal models as for annual ones: F by season in the spin-up years follows the season</span>
-<span id="cb9-104"><a href="#cb9-104" aria-hidden="true" tabindex="-1"></a>  shares of the first data years.</span>
-<span id="cb9-105"><a href="#cb9-105" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>Seasonal fits take a few times longer than annual ones, still seconds.</span>
+<div class="sourceCode" id="cb10" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Rabbitfish: seasonal dynamics"</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "A fast-growing species with length samples by quarter"</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"_common.R"</span>)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>Rabbitfish (*Siganus sutor*) grow fast and recruit within the year, so annual length compositions blur the modes that</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>carry the growth and mortality signal. FLacc can run the dynamics by season: growth, mortality and fishing within the</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>year, with the length samples of each quarter predicted at the quarter's mid point.</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; One iteration (10 of 50) of the FLOSS reef OM with growth-type groups; fleet lengths are sampled by quarter. In the</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; 50-iteration design the seasonal model with catch, index and lengths was unbiased (median error −3% with a spin-up</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="at">&gt; from 2001).</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data by quarter</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>rb <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/rabbitfish.rds"</span>)</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> rb<span class="sc">$</span>inputs</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp<span class="sc">$</span>lfd)                  <span class="co"># one gear per fleet and quarter: traps, traps_q2, ..., survey</span></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a><span class="fu">unlist</span>(inp<span class="sc">$</span>timing)[<span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>]         <span class="co"># quarter mid points</span></span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>rb<span class="sc">$</span>settings<span class="sc">$</span>nseason</span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(<span class="fu">unlist</span>(rb<span class="sc">$</span>settings<span class="sc">$</span>comp_fleet), <span class="dv">3</span>)   <span class="co"># quarterly samples are predicted through their fleet</span></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a>Each fleet's lengths are split into four gears, one per quarter, each sampled at the quarter's mid point.</span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a><span class="in">`comp_fleet`</span> links the quarter gears to their fleet: they share the fleet's selectivity and F, so only the timing</span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a>differs.</span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">do.call</span>(flacc_data, inp)</span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">c</span>(rb<span class="sc">$</span>settings, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>))</span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>fl <span class="ot">&lt;-</span> <span class="fu">flacc_fleets</span>(dat, st)</span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a>fl[, <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"catch"</span>, <span class="st">"comps"</span>, <span class="st">"index"</span>, <span class="st">"sel"</span>, <span class="st">"F_method"</span>)]</span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_data_flacc</span>(dat)</span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a><span class="fu">## The seasonal model</span></span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-58"><a href="#cb10-58" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-59"><a href="#cb10-59" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_full"</span>, <span class="fu">fit_flacc</span>(dat, st))</span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">convergence =</span> fit<span class="sc">$</span>opt<span class="sc">$</span>convergence, <span class="at">max_gradient =</span> <span class="fu">signif</span>(fit<span class="sc">$</span>maxgrad, <span class="dv">2</span>), <span class="at">seconds =</span> <span class="fu">round</span>(fit<span class="sc">$</span>wall, <span class="dv">1</span>))</span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a>The mean lengths of the quarterly samples rise and fall within the year as the cohort grows and recruits enter; the</span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a>seasonal model follows that pattern, which an annual model cannot.</span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a><span class="fu">## Starting in 2001 with a spin-up, and catch and lengths only</span></span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-77"><a href="#cb10-77" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-78"><a href="#cb10-78" aria-hidden="true" tabindex="-1"></a>cut <span class="ot">&lt;-</span> <span class="fu">flacc_cut_years</span>(dat, <span class="at">first =</span> <span class="dv">2001</span>, <span class="at">settings =</span> st)   <span class="co"># with settings: list(data, settings)</span></span>
+<span id="cb10-79"><a href="#cb10-79" aria-hidden="true" tabindex="-1"></a>fit_sp <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_spinup"</span>, <span class="fu">fit_flacc</span>(cut<span class="sc">$</span>data, <span class="fu">c</span>(cut<span class="sc">$</span>settings, <span class="fu">list</span>(<span class="at">spinup =</span> <span class="cn">TRUE</span>))))</span>
+<span id="cb10-80"><a href="#cb10-80" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-81"><a href="#cb10-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-84"><a href="#cb10-84" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-85"><a href="#cb10-85" aria-hidden="true" tabindex="-1"></a>inp_cl <span class="ot">&lt;-</span> inp[<span class="fu">setdiff</span>(<span class="fu">names</span>(inp), <span class="fu">c</span>(<span class="st">"indices"</span>, <span class="st">"index.sel"</span>, <span class="st">"index.units"</span>, <span class="st">"index.time"</span>))]</span>
+<span id="cb10-86"><a href="#cb10-86" aria-hidden="true" tabindex="-1"></a>g <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(inp_cl<span class="sc">$</span>lfd), <span class="st">"survey"</span>)</span>
+<span id="cb10-87"><a href="#cb10-87" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>lfd <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>lfd[g]; inp_cl<span class="sc">$</span>sel_fun <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>sel_fun[g]; inp_cl<span class="sc">$</span>timing <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>timing[g]</span>
+<span id="cb10-88"><a href="#cb10-88" aria-hidden="true" tabindex="-1"></a>inp_cl<span class="sc">$</span>ess <span class="ot">&lt;-</span> inp_cl<span class="sc">$</span>ess[g]; inp_cl<span class="sc">$</span>surveys <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(inp_cl<span class="sc">$</span>surveys, <span class="st">"survey"</span>)</span>
+<span id="cb10-89"><a href="#cb10-89" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">keep</span>(<span class="st">"rabbitfish_cl"</span>, <span class="fu">fit_flacc</span>(<span class="fu">do.call</span>(flacc_data, inp_cl), st))</span>
+<span id="cb10-90"><a href="#cb10-90" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-91"><a href="#cb10-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-94"><a href="#cb10-94" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-95"><a href="#cb10-95" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb10-96"><a href="#cb10-96" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">full series</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">2001 + spin-up</span><span class="st">`</span> <span class="ot">=</span> fit_sp, <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl)</span>
+<span id="cb10-97"><a href="#cb10-97" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vs_truth</span>(<span class="fu">do.call</span>(trj, fits), rb<span class="sc">$</span>truth)</span>
+<span id="cb10-98"><a href="#cb10-98" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-99"><a href="#cb10-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-102"><a href="#cb10-102" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb10-103"><a href="#cb10-103" aria-hidden="true" tabindex="-1"></a><span class="fu">fit_table</span>(fits, rb<span class="sc">$</span>truth)</span>
+<span id="cb10-104"><a href="#cb10-104" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-105"><a href="#cb10-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-106"><a href="#cb10-106" aria-hidden="true" tabindex="-1"></a><span class="fu">## Notes</span></span>
+<span id="cb10-107"><a href="#cb10-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-108"><a href="#cb10-108" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span><span class="in">`nseason = 4`</span> switches on the seasonal dynamics; the catch can be given by year (split by season with <span class="in">`season_F`</span>,</span>
+<span id="cb10-109"><a href="#cb10-109" aria-hidden="true" tabindex="-1"></a>  equal shares by default) or by season (<span class="in">`C_season`</span>).</span>
+<span id="cb10-110"><a href="#cb10-110" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The spin-up works for seasonal models as for annual ones: F by season in the spin-up years follows the season</span>
+<span id="cb10-111"><a href="#cb10-111" aria-hidden="true" tabindex="-1"></a>  shares of the first data years.</span>
+<span id="cb10-112"><a href="#cb10-112" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>Seasonal fits take a few times longer than annual ones, still seconds.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

@@ -86,6 +86,30 @@ and the recruitment deviations as start values. The notes list what it took from
 inp <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", comp_error = "dm")
 ```
 
+## The data
+
+The converted data are a `flacc_data` object: catch by fleet, indices, compositions by gear, biology. Always look
+at them before fitting: which years each source covers, and whether anything looks odd.
+
+```{r}
+inp$data
+```
+
+```{r}
+#| fig-height: 7
+plot_data_flacc(inp$data)
+```
+
+## The settings
+
+The converter chose the model-wide settings from the SS3 run. `flacc_spec()` lists the parameter blocks that will be
+estimated, and the fleet table shows the choices per fleet, gear and index:
+
+```{r}
+flacc_spec(inp$data, inp$settings)
+flacc_fleets(inp$data, inp$settings)
+```
+
 
 ## Step 1: the SS3 approximation
 

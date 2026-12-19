@@ -93,7 +93,10 @@ flacc_ss3d <- function(x) {
 #' @name plot_data_flacc
 #' @export
 plot_data_flacc <- function(x, ...) {
-  o <- flacc_ss3d(x); ss3diags2::ss3plot_data(catch = o$catch, indices = o$indices, lencomp = o$lencomp, ...)
+  o <- flacc_ss3d(x)
+  some <- function(q) if (length(q)) q else NULL       # empty sets (e.g. no length data) are left out
+  ss3diags2::ss3plot_data(catch = some(o$catch), indices = some(o$indices), lencomp = some(o$lencomp),
+                          agecomp = some(o$agecomp), ...)
 }
 
 #' @rdname plot_data_flacc

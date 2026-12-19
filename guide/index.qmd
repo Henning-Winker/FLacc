@@ -24,7 +24,7 @@ The tabs go from fewer data to more structure:
 |---|---|---|
 | [Data-limited](data-limited/index.qmd) | emperor, snapper, rabbitfish (simulated, with the truth known) | data, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons |
 | [Age-based](age-based/index.qmd) | North Sea sole, Baltic herring, Pacific hake | age compositions, weights at age, comparison with the assessment of record |
-| [Integrated (SS3)](integrated/index.qmd) | Pandalus, blackspot seabream | converting an SS3 run, reproducing it, then refitting |
+| [Integrated (SS3)](integrated/index.qmd) | Pandalus, black-bellied anglerfish | converting an SS3 run, reproducing it, then refitting |
 | [Reference](reference/index.qmd) | | settings, the fleet and parameter tables, functions by task |
 
 Each page runs top to bottom in R. Fits are stored the first time they run (in `guide/fits/`), so the pages render

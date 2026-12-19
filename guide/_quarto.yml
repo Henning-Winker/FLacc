@@ -69,7 +69,7 @@ website:
       contents:
         - integrated/index.qmd
         - integrated/pandalus.qmd
-        - integrated/seabream.qmd
+        - integrated/anglerfish.qmd
     - id: reference
       title: "Reference"
       contents:

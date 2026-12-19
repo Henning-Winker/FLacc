@@ -38,6 +38,11 @@ fl <- flacc_fleets(dat, st)
 fl[, c("name", "catch", "comps", "index", "sel", "F_method")]
 ```
 
+```{r}
+#| fig-height: 6
+plot_data_flacc(dat)
+```
+
 ## The seasonal model
 
 ```{r}
