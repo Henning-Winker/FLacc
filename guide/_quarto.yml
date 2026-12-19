@@ -38,7 +38,9 @@ website:
     left:
       - text: "Start"
         href: index.qmd
-      - text: "Data-limited"
+      - text: "Reading data"
+        href: data.qmd
+      - text: "Data-limited to moderate"
         href: data-limited/index.qmd
       - text: "Age-based"
         href: age-based/index.qmd
@@ -51,7 +53,7 @@ website:
         href: https://github.com/henning-winker/flacc
   sidebar:
     - id: data-limited
-      title: "Data-limited"
+      title: "Data-limited to moderate"
       contents:
         - data-limited/index.qmd
         - data-limited/emperor.qmd
