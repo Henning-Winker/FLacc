@@ -3,7 +3,7 @@
 # FLOSS reef example: Lutjanus bohar, reef_3fleets (traps dome, gillnet normal, linefish logistic),
 # reef_oem() sampling; with or without growth-type groups (build_om(gtg = gtg_settings())).
 # FLOSS samples fleet lengths by season (pooled -> "continuous"), the survey at its timing (0),
-# CPUE = vulnerable biomass at mid-year, survey index = numbers at the survey timing.
+# CPUE = vulnerable biomass at mid-year, survey index = biomass (numbers x stock weight) at the survey timing.
 
 floss_flacc_data <- function(sim, i = 1, ess = NULL, at_age = FALSE, surveys = TRUE) {
   d <- sim$data; om <- sim$oms[[1]]; sp <- om$species; lh <- sp$lh
@@ -41,7 +41,7 @@ floss_flacc_data <- function(sim, i = 1, ess = NULL, at_age = FALSE, surveys = T
              sel_fun = sel_fun, surveys = intersect("survey", names(lfd)),
              timing = c(stats::setNames(rep(list("continuous"), length(fl)), fl), survey = oem$survey$timing %||% 0),
              index.sel = index.sel,
-             index.units = c(stats::setNames(rep("biomass", length(idx) - 1), names(idx)[names(idx) != "survey"]), survey = "numbers"),
+             index.units = c(stats::setNames(rep("biomass", length(idx) - 1), names(idx)[names(idx) != "survey"]), survey = "biomass"),   # FLOSS sample_survey(): numbers at the survey timing x stock weight
              index.time = c(stats::setNames(rep(0.5, length(idx) - 1), names(idx)[names(idx) != "survey"]), survey = oem$survey$timing %||% 0),
              ess = ess)
 }

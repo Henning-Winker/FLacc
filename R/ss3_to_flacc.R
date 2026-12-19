@@ -33,7 +33,8 @@
 #' @param dir folder with the SS3 input files (or a list from `r4ss::SS_read()`).
 #' @param ess cap on input sample sizes of compositions (default none: SS3's `Nsamp`).
 #' @param verbose print the notes.
-#' @return a list of class `flacc_ss3`: `data` ([flacc_data()]), `settings` (for
+#' @return a list of class `flacc_ss3`: `data` ([flacc_data()]), `fleets` (the fleet table, [flacc_fleets()];
+#'   `flacc_pars(x)` gives the parameter table), `settings` (for
 #'   [flacc_settings()]), `sel_fixed`, `forecast` (SS3 forecast and benchmark settings), `notes`,
 #'   and the FLR inputs (`catch`, `lfd`, `indices`, `lhpar`).
 #' @export
@@ -54,7 +55,11 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   if (any(ftype == 2)) note("bycatch fleets treated as fishing fleets")
   if (any(ftype == 4)) note("predator fleets ignored")
   # catch
-  ct <- dat$catch; init_catch <- ct[ct$year == -999 & ct$catch > 0, ]
+  # equilibrium catch: SS-DL writes 1e-20 with init_F fixed at 1e-20 for an unfished start, so a token catch with no
+  # estimated initial F counts as none
+  ct <- dat$catch; init_catch <- ct[ct$year == -999 & ct$catch > 1e-8, ]
+  ifp <- ctl$init_F
+  if (nrow(init_catch) && !is.null(ifp) && all(ifp$PHASE < 0 & ifp$INIT < 1e-8)) init_catch <- init_catch[0, ]
   if (nrow(init_catch)) note("initial equilibrium catch > 0: fitted with init = 'F' (equilibrium at an estimated initial F)")
   ct <- ct[ct$year %in% years & ct$fleet %in% fish, ]
   catch <- FLCore::FLQuants(stats::setNames(lapply(fish, function(f) {
@@ -151,7 +156,7 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
   # indices
   cp <- dat$CPUE; ci <- dat$CPUEinfo; indices <- list(); index.sel <- c(); index.units <- c(); index.time <- c()
   sdi_est <- c()
-  if (!is.null(cp) && nrow(cp)) {
+  if (!is.null(cp) && nrow(cp) && ncol(cp) >= 5) {     # (r4ss returns the CPUEinfo table when there are no index data)
     names(cp)[1:5] <- c("year", "month", "fleet", "obs", "se")
     cp <- cp[cp$year %in% years & cp$fleet > 0, ]
     qo <- ctl$Q_options; qp <- ctl$Q_parms
@@ -340,7 +345,8 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
                      ess = ess, years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
                      age_bins = if (!is.null(ac) && nrow(ac)) abin else NULL)
   if (verbose && length(notes)) { cat("ss3_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
-  structure(list(data = data, settings = st, sel_fixed = if (length(sel_fixed)) sel_fixed else NULL,
+  structure(list(data = data, settings = st, fleets = tryCatch(flacc_fleets(data, st), error = function(e) NULL),
+                 sel_fixed = if (length(sel_fixed)) sel_fixed else NULL,
                  sel_init = if (length(sel_init)) sel_init else NULL,
                  forecast = forecast, notes = unique(notes), catch = catch, lfd = lfdq, indices = indices,
                  lhpar = lhpar, start = x$start),

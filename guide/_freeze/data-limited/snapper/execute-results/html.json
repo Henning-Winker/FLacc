@@ -1,0 +1,15 @@
+{
+  "hash": "d2eb9162133868a905a44a1a925d9011",
+  "result": {
+    "engine": "knitr",
+    "markdown": "---\ntitle: \"Snapper: two sexes and age-length keys\"\nsubtitle: \"In preparation\"\n---\n\n\n\n\n::: {.callout-note}\nThis page is being prepared. It will fit a two-sex reef snapper (*Lutjanus bohar*) with sexual growth dimorphism\n(males reach about 70% of the female asymptotic length), unsexed trap and gillnet lengths, sexed linefish and survey\nlengths, and age-length samples from the linefish catch, and compare:\n\n* the two-sex model with and without the age-length samples,\n* a pooled one-sex model with female growth (the usual practice),\n* the full series and a catch + length series.\n\nThe simulation behind it is being checked: its catch, index and length samples must be consistent with its own\ndynamics before the comparison with the truth means anything.\n:::\n\nMeanwhile, the settings for a two-sex model in FLacc are only in the life history: give `lhpar` as a list by sex,\n\n\n\n\n::: {.cell layout-align=\"center\"}\n\n```{.r .cell-code}\nlhpar <- list(F = list(linf = 71.4, k = 0.21, t0 = -0.1, M = 0.325, L50 = 34.5, L95 = 39.7, a = 1e-5, b = 3.04,\n                       s = 0.68, sigR = 0.44, tmax = 16),\n              M = list(linf = 50.0, k = 0.30, t0 = -0.1, M = 0.325, a = 1e-5, b = 3.04))\ndat <- flacc_data(catch = catch, lfd = lfd, indices = indices, lhpar = lhpar, sel_fun = sel_fun,\n                  alk = alk)          # age-length samples: data frame of age, len, sex, n, year, gear\n```\n:::\n\n\n\n\nSexed length compositions are `FLQuant`s with units `F` and `M`; unsexed ones have one unit and are predicted as the\nsum over sexes.\n",
+    "supporting": [],
+    "filters": [
+      "rmarkdown/pagebreak.lua"
+    ],
+    "includes": {},
+    "engineDependencies": {},
+    "preserve": {},
+    "postProcess": true
+  }
+}

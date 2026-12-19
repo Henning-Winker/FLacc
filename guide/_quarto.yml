@@ -1,0 +1,93 @@
+project:
+  type: website
+  output-dir: ../docs            # GitHub Pages: serve /docs from the main branch
+  execute-dir: project           # R paths (data/..., fits/...) are relative to guide/
+  render:
+    - "*.qmd"
+    - "data-limited/*.qmd"
+    - "age-based/*.qmd"
+    - "integrated/*.qmd"
+    - "reference/*.qmd"
+
+execute:
+  freeze: auto                   # re-run a page only when its source changes; fits are also kept in fits/
+  echo: true
+  warning: false
+  message: false
+
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    fig.align: center
+    dpi: 96
+
+website:
+  title: "FLacc user guide"
+  description: "Integrated length- and age-based assessment from catch curves to Stock Synthesis, in RTMB"
+  site-url: https://henning-winker.github.io/flacc
+  repo-url: https://github.com/henning-winker/flacc
+  repo-subdir: guide
+  repo-actions: [source, issue]
+  page-navigation: true
+  reader-mode: true
+  search:
+    location: navbar
+    type: overlay
+  navbar:
+    left:
+      - text: "Start"
+        href: index.qmd
+      - text: "Data-limited"
+        href: data-limited/index.qmd
+      - text: "Age-based"
+        href: age-based/index.qmd
+      - text: "Integrated (SS3)"
+        href: integrated/index.qmd
+      - text: "Reference"
+        href: reference/index.qmd
+    right:
+      - icon: github
+        href: https://github.com/henning-winker/flacc
+  sidebar:
+    - id: data-limited
+      title: "Data-limited"
+      contents:
+        - data-limited/index.qmd
+        - data-limited/emperor.qmd
+        - data-limited/snapper.qmd
+        - data-limited/rabbitfish.qmd
+    - id: age-based
+      title: "Age-based"
+      contents:
+        - age-based/index.qmd
+        - age-based/sole.qmd
+        - age-based/herring.qmd
+        - age-based/pacific-hake.qmd
+    - id: integrated
+      title: "Integrated (SS3)"
+      contents:
+        - integrated/index.qmd
+        - integrated/pandalus.qmd
+        - integrated/anglerfish.qmd
+    - id: reference
+      title: "Reference"
+      contents:
+        - reference/index.qmd
+        - reference/settings.qmd
+  page-footer:
+    left: "FLacc user guide · Henning Winker"
+    right: "Built with [Quarto](https://quarto.org)"
+
+format:
+  html:
+    theme: [cosmo, styles.scss]
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    code-fold: false
+    code-tools: true
+    code-overflow: wrap
+    fig-width: 8
+    fig-height: 4.8
+    html-math-method: mathml

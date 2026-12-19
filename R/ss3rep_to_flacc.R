@@ -557,7 +557,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   if (verbose && length(notes)) { cat("ss3rep_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
   sfx <- switch(sel, ss3 = sel_fix[lengths(sel_fix) > 0], fixed = sel_ss3, estimated = NULL)
   if (!length(sfx)) sfx <- NULL
-  structure(list(data = data, settings = st, sel_fixed = sfx, sel_init = sel_ss3, sel_ss3 = sel_ss3, sel_rmse = sel_rmse,
+  structure(list(data = data, settings = st, fleets = tryCatch(flacc_fleets(data, st), error = function(e) NULL),
+                 sel_fixed = sfx, sel_init = sel_ss3, sel_ss3 = sel_ss3, sel_rmse = sel_rmse,
                  sel_source = sel_src, sel_ss3_fixed = sel_fix, notes = unique(notes), catch = catch,
                  lfd = FLCore::FLQuants(lfd), indices = indices, lhpar = lhpar, at_age = aa, ss3 = ss3,
                  sel_fun = sel_fun, sel_devs = sel_devs, wtatage = wtatage, start = start_ss3),

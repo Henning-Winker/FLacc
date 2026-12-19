@@ -1,0 +1,140 @@
+---
+title: "Black-bellied anglerfish (ank.27.78abd): from SS3 to FLacc"
+subtitle: "Two sexes, length compositions, two fleets and two surveys"
+---
+
+The ICES Stock Synthesis assessment of black-bellied anglerfish (*Lophius budegassa*) in 7b-k, 8a-b and 8d: two
+sexes with different growth, length compositions of two fleets (trawls, gillnets) and two surveys, catch from 1950.
+This page converts the SS3 run, looks at the data, fits FLacc in two simple steps and compares it with SS3.
+
+```{r}
+#| include: false
+source("_common.R")
+suppressPackageStartupMessages(library(ss3diags2))
+gdir <- "fits/ank_78abd"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)
+keep2 <- function(name, expr) {   # fit once and keep (the TMB object is rebuilt when needed)
+  fl <- file.path(gdir, paste0(name, ".rds"))
+  if (file.exists(fl) && !identical(Sys.getenv("REFIT"), "true")) return(readRDS(fl))
+  t0 <- Sys.time(); x <- expr; x$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+  y <- x; y$obj <- NULL; saveRDS(y, fl); x
+}
+```
+
+## Read the SS3 run
+
+The SS3 report as read by `r4ss::SS_output()`, saved as an `.rds` (r4ss is not needed here):
+
+```{r}
+rep <- readRDS("data/ank_78abd/ank.27.78abd.rds")
+c(years = paste(rep$startyr, rep$endyr, sep = "-"), sexes = rep$nsexes, seasons = rep$nseasons,
+  fleets = paste(rep$FleetNames, collapse = ", "))
+```
+
+## Convert it
+
+`flacc_input()` takes from the report the data as SS3 used them (with SS3's sample sizes and SEs), the biology at
+SS3's estimates (growth and M by sex, maturity, weight), SS3's selectivity forms and their parameters as start
+values:
+
+```{r}
+inp <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", verbose = FALSE)
+```
+
+## The data
+
+Look at the data before fitting: which years each source covers, and how big the samples are.
+
+```{r}
+inp$data
+```
+
+```{r}
+#| fig-height: 6
+plot_data_flacc(inp$data)
+```
+
+## The settings
+
+The converter set the model-wide settings from the SS3 run (sexes, recruitment, likelihoods). `flacc_spec()` lists
+what will be estimated, the fleet table the choices per fleet, gear and index:
+
+```{r}
+flacc_spec(inp$data, inp$settings)
+flacc_fleets(inp$data, inp$settings)
+```
+
+## Step 1: the SS3 approximation
+
+Selectivity fixed at SS3's estimates; FLacc estimates R0, the recruitment deviations, F and the catchabilities. If
+this step does not come close to SS3, the difference is in the data or the structure, not in selectivity:
+
+```{r}
+inp1 <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", sel = "fixed", verbose = FALSE)
+f1 <- keep2("f1", fit_flacc_input(inp1))
+f1
+```
+
+## Step 2: selectivity estimated
+
+`update_flacc()` refits step 1 with SS3's fixed values only (`sel_fixed`) and SS3's estimates as start values
+(`sel_init`), so the selectivity parameters are estimated too:
+
+```{r}
+f2 <- keep2("f2", update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map = NULL))
+f2
+```
+
+## FLacc against SS3
+
+```{r}
+#| fig-height: 6
+ts3 <- rep$timeseries[rep$timeseries$Era == "TIME", ]
+ts3 <- aggregate(cbind(SpawnBio, Recruit_0) ~ Yr, ts3[, c("Yr", "SpawnBio", "Recruit_0")], sum)
+d <- inp$data
+fits <- list("SS3 approximation" = f1, "selectivity estimated" = f2)
+trj <- rbind(data.table(model = "SS3", year = ts3$Yr, SSB = ts3$SpawnBio, R = ts3$Recruit_0),
+             rbindlist(lapply(names(fits), function(m)
+               data.table(model = paste("FLacc", m), year = d$years, SSB = fits[[m]]$report$SSB, R = fits[[m]]$report$R))))
+ggplot(melt(trj, id.vars = c("model", "year")), aes(year, value, colour = model, linetype = model)) + geom_line() +
+  facet_wrap(~variable, ncol = 1, scales = "free_y") + scale_linetype_manual(values = c(1, 1, 2)) +
+  labs(x = NULL, y = NULL, colour = NULL, linetype = NULL) + theme(legend.position = "top")
+```
+
+```{r}
+# SS3's unfished and last-year SSB from its time series (the derived quantities of this report are empty)
+tsa <- rep$timeseries; ey <- rep$endyr; ny <- length(d$years)
+ssb0_3 <- sum(tsa$SpawnBio[tsa$Era == "VIRG"]); ssbl_3 <- sum(tsa$SpawnBio[tsa$Era == "TIME" & tsa$Yr == ey])
+tab <- rbindlist(lapply(names(fits), function(m) { f <- fits[[m]]
+  data.table(model = paste("FLacc", m), SSB0 = signif(f$report$SSB0, 4), SSB_last = signif(f$report$SSB[ny], 4),
+             `SSB/SSB0` = round(f$report$SSB[ny] / f$report$SSB0, 3), `max gradient` = signif(f$maxgrad, 2),
+             seconds = round(f$wall %||% f$time[["total"]], 1)) }))
+tab <- rbind(data.table(model = "SS3", SSB0 = signif(ssb0_3, 4), SSB_last = signif(ssbl_3, 4),
+                        `SSB/SSB0` = round(ssbl_3 / ssb0_3, 3)), tab, fill = TRUE)
+knitr::kable(tab)
+```
+
+FLacc follows SS3's SSB trend, but in 2025 its SSB/SSB0 is about 0.33-0.35 against SS3's 0.42. Step 1 already shows
+most of the gap, with selectivity at SS3's values. So the difference lies in the data treatment or another part of
+the structure, not in selectivity; it has not been traced yet.
+
+## Diagnostics of FLacc (selectivity estimated)
+
+```{r}
+#| fig-height: 5
+plot_index_flacc(f2)
+```
+
+```{r}
+#| fig-height: 5
+plot_runs_flacc(f2, "index")
+```
+
+```{r}
+#| fig-height: 6
+plot_mlen_flacc(f2)
+```
+
+```{r}
+#| fig-height: 5
+plot_sel_flacc(f2)
+```

@@ -246,7 +246,7 @@ flacc_setup <- function(data, settings) {
   n_init <- if (settings$rec_devs == "none") 0L else as.integer(settings$early_devs)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
-  vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x[[g]])) x[[g]] else d, 1)
+  vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x) && g %in% names(x)) x[[g]] else d, 1)
   # seasons (explicit seasonal dynamics): durations, starts, the znodes of each season, F shares
   nse <- as.integer(settings$nseason %||% 1)
   # season durations (fractions of the year; settings$season_dur, equal by default), starts, mid points, and relative
@@ -268,7 +268,7 @@ flacc_setup <- function(data, settings) {
   for (g in intersect(names(sp), data$gears)) for (pn in names(sp[[g]])) {
     j <- match(g, data$gears); tr <- sel_par_transform(data$sel_fun[[j]], pn, flacc_sel_scale(data)[j])
     if (is.null(tr)) stop("sel_prior: no prior on ", pn, " of ", data$sel_fun[[j]], " (", g, ")")
-    spri <- rbind(spri, c(idx = ss0[j] + tr$pos, mu = tr$f(sp[[g]][[pn]][1]), sd = sp[[g]][[pn]][2]))
+    spri <- rbind(spri, c(idx = unname(ss0[j] + tr$pos), mu = unname(tr$f(sp[[g]][[pn]][1])), sd = unname(sp[[g]][[pn]][2])))
   }
   # recruitment regimes: index of the regime of each year (1 = baseline)
   rr <- settings$rec_regimes
@@ -343,6 +343,8 @@ flacc_setup <- function(data, settings) {
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age, sc = sc,
        ind = ind, Asex = Asex, sexes = sx_names,
        fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
+       nsp = (if (is.list(settings$spinup)) settings$spinup$n) %||% 0, spin = seq_len(ny) <= ((if (is.list(settings$spinup)) settings$spinup$n) %||% 0),
+       spin_share = if (is.list(settings$spinup)) settings$spinup$share,
        Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
        AE = data$ageing_error,
        sets.q = sets.q, sets.var = sets.var, nq = max(c(0, sets.q)), nv = max(c(0, sets.var)))
@@ -368,9 +370,9 @@ flacc_start <- function(data, settings = flacc_settings()) {
   }))
   bpr <- sum(exp(-cumsum(c(0, b$M_a[-length(b$M_a)]))) * b$wt_a)
   gv <- function(x) vapply(s$growth0, function(g) g[[x]], 1)
-  list(log_R0 = log(max(rowSums(data$C)) / 0.15 / bpr),
+  list(log_R0 = if (isTRUE(settings$catch_free) || sum(data$C) <= 0) log(1000 / bpr) else log(max(rowSums(data$C)) / 0.15 / bpr),
        log_F = matrix(log(0.2), s$ny * (if (is.null(s$Cseason)) 1 else s$nse), s$nf),
-       rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
+       rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)), log_Fsp = rep(log(0.1), max(1, s$nsp)),
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(pmax(as.vector(settings$Finit %||% 0.1), 1e-12)),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
        logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
@@ -613,8 +615,8 @@ flacc_objective <- function(data, settings, s) {
     # sex offsets (SS3): the offset sex's curve from the gear's parameters plus the offsets (peak, ascending and
     # descending width, final) times the apical scale; selo[[j]] (and selo_y by year with time-varying selectivity)
     selo <- selo_y <- vector("list", length(data$gears))
-    if (s$off$n) for (k in seq_along(s$off$j)) {
-      j <- s$off$j[k]; o <- sel_off[s$off$start[k] + 1:5]
+    if (s$off$n) for (ko in seq_along(s$off$j)) {
+      j <- s$off$j[ko]; o <- sel_off[s$off$start[ko] + 1:5]
       mk <- function(p) 1e-6 + (1 - 1e-6) * o[5] * ss3_dnormal(s$sel_x[[j]], p + c(o[1], 0, o[2], o[3], 0, o[4]))
       selo[[j]] <- mk(Sm[s$sel_start[j] + seq_len(s$sel_n[j])])
       if (!is.null(sel_y[[j]])) selo_y[[j]] <- lapply(seq_len(s$ny), function(y) mk(pyj[[j]][[y]]))
@@ -654,19 +656,19 @@ flacc_objective <- function(data, settings, s) {
     # discard mortality): Z takes the dead catch, the catch data the retained catch
     retL <- dmL <- retLy <- vector("list", s$nf)
     rfun <- function(k, infl) s$ret$asym[k] / (1 + exp(-(data$Lmid - infl) / exp(ret_par[k, 2])))
-    if (!is.null(s$ret)) for (k in seq_along(s$ret$f)) {
-      rl <- rfun(k, ret_par[k, 1])
-      retL[[s$ret$f[k]]] <- rl; dmL[[s$ret$f[k]]] <- rl + (1 - rl) * s$ret$dmort[k]
+    if (!is.null(s$ret)) for (kr in seq_along(s$ret$f)) {
+      rl <- rfun(kr, ret_par[kr, 1])
+      retL[[s$ret$f[kr]]] <- rl; dmL[[s$ret$f[kr]]] <- rl + (1 - rl) * s$ret$dmort[kr]
       # deviations of the inflection by year (settings$retention[[fleet]]$dev: years, se, rw): infl + dev x se,
       # cumulative for a random walk (SS3 retention parameter deviations); the dead share keeps the base curve
-      dv <- s$ret$dev[[k]]
+      dv <- s$ret$dev[[kr]]
       if (!is.null(dv)) {
-        cur <- 0 * ret_par[k, 1]; ry <- vector("list", s$ny)
+        cur <- 0 * ret_par[kr, 1]; ry <- vector("list", s$ny)
         for (y in seq_len(s$ny)) {
           m <- match(y, dv$yi); if (!is.na(m)) cur <- (if (dv$rw) cur else 0 * cur) + ret_dev[dv$pos[m]] * dv$se
-          ry[[y]] <- if (is.na(m) && !dv$rw) rl else rfun(k, ret_par[k, 1] + cur)
+          ry[[y]] <- if (is.na(m) && !dv$rw) rl else rfun(kr, ret_par[kr, 1] + cur)
         }
-        retLy[[s$ret$f[k]]] <- ry
+        retLy[[s$ret$f[kr]]] <- ry
       }
     }
     rL <- function(f, y) if (is.null(retLy[[f]])) retL[[f]] else retLy[[f]][[y]]
@@ -822,7 +824,8 @@ flacc_objective <- function(data, settings, s) {
       if (nse == 1) {
         Fy <- exp(log_F[y, ])
         yvy <- if (is.null(s$ret)) NULL else lapply(seq_len(nf), function(f) if (is.null(retL[[f]])) NULL else ret_w(f, y, P5r))
-        if (any(s$hybrid)) Fy <- hybrid_F(Fy, N, M_at(y), lapply(seq_len(nf), function(f) vzf(f, y)),
+        if (s$spin[y]) Fy <- exp(log_Fsp[y]) * s$spin_share          # spin-up: one total F, split by the first years' catch shares
+        else if (any(s$hybrid)) Fy <- hybrid_F(Fy, N, M_at(y), lapply(seq_len(nf), function(f) vzf(f, y)),
                                           if (is.null(wtaa$cwt) && !selwt) cwt_v else lapply(seq_len(nf), cwt_at, y = y), data$C[y, ], s$hybrid, s$hyb_iter, yv = yvy)
         Ftot[y] <- sum(Fy)
         Z <- M_at(y)
@@ -839,11 +842,12 @@ flacc_objective <- function(data, settings, s) {
         Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- CFse[[y]] <- LDse[[y]] <- vector("list", nse)
         Zsum <- 0 * N; Fsum <- rep(0, nf) * R0
         for (q in seq_len(nse)) {
-          Fq <- if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] / dur[q] else exp(log_F[(y - 1) * nse + q, ])
+          Fq <- if (s$spin[y]) exp(log_Fsp[y]) * s$spin_share * (settings$spinup$season_share %||% s$fshare)[q, ] / dur[q]   # spin-up
+            else if (is.null(s$Cseason)) exp(log_F[y, ]) * s$fshare[q, ] / dur[q] else exp(log_F[(y - 1) * nse + q, ])
           Pmq <- PL[[s$key(s$smid[q])]]
           a0q <- if (is.null(s$a0s)) 1 else s$a0s$F[[q]] / s$a0f
           yvq <- if (is.null(s$ret)) NULL else lapply(seq_len(nf), function(f) if (is.null(retL[[f]])) NULL else ret_w(f, y, Pmq) * a0q)
-          if (any(s$hybrid)) {   # hybrid F by season: the season's catch (or the annual catch x the fleet's F share)
+          if (any(s$hybrid) && !s$spin[y]) {   # hybrid F by season: the season's catch (or the annual catch x the fleet's F share)
             Cq <- if (is.null(s$Cseason)) data$C[y, ] * s$fshare[q, ] else s$Cseason[y, q, ]
             Fq <- hybrid_F(Fq, N, Mq(y, q), lapply(seq_len(nf), function(f) vzsf(q, f, y)), cwts[[q]], Cq,
                            s$hybrid, s$hyb_iter, dt = dur[q], yv = yvq)
@@ -902,17 +906,30 @@ flacc_objective <- function(data, settings, s) {
     nll_d <- 0 * R0
     if (!is.null(s$ret) && !is.null(data$discards)) {
       dd <- data$discards; dl <- settings$discard_lik %||% "lognormal"
-      for (k in seq_len(nrow(dd))) {
-        y <- match(dd$year[k], data$years); f <- match(as.character(dd$fleet[k]), data$fleets)
-        if (is.na(y) || is.na(f) || !(dd$obs[k] > 0)) next
-        pr <- if (!is.null(dd$season) && nse > 1) Dps[y, dd$season[k], f] else Dpred[y, f]
-        nll_d <- nll_d - (if (dl == "normal") RTMB::dnorm(dd$obs[k], pr, dd$cv[k] * dd$obs[k], TRUE)
-                          else RTMB::dnorm(log(dd$obs[k]), log(pr + 1e-12), dd$cv[k], TRUE))
+      for (kd in seq_len(nrow(dd))) {
+        y <- match(dd$year[kd], data$years); f <- match(as.character(dd$fleet[kd]), data$fleets)
+        if (is.na(y) || is.na(f) || !(dd$obs[kd] > 0)) next
+        pr <- if (!is.null(dd$season) && nse > 1) Dps[y, dd$season[kd], f] else Dpred[y, f]
+        nll_d <- nll_d - (if (dl == "normal") RTMB::dnorm(dd$obs[kd], pr, dd$cv[kd] * dd$obs[kd], TRUE)
+                          else RTMB::dnorm(log(dd$obs[kd]), log(pr + 1e-12), dd$cv[kd], TRUE))
       }
     }
     nll_F <- 0 * R0
     if (!is.null(settings$sigmaF)) for (f in seq_len(nf))
-      nll_F <- nll_F - sum(RTMB::dnorm(diff(log_F[, f]), 0, settings$sigmaF, TRUE))
+      nll_F <- nll_F - sum(RTMB::dnorm(diff(log_F[(s$nsp + 1):nrow(log_F), f]), 0, settings$sigmaF, TRUE))
+    if (s$nsp > 0) {   # spin-up: random walk on log total F, linked to the first data year's total F
+      sgF <- settings$spinup$sigmaF
+      if (s$nsp > 1) nll_F <- nll_F - sum(RTMB::dnorm(diff(log_Fsp), 0, sgF, TRUE))
+      nll_F <- nll_F - RTMB::dnorm(log(Ftot[s$nsp + 1] + 1e-12) - log_Fsp[s$nsp], 0, sgF, TRUE)
+      dp <- settings$spinup$dep_prior
+      if (!is.null(dp)) nll_F <- nll_F - RTMB::dnorm(log(SSB[1] / SSB0), log(dp[1]), dp[2], TRUE)
+      fp <- settings$spinup$F_prior        # e.g. FLicc's F in the first length year: lognormal on the last spin-up F
+      if (!is.null(fp)) nll_F <- nll_F - RTMB::dnorm(log_Fsp[s$nsp], log(sum(fp$F)), fp$sd, TRUE)
+    }
+    if (!is.null(settings$dep_prior)) {   # SSS-style prior on SSB/SSB0 in one year (default: the last year), lognormal
+      dq <- settings$dep_prior; yq <- match(dq$year %||% max(data$years), data$years)
+      nll_F <- nll_F - RTMB::dnorm(log(SSB[yq] / SSB0), log(dq$median), dq$sd, TRUE)
+    }
     # length compositions at each source's within-year timing: unsexed (both sexes), and sexed
     # (joint over length and sex when both sexes are measured, else within the measured sex)
     nll_l <- 0 * R0; Lpred <- LpredF <- LpredM <- list()
@@ -1226,16 +1243,34 @@ flacc_objective <- function(data, settings, s) {
 #' @param newton_tol Newton steps are taken only while the largest gradient exceeds this.
 #' @param se compute standard errors ([RTMB::sdreport()]).
 #' @param silent passed to [RTMB::MakeADFun()].
+#' @param build_only return the TMB object, start values, map and bounds without fitting.
+#' @param pars a parameter table ([flacc_pars()] changed with [par_set()]): values, estimated or fixed, natural-scale
+#'   bounds and priors by parameter name. Rows not changed with `par_set()` are ignored.
+#' @param fleets a fleet table ([flacc_fleets()] changed with [fleet_set()]): catch SDs, F methods, selectivity forms,
+#'   composition and index weights, and q / variance groups by fleet, gear and index. Cells equal to what the
+#'   settings give change nothing.
 #' @return an object of class `flacc_fit`.
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
                       control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
-                      se = TRUE, silent = TRUE) {
+                      se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL, fleets = NULL) {
   t0 <- Sys.time()
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
+  settings0 <- settings; sel_fixed0 <- sel_fixed; sel_init0 <- sel_init   # as given, for update_flacc()
+  if (!is.null(fleets)) {                           # fleet table (fleet_set()): into settings, selectivity forms into data
+    ft <- flacc_fleets_apply(fleets, data, settings); data <- ft$data; settings <- ft$settings
+  }
+  settings <- flacc_tidy_settings(data, settings)   # names and natural-scale values -> internal forms
+  pars_tr <- NULL
+  if (!is.null(pars)) {                             # parameter table (par_set()): into settings, sel_fixed / sel_init, start, map
+    pars_tr <- flacc_pars_apply(pars, data, settings, sel_fixed, sel_init)
+    settings <- pars_tr$settings; sel_fixed <- pars_tr$sel_fixed; sel_init <- pars_tr$sel_init
+  }
   if (!is.null(settings$comp_nodes)) data <- flacc_comp_nodes(data, settings$comp_nodes)
+  if (!is.null(settings$spinup) && !isFALSE(settings$spinup)) { su <- flacc_spinup_setup(data, settings); data <- su$data; settings <- su$settings }
+  settings <- flacc_ssdl_settings(data, settings)
   s <- flacc_setup(data, settings)
   par0 <- flacc_start(data, settings)
   if (length(start)) {  # start values of a different length (e.g. sel_dev of a fit without time-varying selectivity) are not used
@@ -1243,6 +1278,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     start <- start[setdiff(names(start), bad)]
   }
   par <- utils::modifyList(par0, start %||% list())
+  for (k in names(pars_tr$start)) { m <- pars_tr$start[[k]]; par[[k]][m[, 1]] <- m[, 2] }   # table values
   # growth-shape values that the settings fix (Richards shape rp, two-phase growth kmult / l2mult) come from the
   # settings, not from a start taken from another fit (whose value can be the default 1 of a fit without them)
   if (!"rp" %in% settings$est_growth) par$log_rp <- par0$log_rp
@@ -1252,6 +1288,18 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     j <- match(g, data$gears); idx <- s$sel_start[j] + seq_len(s$sel_n[j])
     cur <- sel_unpack(data$sel_fun[[j]], par$Sm[idx], s$sel_scale[j])
     par$Sm[idx] <- sel_pack(data$sel_fun[[j]], utils::modifyList(cur, as.list(sel_init[[g]])), s$sel_scale[j])
+  }
+  # growth-type groups: warm start from the same model with one group (cheap), as a fit with many groups started
+  # from the default values can drift to a large-stock solution with F near zero (settings$gtg_warm = FALSE: off)
+  if ((settings$ngtg %||% 1) > 1 && is.null(start) && !isFALSE(settings$gtg_warm)) {
+    one <- settings; one$ngtg <- 1; one$gtg_warm <- FALSE
+    g0 <- tryCatch(suppressWarnings(fit_flacc(data, one, sel_fixed = sel_fixed, sel_init = sel_init, map = map, control = control,
+                                              newton = 0, se = FALSE, silent = silent)),
+                   error = function(e) { warning("one-group warm start failed: ", conditionMessage(e), call. = FALSE); NULL })
+    if (!is.null(g0) && !isTRUE(g0$runaway)) {
+      pl <- g0$par; keep <- names(pl)[vapply(names(pl), function(k) k %in% names(par) && length(pl[[k]]) == length(par[[k]]), TRUE)]
+      par <- utils::modifyList(par, pl[keep])
+    }
   }
   # random-effect deviations: warm start from the penalised fit (same model, sigR fixed at its start),
   # so the Laplace fit starts near the optimum of the fixed effects and the conditional modes
@@ -1276,6 +1324,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (!length(random)) random <- NULL
   }
   if (settings$init == "unfished" || !is.null(settings$Finit)) map$log_Finit <- factor(NA)
+  if (s$nsp == 0) map$log_Fsp <- factor(NA)
+  if (isTRUE(settings$catch_free)) map$log_R0 <- factor(NA)      # no catch: no scale, R0 fixed (results relative)
   if (s$nreg == 1) map$log_rmult <- factor(NA)
   if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
@@ -1298,6 +1348,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (is.null(s$area$dev)) map$area_dev <- factor(NA)
   if (is.null(s$ret$ndev) || s$ret$ndev == 0) map$ret_dev <- factor(NA)
   if (length(par$log_Finit) > 1) { mFi <- seq_along(par$log_Finit); mFi[as.vector(settings$Finit) <= 0] <- NA; map$log_Finit <- factor(mFi) }
+  if (isFALSE(settings$Finit_est)) map$log_Finit <- factor(rep(NA, length(par$log_Finit)))   # initial F fixed at settings$Finit
   map$ret_par <- if (is.null(s$ret$f)) factor(NA) else { m <- seq_along(par$ret_par); m[!as.vector(s$ret$est)] <- NA; factor(m) }
   if (!s$off$n) map$sel_off <- factor(NA) else if (is.null(map_user$sel_off)) {
     fx <- unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$fixed %||% rep(FALSE, 5)))
@@ -1319,6 +1370,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   fixF <- if (!is.null(s$Cseason)) matrix(aperm(s$Cseason, c(2, 1, 3)), ncol = s$nf) <= 0 else data$C <= 0
   if (any(s$hybrid)) fixF[, s$hybrid] <- TRUE        # hybrid fleets: F solved from the catch
+  if (isTRUE(settings$catch_free)) { fixF[] <- FALSE; fixF[rep(s$spin, each = nrow(fixF) / s$ny), ] <- TRUE }   # no catch (SS-DL "estimate F"): F free by fleet and year
   if (any(fixF)) { par$log_F[fixF & !(col(fixF) %in% which(s$hybrid))] <- -20; mF <- seq_along(par$log_F); mF[fixF] <- NA; map$log_F <- factor(mF) }
   if (!is.null(sel_fixed)) {
     mS <- if (is.null(map$Sm)) seq_along(par$Sm) else as.integer(map$Sm)
@@ -1347,6 +1399,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$est_growth && g_fixed && !isFALSE(settings$freeze_growth)) s <- flacc_precompute_growth(s, data, par)
   # one tape; starting log q at its conditional estimate given the other start values
   s$sbeta <- flacc_symbeta_terms(data, settings, s, map)
+  # parameter table: values set by the user (after any warm start) and the elements it fixes
+  for (k in names(pars_tr$start)) { m <- pars_tr$start[[k]]; par[[k]][m[, 1]] <- m[, 2] }
+  for (k in names(pars_tr$fix)) {
+    mk <- if (is.null(map[[k]])) seq_along(par[[k]]) else as.integer(map[[k]])
+    mk[pars_tr$fix[[k]]] <- NA; map[[k]] <- factor(mk, levels = unique(mk[!is.na(mk)]))
+  }
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, random = random, silent = silent)
   p0 <- obj$par
   if (s$nq > 0) {
@@ -1379,7 +1437,14 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     for (q in seq_along(sbx$lo)) { fi <- free[q]; if (!is.na(fi)) { lo[iS[fi]] <- sbx$lo[q]; hi[iS[fi]] <- sbx$hi[q] } }
   }
 
+  for (pb in settings$par_bounds) {                  # bounds from the parameter table (internal scale)
+    mk <- if (is.null(map[[pb$internal]])) seq_along(par[[pb$internal]]) else as.integer(map[[pb$internal]])
+    ii <- which(pn == pb$internal)
+    for (q in pb$idx) if (!is.na(mk[q])) { if (is.finite(pb$lo)) lo[ii[mk[q]]] <- pb$lo; if (is.finite(pb$hi)) hi[ii[mk[q]]] <- pb$hi }
+  }
   p0 <- pmin(pmax(p0, lo), hi)
+  if (build_only) return(list(obj = obj, par = par, map = map, random = random, lo = lo, hi = hi, p0 = p0, setup = s,
+                              data = data, settings = settings, args = list(sel_fixed = sel_fixed, sel_init = sel_init, map = map_user)))
   # hybrid F: a start whose stock cannot take the observed catch (F at the cap, SSB near zero) is a flat region for the
   # optimiser; raise R0 in small steps until the catches are taken (SS3 starts hybrid fits from a large R0 for this)
   if (any(s$hybrid) && any(pn == "log_R0")) {
@@ -1421,7 +1486,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         sdrep = sd, maxgrad = max(abs(obj$gr(opt$par))),
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
-  fit$args <- list(sel_fixed = sel_fixed, sel_init = sel_init, start = start, map = map_user, control = control, newton = newton, se = se)
+  fit$args <- list(sel_fixed = sel_fixed0, sel_init = sel_init0, pars = pars, fleets = fleets, start = start, map = map_user, control = control, newton = newton, se = se)
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
   # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
   if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
@@ -1430,6 +1495,10 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
   }
+  if (!is.null(pars)) fit$pars_in <- pars
+  if (!is.null(pars) || !is.null(fleets)) fit$settings_user <- settings0   # settings before the tables went in
+  fit$bounds <- list(lo = stats::setNames(lo, names(opt$par)), hi = stats::setNames(hi, names(opt$par)))
+  fit$map <- map
   fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)
   # parameters held at a bound with the gradient pointing out of the box are at a constrained optimum
   gr <- as.numeric(obj$gr(opt$par)); ab <- (opt$par <= lo + 1e-8 & gr > 0) | (opt$par >= hi - 1e-8 & gr < 0)
@@ -1438,6 +1507,14 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (opt$convergence != 0 || !is.finite(fit$maxgrad_free) || fit$maxgrad_free > 0.1)
     warning("fit_flacc: not converged (", opt$message, "; max gradient ", signif(fit$maxgrad_free, 3),
             "). Refit with start = fit$par, or more iterations in control.", call. = FALSE)
+  # runaway: the catches are taken with F near zero, i.e. the stock was scaled up until the catches do not matter
+  # (a local solution far from the optimum; refit from another start, e.g. a fit with one growth group)
+  Fmx <- suppressWarnings(max(fit$report$Ftot, na.rm = TRUE))
+  fit$runaway <- is.finite(Fmx) && Fmx < 1e-3 && sum(data$C, na.rm = TRUE) > 0
+  if (fit$runaway)
+    warning("fit_flacc: F near zero in all years (max ", signif(Fmx, 2), "), R0 ", signif(fit$report$R0, 3),
+            ": a large-stock solution, not the optimum. Refit from another start (e.g. start = the par of a fit with ",
+            "ngtg = 1, or a lower R0).", call. = FALSE)
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
   fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
   if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr(fit), error = function(e) {
@@ -1514,7 +1591,9 @@ flacc_sel_bounds <- function(data, settings, s) {
       lb <- switch(sf, ss3_logistic = , ss3_logistic_age = c(x0, 0.01), ss3_rw_age = rep(-5, nq), c(x0, -15, -15, -15, -1000, -1000))
       ub <- switch(sf, ss3_logistic = , ss3_logistic_age = c(A, A), ss3_rw_age = rep(9, nq), c(0.99 * A, 5, 15, 15, 5, 5))
       sb <- settings$sel_bounds[[data$gears[j]]]
-      if (!is.null(sb)) { lb <- sb$lo %||% lb; ub <- sb$hi %||% ub }
+      nb <- if (!is.null(sb)) sel_bounds_natural(sb, sf, nq, s$sel_scale[j])
+      if (!is.null(nb)) { lb[!is.na(nb$lo)] <- nb$lo[!is.na(nb$lo)]; ub[!is.na(nb$hi)] <- nb$hi[!is.na(nb$hi)] }
+      else if (!is.null(sb)) { lb <- sb$lo %||% lb; ub <- sb$hi %||% ub }
       lo[k0 + seq_len(nq)] <- lb; hi[k0 + seq_len(nq)] <- ub
       next
     }
@@ -1526,6 +1605,14 @@ flacc_sel_bounds <- function(data, settings, s) {
     xs <- s$sel_x[[j]]; sc <- s$sel_scale[j]; bwj <- if (sel_is_age(sf)) 0.1 else bw
     lo[k0 + bnd$mode] <- log(1e-4); hi[k0 + bnd$mode] <- log(1.5 * max(xs) / sc)
     lo[k0 + bnd$sd] <- log(bwj / 2 / sc)
+  }
+  # user bounds by name on the natural scale (all forms; FLicc forms through their packed transform)
+  for (j in seq_along(data$gears)) {
+    sb <- settings$sel_bounds[[data$gears[j]]]; sf <- data$sel_fun[[j]]
+    if (is.null(sb) || sel_is_ss3(sf)) next
+    nb <- sel_bounds_natural(sb, sf, s$sel_n[j], s$sel_scale[j]); if (is.null(nb)) next
+    k <- s$sel_start[j] + seq_len(s$sel_n[j])
+    lo[k][!is.na(nb$lo)] <- nb$lo[!is.na(nb$lo)]; hi[k][!is.na(nb$hi)] <- nb$hi[!is.na(nb$hi)]
   }
   so <- settings$sel_sex[data$gears[s$off$j]]
   list(lo = lo, hi = hi,
