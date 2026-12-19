@@ -25,6 +25,19 @@
 #' * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
 #' * `Finit` (NULL): with `init = "F"`, a value fixes the initial F (for example from a fitted SS3
 #'   model, where initial F is informed by an equilibrium catch); NULL estimates it.
+#' * `spinup` (NULL): a spin-up period before the first data year instead of an equilibrium start, for series that
+#'   start in a fished state. `list(years = "auto", min = 5, max = 20, start = "unfished", sigmaF = 0.2,
+#'   dep_prior = NULL, share_years = 3)`: the model starts `years` earlier ("auto": min(max, max(min, min(plus group,
+#'   round(log(20) / M))))) in equilibrium (`start` "unfished" or "F", an estimated initial F) and runs through the
+#'   spin-up years with a random walk on log total F (SD `sigmaF`; the F split across fleets by their catch shares in
+#'   the first `share_years` data years) and recruitment deviations, without data; the walk is linked to the first
+#'   data year's total F. `dep_prior = c(median, sd)`: lognormal prior on SSB/SSB0 at the start of the spin-up.
+#'   `TRUE` takes the defaults. Annual models.
+#' * `init = "eqcatch"`, `catch_free`, `dep_prior`, `preset = "ssdl"`: SS-DL-style set-ups (Cope's data-limited
+#'   Stock Synthesis tool): initial F by fleet only where the equilibrium catch `data$C_eq` > 0; length-only fits
+#'   without catch (F by fleet and year, R0 fixed, relative results); a lognormal prior on SSB/SSB0 in one year
+#'   (`list(median, sd, year)`, SSS); and SS-DL's defaults (hybrid F, catch SD 0.01, no recruitment deviations,
+#'   sigR 0.5, `init = "eqcatch"`) for settings not given. See `flacc_ssdl_settings()`.
 #' * `sigR`: SD of log recruitment deviations (default from `lhpar`); the start value when estimated.
 #'
 #' **Recruitment deviations (Stock Synthesis options)**
@@ -300,7 +313,7 @@ flacc_settings <- function(...) {
             est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
-            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, sigR = NULL,
+            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
@@ -318,7 +331,8 @@ flacc_settings <- function(...) {
   for (n in names(u)) s[n] <- list(u[[n]])     # keeps NULL settings (modifyList would drop them)
   s$obs_model <- match.arg(s$obs_model, c("mn", "dm"))
   s$dm_theta <- match.arg(s$dm_theta, c("saturating", "linear"))
-  s$init <- match.arg(s$init, c("unfished", "F"))
+  s$init <- match.arg(s$init, c("unfished", "F", "eqcatch"))
+  if (is.null(u$given)) s$given <- names(u)    # the settings the user gave (presets fill in the rest)
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
   s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival"))

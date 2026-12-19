@@ -343,6 +343,7 @@ flacc_setup <- function(data, settings) {
        src = src, plus_pos = plus_pos, age0 = age0, wb = wb, wg = wb, row_sex = row_sex, row_age = row_age, sc = sc,
        ind = ind, Asex = Asex, sexes = sx_names,
        fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
+       nsp = settings$spinup$n %||% 0, spin = seq_len(ny) <= (settings$spinup$n %||% 0), spin_share = settings$spinup$share,
        Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
        AE = data$ageing_error,
        sets.q = sets.q, sets.var = sets.var, nq = max(c(0, sets.q)), nv = max(c(0, sets.var)))
@@ -368,9 +369,9 @@ flacc_start <- function(data, settings = flacc_settings()) {
   }))
   bpr <- sum(exp(-cumsum(c(0, b$M_a[-length(b$M_a)]))) * b$wt_a)
   gv <- function(x) vapply(s$growth0, function(g) g[[x]], 1)
-  list(log_R0 = log(max(rowSums(data$C)) / 0.15 / bpr),
+  list(log_R0 = if (isTRUE(settings$catch_free) || sum(data$C) <= 0) log(1000 / bpr) else log(max(rowSums(data$C)) / 0.15 / bpr),
        log_F = matrix(log(0.2), s$ny * (if (is.null(s$Cseason)) 1 else s$nse), s$nf),
-       rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)),
+       rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)), log_Fsp = rep(log(0.1), max(1, s$nsp)),
        log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(pmax(as.vector(settings$Finit %||% 0.1), 1e-12)),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
        logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
@@ -822,7 +823,8 @@ flacc_objective <- function(data, settings, s) {
       if (nse == 1) {
         Fy <- exp(log_F[y, ])
         yvy <- if (is.null(s$ret)) NULL else lapply(seq_len(nf), function(f) if (is.null(retL[[f]])) NULL else ret_w(f, y, P5r))
-        if (any(s$hybrid)) Fy <- hybrid_F(Fy, N, M_at(y), lapply(seq_len(nf), function(f) vzf(f, y)),
+        if (s$spin[y]) Fy <- exp(log_Fsp[y]) * s$spin_share          # spin-up: one total F, split by the first years' catch shares
+        else if (any(s$hybrid)) Fy <- hybrid_F(Fy, N, M_at(y), lapply(seq_len(nf), function(f) vzf(f, y)),
                                           if (is.null(wtaa$cwt) && !selwt) cwt_v else lapply(seq_len(nf), cwt_at, y = y), data$C[y, ], s$hybrid, s$hyb_iter, yv = yvy)
         Ftot[y] <- sum(Fy)
         Z <- M_at(y)
@@ -912,7 +914,18 @@ flacc_objective <- function(data, settings, s) {
     }
     nll_F <- 0 * R0
     if (!is.null(settings$sigmaF)) for (f in seq_len(nf))
-      nll_F <- nll_F - sum(RTMB::dnorm(diff(log_F[, f]), 0, settings$sigmaF, TRUE))
+      nll_F <- nll_F - sum(RTMB::dnorm(diff(log_F[(s$nsp + 1):nrow(log_F), f]), 0, settings$sigmaF, TRUE))
+    if (s$nsp > 0) {   # spin-up: random walk on log total F, linked to the first data year's total F
+      sgF <- settings$spinup$sigmaF
+      if (s$nsp > 1) nll_F <- nll_F - sum(RTMB::dnorm(diff(log_Fsp), 0, sgF, TRUE))
+      nll_F <- nll_F - RTMB::dnorm(log(Ftot[s$nsp + 1] + 1e-12) - log_Fsp[s$nsp], 0, sgF, TRUE)
+      dp <- settings$spinup$dep_prior
+      if (!is.null(dp)) nll_F <- nll_F - RTMB::dnorm(log(SSB[1] / SSB0), log(dp[1]), dp[2], TRUE)
+    }
+    if (!is.null(settings$dep_prior)) {   # SSS-style prior on SSB/SSB0 in one year (default: the last year), lognormal
+      dq <- settings$dep_prior; yq <- match(dq$year %||% max(data$years), data$years)
+      nll_F <- nll_F - RTMB::dnorm(log(SSB[yq] / SSB0), log(dq$median), dq$sd, TRUE)
+    }
     # length compositions at each source's within-year timing: unsexed (both sexes), and sexed
     # (joint over length and sex when both sexes are measured, else within the measured sex)
     nll_l <- 0 * R0; Lpred <- LpredF <- LpredM <- list()
@@ -1236,6 +1249,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
   if (!is.null(settings$comp_nodes)) data <- flacc_comp_nodes(data, settings$comp_nodes)
+  if (!is.null(settings$spinup) && !isFALSE(settings$spinup)) { su <- flacc_spinup_setup(data, settings); data <- su$data; settings <- su$settings }
+  settings <- flacc_ssdl_settings(data, settings)
   s <- flacc_setup(data, settings)
   par0 <- flacc_start(data, settings)
   if (length(start)) {  # start values of a different length (e.g. sel_dev of a fit without time-varying selectivity) are not used
@@ -1288,6 +1303,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (!length(random)) random <- NULL
   }
   if (settings$init == "unfished" || !is.null(settings$Finit)) map$log_Finit <- factor(NA)
+  if (s$nsp == 0) map$log_Fsp <- factor(NA)
+  if (isTRUE(settings$catch_free)) map$log_R0 <- factor(NA)      # no catch: no scale, R0 fixed (results relative)
   if (s$nreg == 1) map$log_rmult <- factor(NA)
   if (!isTRUE(settings$est_h)) map$logit_h <- factor(NA)
   if (settings$obs_model == "mn") map$log_dm <- factor(rep(NA, length(par$log_dm)))
@@ -1331,6 +1348,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   fixF <- if (!is.null(s$Cseason)) matrix(aperm(s$Cseason, c(2, 1, 3)), ncol = s$nf) <= 0 else data$C <= 0
   if (any(s$hybrid)) fixF[, s$hybrid] <- TRUE        # hybrid fleets: F solved from the catch
+  if (isTRUE(settings$catch_free)) { fixF[] <- FALSE; fixF[s$spin, ] <- TRUE }   # no catch (SS-DL "estimate F"): F free by fleet and year
   if (any(fixF)) { par$log_F[fixF & !(col(fixF) %in% which(s$hybrid))] <- -20; mF <- seq_along(par$log_F); mF[fixF] <- NA; map$log_F <- factor(mF) }
   if (!is.null(sel_fixed)) {
     mS <- if (is.null(map$Sm)) seq_along(par$Sm) else as.integer(map$Sm)
