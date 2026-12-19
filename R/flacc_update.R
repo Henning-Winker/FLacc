@@ -26,7 +26,7 @@
 #' @param sel_fun named list or character vector of selectivity forms by gear to change, e.g.
 #'   `list(Fleet = "logistic_age", BTS = "dsnormal_age")` (see [sel_functions()]).
 #' @param start `"input"`, `"fit"`, `"default"` or a list of start values (see Details).
-#' @param ... other [fit_flacc()] arguments to change, by their full names (`pars`, `sel_fixed`, `sel_init`, `map`, `control`,
+#' @param ... other [fit_flacc()] arguments to change, by their full names (`pars`, `fleets`, `sel_fixed`, `sel_init`, `map`, `control`,
 #'   `newton`, `newton_tol`, `se`, `silent`); unchanged arguments are taken from the fit.
 #' @return a new `flacc_fit`.
 #' @examples
@@ -62,6 +62,12 @@ update_flacc <- function(fit, ..., data = NULL, settings = NULL, sel_fun = NULL,
   bad <- setdiff(names(extra), setdiff(names(formals(fit_flacc)), c("data", "settings", "start")))
   if (length(bad)) stop("unknown fit_flacc() argument(s): ", paste(bad, collapse = ", "))
   for (n in names(extra)) args[n] <- list(extra[[n]])
+  # selectivity forms changed in a fleet table go through sel_fun (drops the old form's fixed values and bounds)
+  if (!is.null(extra$fleets)) {
+    fs <- stats::setNames(extra$fleets$sel, extra$fleets$name); fs <- fs[!is.na(fs) & names(fs) %in% dat$gears]
+    fs <- fs[fs != unlist(dat$sel_fun[names(fs)])]
+    sel_fun <- c(as.list(sel_fun), as.list(fs)[setdiff(names(fs), names(sel_fun))])
+  }
   # selectivity forms by gear
   changed <- character(0)
   if (length(sel_fun)) {

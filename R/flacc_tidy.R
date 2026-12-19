@@ -134,7 +134,7 @@ flacc_tidy_settings <- function(data, settings) {
     if (is.null(names(x))) stop(what, ": a vector named by index")
     bad <- setdiff(names(x), idx); if (length(bad)) stop(what, ": unknown index ", paste(bad, collapse = ", "))
     full <- stats::setNames(idx, idx); full[names(x)] <- x
-    as.integer(factor(full, levels = unique(full)))
+    stats::setNames(as.integer(factor(full, levels = unique(full))), unname(full))   # names: group labels
   }
   if (!is.null(settings$q_group)) { settings$sets.q <- grp(settings$q_group, "q_group"); settings$q_group <- NULL }
   if (!is.null(settings$var_group)) { settings$sets.var <- grp(settings$var_group, "var_group"); settings$var_group <- NULL }

@@ -33,7 +33,8 @@
 #' @param dir folder with the SS3 input files (or a list from `r4ss::SS_read()`).
 #' @param ess cap on input sample sizes of compositions (default none: SS3's `Nsamp`).
 #' @param verbose print the notes.
-#' @return a list of class `flacc_ss3`: `data` ([flacc_data()]), `settings` (for
+#' @return a list of class `flacc_ss3`: `data` ([flacc_data()]), `fleets` (the fleet table, [flacc_fleets()];
+#'   `flacc_pars(x)` gives the parameter table), `settings` (for
 #'   [flacc_settings()]), `sel_fixed`, `forecast` (SS3 forecast and benchmark settings), `notes`,
 #'   and the FLR inputs (`catch`, `lfd`, `indices`, `lhpar`).
 #' @export
@@ -344,7 +345,8 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
                      ess = ess, years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
                      age_bins = if (!is.null(ac) && nrow(ac)) abin else NULL)
   if (verbose && length(notes)) { cat("ss3_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
-  structure(list(data = data, settings = st, sel_fixed = if (length(sel_fixed)) sel_fixed else NULL,
+  structure(list(data = data, settings = st, fleets = tryCatch(flacc_fleets(data, st), error = function(e) NULL),
+                 sel_fixed = if (length(sel_fixed)) sel_fixed else NULL,
                  sel_init = if (length(sel_init)) sel_init else NULL,
                  forecast = forecast, notes = unique(notes), catch = catch, lfd = lfdq, indices = indices,
                  lhpar = lhpar, start = x$start),

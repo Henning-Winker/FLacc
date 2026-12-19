@@ -246,7 +246,7 @@ flacc_setup <- function(data, settings) {
   n_init <- if (settings$rec_devs == "none") 0L else as.integer(settings$early_devs)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
-  vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x[[g]])) x[[g]] else d, 1)
+  vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x) && g %in% names(x)) x[[g]] else d, 1)
   # seasons (explicit seasonal dynamics): durations, starts, the znodes of each season, F shares
   nse <- as.integer(settings$nseason %||% 1)
   # season durations (fractions of the year; settings$season_dur, equal by default), starts, mid points, and relative
@@ -1243,17 +1243,27 @@ flacc_objective <- function(data, settings, s) {
 #' @param newton_tol Newton steps are taken only while the largest gradient exceeds this.
 #' @param se compute standard errors ([RTMB::sdreport()]).
 #' @param silent passed to [RTMB::MakeADFun()].
+#' @param build_only return the TMB object, start values, map and bounds without fitting.
+#' @param pars a parameter table ([flacc_pars()] changed with [par_set()]): values, estimated or fixed, natural-scale
+#'   bounds and priors by parameter name. Rows not changed with `par_set()` are ignored.
+#' @param fleets a fleet table ([flacc_fleets()] changed with [fleet_set()]): catch SDs, F methods, selectivity forms,
+#'   composition and index weights, and q / variance groups by fleet, gear and index. Cells equal to what the
+#'   settings give change nothing.
 #' @return an object of class `flacc_fit`.
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
                       control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
-                      se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL) {
+                      se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL, fleets = NULL) {
   t0 <- Sys.time()
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
+  settings0 <- settings; sel_fixed0 <- sel_fixed; sel_init0 <- sel_init   # as given, for update_flacc()
+  if (!is.null(fleets)) {                           # fleet table (fleet_set()): into settings, selectivity forms into data
+    ft <- flacc_fleets_apply(fleets, data, settings); data <- ft$data; settings <- ft$settings
+  }
   settings <- flacc_tidy_settings(data, settings)   # names and natural-scale values -> internal forms
-  pars_tr <- NULL; sel_fixed0 <- sel_fixed; sel_init0 <- sel_init; settings0 <- settings
+  pars_tr <- NULL
   if (!is.null(pars)) {                             # parameter table (par_set()): into settings, sel_fixed / sel_init, start, map
     pars_tr <- flacc_pars_apply(pars, data, settings, sel_fixed, sel_init)
     settings <- pars_tr$settings; sel_fixed <- pars_tr$sel_fixed; sel_init <- pars_tr$sel_init
@@ -1476,7 +1486,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
                         sdrep = sd, maxgrad = max(abs(obj$gr(opt$par))),
                         time = c(total = as.numeric(difftime(Sys.time(), t0, units = "secs")), optim = t_opt)),
                    class = "flacc_fit")
-  fit$args <- list(sel_fixed = sel_fixed0, sel_init = sel_init0, pars = pars, start = start, map = map_user, control = control, newton = newton, se = se)
+  fit$args <- list(sel_fixed = sel_fixed0, sel_init = sel_init0, pars = pars, fleets = fleets, start = start, map = map_user, control = control, newton = newton, se = se)
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
   # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
   if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
@@ -1485,7 +1495,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
   }
-  if (!is.null(pars)) { fit$pars_in <- pars; fit$settings_user <- settings0 }   # settings before the table went in
+  if (!is.null(pars)) fit$pars_in <- pars
+  if (!is.null(pars) || !is.null(fleets)) fit$settings_user <- settings0   # settings before the tables went in
   fit$bounds <- list(lo = stats::setNames(lo, names(opt$par)), hi = stats::setNames(hi, names(opt$par)))
   fit$map <- map
   fit$par <- obj$env$parList(opt$par)  # estimates as a parameter list (usable as start after the fit is saved and reloaded)

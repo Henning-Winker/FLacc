@@ -1,3 +1,6 @@
+# label of index group k: its q_group / var_group name when several indices share it, else the index names
+grp_label <- function(sets, k, gi) if (length(gi) > 1 && !is.null(names(sets))) names(sets)[which(sets == k)[1]] else paste(gi, collapse = "+")
+
 # Parameter table of a fit (settings redesign, step 1): every parameter by name (block.gear.parameter), with its
 # value on the natural scale, whether it is estimated, its SE, gradient and bounds. Year-indexed vectors (F,
 # recruitment and selectivity deviations) are one block row each; par_values() returns their full vectors.
@@ -32,9 +35,9 @@ flacc_par_rows <- function(nm, v, fit) {
       one(paste0("sel.", g, ".", lab, ".dev"), x$di, mean(v[x$di]), "deviation", g) })),
     log_dm = do.call(rbind, lapply(seq_len(n), function(k) one(paste0("dm.", d$gears[k]), k, exp(v[k]), "log", d$gears[k]))),
     log_q = do.call(rbind, lapply(seq_len(n), function(k) {
-      gi <- names(d$indices)[s$sets.q == k]; one(paste0("q.", paste(gi, collapse = "+")), k, exp(v[k]), "log", paste(gi, collapse = "+")) })),
+      gi <- names(d$indices)[s$sets.q == k]; lb <- grp_label(st$sets.q, k, gi); one(paste0("q.", lb), k, exp(v[k]), "log", paste(gi, collapse = "+")) })),
     log_sdi = do.call(rbind, lapply(seq_len(n), function(k) {
-      gi <- names(d$indices)[s$sets.var == k]; one(paste0("sdi.", paste(gi, collapse = "+")), k, exp(v[k]), "log", paste(gi, collapse = "+")) })),
+      gi <- names(d$indices)[s$sets.var == k]; lb <- grp_label(st$sets.var, k, gi); one(paste0("sdi.", lb), k, exp(v[k]), "log", paste(gi, collapse = "+")) })),
     log_linf = , log_k = , log_cvl = , log_cvl2 = , log_L1 = {
       lab <- c(log_linf = "linf", log_k = "k", log_cvl = "cv", log_cvl2 = "cv2", log_L1 = "L1")[[nm]]
       sx <- s$sexes %||% "U"
@@ -58,7 +61,9 @@ flacc_par_rows <- function(nm, v, fit) {
 #' @return a data frame of class `flacc_pars`.
 #' @export
 flacc_pars <- function(fit, est_only = FALSE, ...) {
-  if (inherits(fit, "flacc_data")) fit <- flacc_pars_build(fit, ...)   # before fitting: the table of a data set and settings
+  if (inherits(fit, "flacc_ss3"))                                   # a conversion: with its fixed and start selectivity
+    fit <- flacc_pars_build(fit$data, fit$settings, sel_fixed = fit$sel_fixed, sel_init = fit$sel_init, ...)
+  else if (inherits(fit, "flacc_data")) fit <- flacc_pars_build(fit, ...)   # before fitting: the table of a data set and settings
   pl <- fit$par; map <- fit$map; opt <- fit$opt
   rnd <- if (!is.null(fit$obj$env$random)) unique(names(fit$obj$env$par)[fit$obj$env$random]) else
     if (identical(fit$settings$rec_devs, "random")) c("rdev", "rdev_init") else character(0)
@@ -121,12 +126,12 @@ flacc_pars <- function(fit, est_only = FALSE, ...) {
 
 #' @export
 print.flacc_pars <- function(x, digits = 4, ...) {
-  y <- as.data.frame(unclass(x))[, c("name", "n", "value", "est", "lower", "upper", "se", "grad", "at_bound")]
-  y$lower <- signif(y$lower, digits); y$upper <- signif(y$upper, digits)
+  y <- as.data.frame(unclass(x)); y <- y[, intersect(c("name", "n", "value", "est", "lower", "upper", "se", "grad", "at_bound"), names(y)), drop = FALSE]
+  if (!is.null(y$lower)) y$lower <- signif(y$lower, digits); if (!is.null(y$upper)) y$upper <- signif(y$upper, digits)
   if (!is.null(x$prior)) y$prior <- vapply(x$prior, function(p) if (is.null(p)) "" else
     paste0(p$type, if (is.finite(p$mu)) paste0("(", signif(p$mu, 3), ", ", p$sd, ")") else paste0("(", p$sd, ")")), "")
   if (!is.null(x$set)) y$set <- ifelse(x$set, "*", "")
-  y$value <- signif(y$value, digits); y$se <- signif(y$se, 3); y$grad <- signif(y$grad, 2)
+  if (!is.null(y$value)) y$value <- signif(y$value, digits); if (!is.null(y$se)) y$se <- signif(y$se, 3); if (!is.null(y$grad)) y$grad <- signif(y$grad, 2)
   print(y, row.names = FALSE)
   invisible(x)
 }
