@@ -9,7 +9,9 @@
 #
 # settings$spinup: list(years = "auto" or a number, min = 5, max = 20, start = "unfished" or "F",
 #   sigmaF = 0.2, dep_prior = NULL or c(median, sd) of SSB/SSB0 at the start of the spin-up (lognormal),
-#   share_years = 3)
+#   share_years = 3, F_prior = NULL)
+# F_prior: F by fleet in the last spin-up year (e.g. FLicc's apical F by gear in the first length year), as a vector
+#   (named by fleet) or list(F =, sd = 0.3): lognormal prior on the total, and the fleet shares of the spin-up F.
 # "auto": min(max, max(min, min(plus group, round(log(20) / M)))), M the mean natural mortality over ages >= 1,
 # All model structures: annual or seasonal (F by season from season_F or the season catch shares), sexes, areas
 # (the F of an area model as in data years), empirical weight at age (first data year repeated).
@@ -65,6 +67,15 @@ flacc_spinup_setup <- function(data, settings) {
   if (sum(cs) <= 0) cs <- rep(1, length(data$fleets))     # no catch (catch_free): equal shares
   data <- flacc_extend_years(data, n)
   sp$n <- n; sp$share <- as.numeric(cs / sum(cs)); sp$sigmaF <- sp$sigmaF %||% 0.2
+  if (!is.null(sp$F_prior)) {              # F by fleet (e.g. from FLicc) for the last spin-up year: total F prior, fleet shares
+    fp <- sp$F_prior; if (is.numeric(fp)) fp <- list(F = fp, sd = 0.3)
+    fF <- as.numeric(fp$F)
+    if (length(fF) == length(data$fleets)) {
+      if (!is.null(names(fp$F))) fF <- as.numeric(fp$F[data$fleets])
+      if (all(is.finite(fF)) && sum(fF) > 0) sp$share <- fF / sum(fF)
+    }
+    sp$F_prior <- list(F = fF, sd = fp$sd %||% 0.3)
+  }
   if (!is.null(data$C_season)) {           # catch by season given: season shares of each fleet's F from the first data years
     cq <- apply(data$C_season[sp$n + k, , , drop = FALSE], c(2, 3), sum)
     cq[, colSums(cq) <= 0] <- 1; sp$season_share <- sweep(cq, 2, colSums(cq), "/")

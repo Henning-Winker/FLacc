@@ -923,6 +923,8 @@ flacc_objective <- function(data, settings, s) {
       nll_F <- nll_F - RTMB::dnorm(log(Ftot[s$nsp + 1] + 1e-12) - log_Fsp[s$nsp], 0, sgF, TRUE)
       dp <- settings$spinup$dep_prior
       if (!is.null(dp)) nll_F <- nll_F - RTMB::dnorm(log(SSB[1] / SSB0), log(dp[1]), dp[2], TRUE)
+      fp <- settings$spinup$F_prior        # e.g. FLicc's F in the first length year: lognormal on the last spin-up F
+      if (!is.null(fp)) nll_F <- nll_F - RTMB::dnorm(log_Fsp[s$nsp], log(sum(fp$F)), fp$sd, TRUE)
     }
     if (!is.null(settings$dep_prior)) {   # SSS-style prior on SSB/SSB0 in one year (default: the last year), lognormal
       dq <- settings$dep_prior; yq <- match(dq$year %||% max(data$years), data$years)
@@ -1329,6 +1331,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (is.null(s$area$dev)) map$area_dev <- factor(NA)
   if (is.null(s$ret$ndev) || s$ret$ndev == 0) map$ret_dev <- factor(NA)
   if (length(par$log_Finit) > 1) { mFi <- seq_along(par$log_Finit); mFi[as.vector(settings$Finit) <= 0] <- NA; map$log_Finit <- factor(mFi) }
+  if (isFALSE(settings$Finit_est)) map$log_Finit <- factor(rep(NA, length(par$log_Finit)))   # initial F fixed at settings$Finit
   map$ret_par <- if (is.null(s$ret$f)) factor(NA) else { m <- seq_along(par$ret_par); m[!as.vector(s$ret$est)] <- NA; factor(m) }
   if (!s$off$n) map$sel_off <- factor(NA) else if (is.null(map_user$sel_off)) {
     fx <- unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$fixed %||% rep(FALSE, 5)))
