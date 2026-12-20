@@ -3,8 +3,10 @@ title: "Settings, the fleet table and the parameter table"
 ---
 
 ```{r}
-#| include: false
-source("_common.R")
+#| message: false
+library(FLacc)
+library(ggplot2)
+library(data.table)
 ```
 
 A FLacc model is specified by three objects. The rule for where a choice goes: if it is made once for the whole model

@@ -283,13 +283,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(FLCore); <span class="fu">library</span>(ggplotFL); <span class="fu">library</span>(FLRef); <span class="fu">library</span>(FLacc); <span class="fu">library</span>(ss3diags2)</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(ggplot2); <span class="fu">library</span>(data.table); <span class="fu">library</span>(patchwork)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>timed <span class="ot">&lt;-</span> <span class="cf">function</span>(expr) {   <span class="co"># wall time of a fit: building, fitting and the Hessian</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  t0 <span class="ot">&lt;-</span> <span class="fu">Sys.time</span>(); x <span class="ot">&lt;-</span> expr; x<span class="sc">$</span>wall <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">difftime</span>(<span class="fu">Sys.time</span>(), t0, <span class="at">units =</span> <span class="st">"secs"</span>)); x</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>ss3_seconds <span class="ot">&lt;-</span> <span class="cf">function</span>(rep) {   <span class="co"># SS3's own run time, from the report header ("0 hours, 5 minutes, 3 seconds.")</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="fu">as.numeric</span>(<span class="fu">regmatches</span>(rep<span class="sc">$</span>RunTime, <span class="fu">gregexpr</span>(<span class="st">"[0-9]+"</span>, rep<span class="sc">$</span>RunTime))[[<span class="dv">1</span>]]) <span class="sc">*</span> <span class="fu">c</span>(<span class="dv">3600</span>, <span class="dv">60</span>, <span class="dv">1</span>))</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>th <span class="ot">&lt;-</span> <span class="fu">theme_bw</span>(<span class="at">base_size =</span> <span class="dv">10</span>) <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">panel.grid.minor =</span> <span class="fu">element_blank</span>())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>th <span class="ot">&lt;-</span> <span class="fu">theme_bw</span>(<span class="at">base_size =</span> <span class="dv">10</span>) <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">panel.grid.minor =</span> <span class="fu">element_blank</span>())</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <section id="read-the-ss3-runs" class="level1">
 <h1>Read the SS3 runs</h1>
@@ -485,7 +479,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>f1 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp1, <span class="at">settings =</span> bio)</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>f1</span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15062.11 | max gradient 0.32 | convergence 0 </span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 2.84 , optimisation 1.13 </span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 2.6 , optimisation 0.98 </span></span>
 <span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2024 : 0.226 | SSB/SSBmsy: 0.674  | F/Fmsy: 0.382</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
@@ -493,12 +487,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="step-2-the-base">Step 2: the base</h2>
 <p>The selectivity parameters that SS3 estimates (ages 2-5 of both gears) are estimated as well:</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>f2 <span class="ot">&lt;-</span> <span class="fu">timed</span>(<span class="fu">fit_flacc_input</span>(inp, <span class="at">settings =</span> bio))</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>wall_base <span class="ot">&lt;-</span> f2<span class="sc">$</span>wall</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>f2</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15057.44 | max gradient 0.34 | convergence 0 </span></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 1.65 , optimisation 1.01 </span></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2024 : 0.235 | SSB/SSBmsy: 0.7  | F/Fmsy: 0.364</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>f2 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp, <span class="at">settings =</span> bio)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>f2</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15057.44 | max gradient 0.34 | convergence 0 </span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 1.68 , optimisation 1.04 </span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2024 : 0.235 | SSB/SSBmsy: 0.7  | F/Fmsy: 0.364</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>Check the optimum with a jitter (six refits from random starts around the estimates); if a run ends lower, refit from it and repeat:</p>
 <div class="cell" data-layout-align="center">
@@ -524,7 +517,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>f3 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">sel_fun =</span> <span class="fu">list</span>(<span class="at">Fleet =</span> <span class="st">"logistic_age"</span>, <span class="at">Acoustics =</span> <span class="st">"logistic_age"</span>))</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>f3</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15121.34 | max gradient 0.11 | convergence 0 </span></span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 1.54 , optimisation 0.94 </span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 1.4 , optimisation 0.81 </span></span>
 <span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2024 : 0.24 | SSB/SSBmsy: 0.713  | F/Fmsy: 0.365</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
@@ -532,7 +525,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="the-steps-against-ss3">The steps against SS3</h2>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">"SS3 approximation"</span> <span class="ot">=</span> f1, <span class="st">"base"</span> <span class="ot">=</span> f2, <span class="st">"FLicc logistic at age"</span> <span class="ot">=</span> f3)</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>dq <span class="ot">&lt;-</span> <span class="cf">function</span>(l) rep<span class="sc">$</span>derived_quants[l, <span class="st">"Value"</span>]</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>dq <span class="ot">&lt;-</span> rep<span class="sc">$</span>derived_quants[, <span class="st">"Value"</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]   <span class="co"># SS3 derived quantities</span></span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>ny <span class="ot">&lt;-</span> <span class="fu">length</span>(d<span class="sc">$</span>years)</span>
 <span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(fits), <span class="cf">function</span>(m) {</span>
@@ -541,8 +534,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>             <span class="at">SSB0 =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB0), <span class="at">SSB2024 =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB[ny]), <span class="at">F2024 =</span> <span class="fu">round</span>(<span class="fu">flacc_fbar</span>(f)<span class="sc">$</span>Fbar[ny], <span class="dv">3</span>),</span>
 <span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>             <span class="at">h =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>h, <span class="dv">3</span>), <span class="at">seconds =</span> <span class="fu">round</span>(f<span class="sc">$</span>time[[<span class="st">"total"</span>]], <span class="dv">1</span>))</span>
 <span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>}))</span>
-<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">data.table</span>(<span class="at">model =</span> <span class="st">"SS3"</span>, <span class="at">SSB0 =</span> <span class="fu">round</span>(<span class="fu">dq</span>(<span class="st">"SSB_Virgin"</span>)), <span class="at">SSB2024 =</span> <span class="fu">round</span>(<span class="fu">dq</span>(<span class="st">"SSB_2024"</span>)),</span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>                        <span class="at">F2024 =</span> <span class="fu">round</span>(<span class="fu">dq</span>(<span class="st">"F_2024"</span>), <span class="dv">3</span>), <span class="at">h =</span> <span class="fu">round</span>(rep<span class="sc">$</span>parameters[<span class="st">"SR_BH_steep"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>)), tab, <span class="at">fill =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">data.table</span>(<span class="at">model =</span> <span class="st">"SS3"</span>, <span class="at">SSB0 =</span> <span class="fu">round</span>(dq[<span class="st">"SSB_Virgin"</span>, <span class="dv">1</span>]), <span class="at">SSB2024 =</span> <span class="fu">round</span>(dq[<span class="st">"SSB_2024"</span>, <span class="dv">1</span>]),</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>                        <span class="at">F2024 =</span> <span class="fu">round</span>(dq[<span class="st">"F_2024"</span>, <span class="dv">1</span>], <span class="dv">3</span>), <span class="at">h =</span> <span class="fu">round</span>(rep<span class="sc">$</span>parameters[<span class="st">"SR_BH_steep"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>)), tab, <span class="at">fill =</span> <span class="cn">TRUE</span>)</span>
 <span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
@@ -587,7 +580,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.760</td>
 <td style="text-align: right;">186</td>
 <td style="text-align: right;">15062.1</td>
-<td style="text-align: right;">2.8</td>
+<td style="text-align: right;">2.6</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">base</td>
@@ -607,7 +600,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.741</td>
 <td style="text-align: right;">190</td>
 <td style="text-align: right;">15121.3</td>
-<td style="text-align: right;">1.5</td>
+<td style="text-align: right;">1.4</td>
 </tr>
 </tbody>
 </table>
@@ -708,7 +701,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.156</td>
 <td style="text-align: right;">0.744</td>
 <td style="text-align: right;">0.749</td>
-<td style="text-align: right;">1.9</td>
+<td style="text-align: right;">2.0</td>
 </tr>
 </tbody>
 </table>
@@ -927,26 +920,78 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>FLR outputs</h1>
 <section id="results-and-forecasts" class="level2">
 <h2 class="anchored" data-anchor-id="results-and-forecasts">Results and forecasts</h2>
-<p>Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of Fmsy, for the model above (the same block as on every page of the guide; refits kept in <code>fits/diag/</code>):</p>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>dfit <span class="ot">&lt;-</span> f2; did <span class="ot">&lt;-</span> <span class="st">"her"</span>; dquant <span class="ot">&lt;-</span> <span class="st">"age"</span></span>
-<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(dfit<span class="sc">$</span>obj)) dfit <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(dfit, <span class="at">start =</span> <span class="st">"fit"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</div>
-<!-- generated by dev/make_diag_h4.py from _diag_results.qmd: do not edit -->
 <section id="results" class="level3">
 <h3 class="anchored" data-anchor-id="results">Results</h3>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_trj_flacc</span>(dfit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(f2)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-21-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+<p><img src="herring_files/figure-html/unnamed-chunk-19-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_kobe_flacc</span>(f2)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="herring_files/figure-html/unnamed-chunk-19-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(f2, <span class="at">at =</span> <span class="st">"age"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="herring_files/figure-html/unnamed-chunk-19-3.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_fapic_flacc</span>(f2)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="herring_files/figure-html/unnamed-chunk-19-4.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_eqcurves_flacc</span>(f2)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="herring_files/figure-html/unnamed-chunk-19-5.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
 </figure>
 </div>
 </div>
 </div>
+<p>Dynamic B0 (the stock without fishing, with the same recruitment), the SSB lost to each fleet:</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_kobe_flacc</span>(dfit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_dynB0_flacc</span>(<span class="fu">flacc_dynB0</span>(f2))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="herring_files/figure-html/unnamed-chunk-20-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_partial_impact</span>(<span class="fu">flacc_partial_impact</span>(f2))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="herring_files/figure-html/unnamed-chunk-20-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="forecasts" class="level3">
+<h3 class="anchored" data-anchor-id="forecasts">Forecasts</h3>
+<p>Ten years at constant F as fractions of Fmsy, recruitment from the stock-recruitment relationship with autocorrelated deviations, 500 draws from the estimates and their covariance:</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>pj <span class="ot">&lt;-</span> <span class="fu">flacc_project</span>(f2, <span class="at">fmsy =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.5</span>, <span class="fl">0.75</span>, <span class="dv">1</span>, <span class="fl">1.25</span>), <span class="at">nyears =</span> <span class="dv">10</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_projection</span>(pj)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -954,184 +999,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </figure>
 </div>
 </div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_sel_flacc</span>(dfit, <span class="at">at =</span> <span class="cf">if</span> (dquant <span class="sc">==</span> <span class="st">"age"</span>) <span class="st">"age"</span> <span class="cf">else</span> <span class="st">"length"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_fwdtable</span>(pj)</span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       Basis Catch 2025 F/Fmsy 2025 Fbar 2025 SSB/SSBmsy 2026 SSB/SSB0 2026</span></span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    0 Fmsy          0        0.00     0.000           0.841         0.280</span></span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2  0.5 Fmsy      94764        0.50     0.150           0.758         0.254</span></span>
+<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy     137937        0.75     0.225           0.722         0.242</span></span>
+<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy     178293        1.00     0.300           0.686         0.231</span></span>
+<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy     215530        1.25     0.374           0.653         0.219</span></span>
+<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   SSB change % P(SSB&gt;Blim) % P(SSB&gt;Bpa) % P(SSB&gt;SSBmsy) %</span></span>
+<span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1         25.8           100         99.0            19.4</span></span>
+<span id="cb45-10"><a href="#cb45-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2         14.0           100         96.8             8.0</span></span>
+<span id="cb45-11"><a href="#cb45-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3          8.5           100         95.4             3.6</span></span>
+<span id="cb45-12"><a href="#cb45-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4          3.3           100         93.6             2.4</span></span>
+<span id="cb45-13"><a href="#cb45-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5         -1.2           100         91.4             1.0</span></span>
+<span id="cb45-14"><a href="#cb45-14" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-23-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_fapic_flacc</span>(dfit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-24-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_eqcurves_flacc</span>(dfit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-25-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<p>Dynamic B0 (the stock without fishing, with the same recruitment) and the share of fishing impact by fleet:</p>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_dynB0_flacc</span>(<span class="fu">flacc_dynB0</span>(dfit)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-26-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dshow</span>(<span class="fu">plot_partial_impact</span>(<span class="fu">flacc_partial_impact</span>(dfit)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-27-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (dquant <span class="sc">==</span> <span class="st">"len"</span>) <span class="fu">dshow</span>(<span class="fu">plot_cohort_flacc</span>(<span class="fu">flacc_cohort</span>(dfit)))   <span class="co"># the cohort check needs a survey with lengths</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (two_sex) <span class="fu">dshow</span>(<span class="fu">plot_sexratio_flacc</span>(dfit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</div>
-</section>
-<section id="forecasts" class="level3">
-<h3 class="anchored" data-anchor-id="forecasts">Forecasts</h3>
-<p>Ten years at constant F, as fractions of Fmsy (0 to 1.25), with recruitment from the stock-recruitment relationship and autocorrelated deviations, 500 draws from the estimates and their covariance:</p>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>pj <span class="ot">&lt;-</span> <span class="fu">dtry</span>(<span class="fu">dkeep</span>(<span class="st">"project"</span>, <span class="fu">flacc_project</span>(dfit, <span class="at">fmsy =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.5</span>, <span class="fl">0.75</span>, <span class="dv">1</span>, <span class="fl">1.25</span>), <span class="at">nyears =</span> <span class="dv">10</span>)), <span class="st">"Projection"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(pj)) <span class="fu">dshow</span>(<span class="fu">plot_flacc_projection</span>(pj))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-31-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
-</figure>
-</div>
-</div>
-</div>
-<p>Probabilities and medians in the final year (B above Bmsy, above the threshold, F below Fmsy):</p>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a>ft <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(pj)) <span class="fu">dtry</span>(<span class="fu">flacc_fwdtable</span>(pj), <span class="st">"Forecast table"</span>)</span>
-<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(ft)) knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">head</span>(ft, <span class="dv">10</span>), <span class="at">digits =</span> <span class="dv">3</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 7%">
-<col style="width: 8%">
-<col style="width: 9%">
-<col style="width: 7%">
-<col style="width: 12%">
-<col style="width: 10%">
-<col style="width: 10%">
-<col style="width: 10%">
-<col style="width: 10%">
-<col style="width: 12%">
-</colgroup>
-<thead>
-<tr class="header">
-<th style="text-align: left;">Basis</th>
-<th style="text-align: right;">Catch 2025</th>
-<th style="text-align: right;">F/Fmsy 2025</th>
-<th style="text-align: right;">Fbar 2025</th>
-<th style="text-align: right;">SSB/SSBmsy 2026</th>
-<th style="text-align: right;">SSB/SSB0 2026</th>
-<th style="text-align: right;">SSB change %</th>
-<th style="text-align: right;">P(SSB&gt;Blim) %</th>
-<th style="text-align: right;">P(SSB&gt;Bpa) %</th>
-<th style="text-align: right;">P(SSB&gt;SSBmsy) %</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td style="text-align: left;">0 Fmsy</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">0.00</td>
-<td style="text-align: right;">0.000</td>
-<td style="text-align: right;">0.841</td>
-<td style="text-align: right;">0.280</td>
-<td style="text-align: right;">25.8</td>
-<td style="text-align: right;">100</td>
-<td style="text-align: right;">99.0</td>
-<td style="text-align: right;">19.4</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">0.5 Fmsy</td>
-<td style="text-align: right;">94764</td>
-<td style="text-align: right;">0.50</td>
-<td style="text-align: right;">0.150</td>
-<td style="text-align: right;">0.758</td>
-<td style="text-align: right;">0.254</td>
-<td style="text-align: right;">14.0</td>
-<td style="text-align: right;">100</td>
-<td style="text-align: right;">96.8</td>
-<td style="text-align: right;">8.0</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">0.75 Fmsy</td>
-<td style="text-align: right;">137937</td>
-<td style="text-align: right;">0.75</td>
-<td style="text-align: right;">0.225</td>
-<td style="text-align: right;">0.722</td>
-<td style="text-align: right;">0.242</td>
-<td style="text-align: right;">8.5</td>
-<td style="text-align: right;">100</td>
-<td style="text-align: right;">95.4</td>
-<td style="text-align: right;">3.6</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">1 Fmsy</td>
-<td style="text-align: right;">178293</td>
-<td style="text-align: right;">1.00</td>
-<td style="text-align: right;">0.300</td>
-<td style="text-align: right;">0.686</td>
-<td style="text-align: right;">0.231</td>
-<td style="text-align: right;">3.3</td>
-<td style="text-align: right;">100</td>
-<td style="text-align: right;">93.6</td>
-<td style="text-align: right;">2.4</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">1.25 Fmsy</td>
-<td style="text-align: right;">215530</td>
-<td style="text-align: right;">1.25</td>
-<td style="text-align: right;">0.374</td>
-<td style="text-align: right;">0.653</td>
-<td style="text-align: right;">0.219</td>
-<td style="text-align: right;">-1.2</td>
-<td style="text-align: right;">100</td>
-<td style="text-align: right;">91.4</td>
-<td style="text-align: right;">1.0</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
-<div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(pj)) <span class="fu">dshow</span>(<span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj)))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output-display">
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="herring_files/figure-html/unnamed-chunk-33-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+<p><img src="herring_files/figure-html/unnamed-chunk-22-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
 </figure>
 </div>
 </div>
@@ -1142,40 +1027,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="flstockr-with-iterations">FLStockR with iterations</h2>
 <p><code>flacc2FLStockR()</code> for each run: 200 parameter draws from the fit’s covariance, each run through the model, with M and weights at age by year in the FLR slots.</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>stks <span class="ot">&lt;-</span> <span class="fu">FLStocks</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(bases), <span class="cf">function</span>(k) <span class="fu">flacc2FLStockR</span>(bases[[k]], <span class="at">nsim =</span> <span class="dv">200</span>, <span class="at">name =</span> k)))</span>
-<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(stks) <span class="ot">&lt;-</span> <span class="fu">names</span>(bases)</span>
-<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a><span class="fu">lapply</span>(stks, dim)</span>
-<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $Run1</span></span>
-<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]   9 122   1   1   1 200</span></span>
-<span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $Run2</span></span>
-<span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]   9 122   1   1   1 200</span></span>
-<span id="cb50-9"><a href="#cb50-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb50-10"><a href="#cb50-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $Run3</span></span>
-<span id="cb50-11"><a href="#cb50-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]   9 122   1   1   1 200</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>stks <span class="ot">&lt;-</span> <span class="fu">FLStocks</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(bases), <span class="cf">function</span>(k) <span class="fu">flacc2FLStockR</span>(bases[[k]], <span class="at">nsim =</span> <span class="dv">200</span>, <span class="at">name =</span> k)))</span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(stks) <span class="ot">&lt;-</span> <span class="fu">names</span>(bases)</span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a><span class="fu">lapply</span>(stks, dim)</span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $Run1</span></span>
+<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]   9 122   1   1   1 200</span></span>
+<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $Run2</span></span>
+<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]   9 122   1   1   1 200</span></span>
+<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $Run3</span></span>
+<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]   9 122   1   1   1 200</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>The FLR slots reproduce the model exactly (Run1):</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb51"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_flr_check</span>(stks<span class="sc">$</span>Run1, bases<span class="sc">$</span>Run1)</span>
-<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                    quantity max_rel_diff</span></span>
-<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1                       SSB 2.220446e-16</span></span>
-<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2                     catch 2.220446e-16</span></span>
-<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3               recruitment 0.000000e+00</span></span>
-<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4                  survival 0.000000e+00</span></span>
-<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5           Baranov catch.n 5.551115e-16</span></span>
-<span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6              m vs input M 1.443290e-15</span></span>
-<span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7 Fbar vs flacc_fbar (mean) 2.056643e-16</span></span>
-<span id="cb51-10"><a href="#cb51-10" aria-hidden="true" tabindex="-1"></a><span class="fu">iterMedians</span>(stks<span class="sc">$</span>Run1<span class="sc">@</span>refpts)</span>
-<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; An object of class "FLPar"</span></span>
-<span id="cb51-12"><a href="#cb51-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; params</span></span>
-<span id="cb51-13"><a href="#cb51-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Ftgt        Btgt         MSY          B0          R0        Blim </span></span>
-<span id="cb51-14"><a href="#cb51-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    2.99e-01    1.20e+06    2.69e+05    3.58e+06    2.86e+07    3.60e+05 </span></span>
-<span id="cb51-15"><a href="#cb51-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Bthr Fmsy_apical </span></span>
-<span id="cb51-16"><a href="#cb51-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    6.00e+05    3.79e-01 </span></span>
-<span id="cb51-17"><a href="#cb51-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; units:  NA NA NA NA NA NA NA NA</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_flr_check</span>(stks<span class="sc">$</span>Run1, bases<span class="sc">$</span>Run1)</span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                    quantity max_rel_diff</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1                       SSB 2.220446e-16</span></span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2                     catch 2.220446e-16</span></span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3               recruitment 0.000000e+00</span></span>
+<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4                  survival 0.000000e+00</span></span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5           Baranov catch.n 5.551115e-16</span></span>
+<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6              m vs input M 1.443290e-15</span></span>
+<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7 Fbar vs flacc_fbar (mean) 2.056643e-16</span></span>
+<span id="cb47-10"><a href="#cb47-10" aria-hidden="true" tabindex="-1"></a><span class="fu">iterMedians</span>(stks<span class="sc">$</span>Run1<span class="sc">@</span>refpts)</span>
+<span id="cb47-11"><a href="#cb47-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; An object of class "FLPar"</span></span>
+<span id="cb47-12"><a href="#cb47-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; params</span></span>
+<span id="cb47-13"><a href="#cb47-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Ftgt        Btgt         MSY          B0          R0        Blim </span></span>
+<span id="cb47-14"><a href="#cb47-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    2.99e-01    1.20e+06    2.69e+05    3.58e+06    2.86e+07    3.60e+05 </span></span>
+<span id="cb47-15"><a href="#cb47-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Bthr Fmsy_apical </span></span>
+<span id="cb47-16"><a href="#cb47-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    6.00e+05    3.79e-01 </span></span>
+<span id="cb47-17"><a href="#cb47-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; units:  NA NA NA NA NA NA NA NA</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(stks) <span class="sc">+</span> th</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(stks) <span class="sc">+</span> th</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1189,8 +1074,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="the-advice-plot">The advice plot</h2>
 <p><code>FLRef::plotAdvice()</code> by run, with the reference points in Fbar (FLacc’s apical Fmsy left out):</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>rpn <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Ftgt"</span>, <span class="st">"Btgt"</span>, <span class="st">"MSY"</span>, <span class="st">"B0"</span>, <span class="st">"R0"</span>, <span class="st">"Blim"</span>, <span class="st">"Bthr"</span>)</span>
-<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (k <span class="cf">in</span> <span class="fu">names</span>(stks)) <span class="fu">print</span>(<span class="fu">plotAdvice</span>(stks[[k]], <span class="at">rpts =</span> <span class="fu">iterMedians</span>(stks[[k]]<span class="sc">@</span>refpts)[rpn]) <span class="sc">+</span> <span class="fu">labs</span>(<span class="at">title =</span> k))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>rpn <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Ftgt"</span>, <span class="st">"Btgt"</span>, <span class="st">"MSY"</span>, <span class="st">"B0"</span>, <span class="st">"R0"</span>, <span class="st">"Blim"</span>, <span class="st">"Bthr"</span>)</span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (k <span class="cf">in</span> <span class="fu">names</span>(stks)) <span class="fu">print</span>(<span class="fu">plotAdvice</span>(stks[[k]], <span class="at">rpts =</span> <span class="fu">iterMedians</span>(stks[[k]]<span class="sc">@</span>refpts)[rpn]) <span class="sc">+</span> <span class="fu">labs</span>(<span class="at">title =</span> k))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1219,66 +1104,66 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>Run time</h1>
 <p>The base model with the Hessian (as SS3 runs by default). FLacc: building, fitting and the Hessian on this machine (2-core cloud machine). SS3: its own run time from the report header (<code>RunTime</code>), on the machine that ran it (with the Hessian: check the report has standard deviations); the SS3 input files are not in ss3diags2, so it cannot be rerun here. FLacc: the Run1 base fit before the jitter checks.</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>rt <span class="ot">&lt;-</span> <span class="fu">data.table</span>(<span class="at">stock =</span> <span class="st">"her_2532"</span>, <span class="at">model =</span> <span class="fu">c</span>(<span class="st">"SS3 (with Hessian)"</span>, <span class="st">"FLacc (with Hessian)"</span>),</span>
-<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>                 <span class="at">seconds =</span> <span class="fu">round</span>(<span class="fu">c</span>(<span class="fu">ss3_seconds</span>(rep), wall_base), <span class="dv">1</span>), <span class="at">machine =</span> <span class="fu">c</span>(<span class="fu">paste</span>(<span class="st">"machine that wrote the report,"</span>, <span class="fu">format</span>(<span class="fu">as.Date</span>(<span class="fu">as.POSIXct</span>(rep<span class="sc">$</span>repfiletime, <span class="at">format =</span> <span class="st">"%a %b %d %H:%M:%S %Y"</span>)))), <span class="st">"this machine"</span>))</span>
-<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>rt[, ratio <span class="sc">:</span><span class="er">=</span> <span class="fu">round</span>(seconds[<span class="dv">1</span>] <span class="sc">/</span> seconds, <span class="dv">1</span>)][]</span>
-<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       stock                model seconds</span></span>
-<span id="cb54-5"><a href="#cb54-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;char&gt;               &lt;char&gt;   &lt;num&gt;</span></span>
-<span id="cb54-6"><a href="#cb54-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: her_2532   SS3 (with Hessian)    60.0</span></span>
-<span id="cb54-7"><a href="#cb54-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: her_2532 FLacc (with Hessian)     1.9</span></span>
-<span id="cb54-8"><a href="#cb54-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                                      machine ratio</span></span>
-<span id="cb54-9"><a href="#cb54-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                                       &lt;char&gt; &lt;num&gt;</span></span>
-<span id="cb54-10"><a href="#cb54-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: machine that wrote the report, 2025-04-29   1.0</span></span>
-<span id="cb54-11"><a href="#cb54-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:                              this machine  31.6</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>rt <span class="ot">&lt;-</span> <span class="fu">data.table</span>(<span class="at">stock =</span> <span class="st">"her_2532"</span>, <span class="at">model =</span> <span class="fu">c</span>(<span class="st">"SS3 (with Hessian)"</span>, <span class="st">"FLacc (with Hessian)"</span>),</span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>                 <span class="at">seconds =</span> <span class="fu">round</span>(<span class="fu">c</span>(<span class="fu">ss3_runtime</span>(rep), f2<span class="sc">$</span>time[[<span class="st">"total"</span>]]), <span class="dv">1</span>), <span class="at">machine =</span> <span class="fu">c</span>(<span class="fu">paste</span>(<span class="st">"machine that wrote the report,"</span>, <span class="fu">format</span>(<span class="fu">as.Date</span>(<span class="fu">as.POSIXct</span>(rep<span class="sc">$</span>repfiletime, <span class="at">format =</span> <span class="st">"%a %b %d %H:%M:%S %Y"</span>)))), <span class="st">"this machine"</span>))</span>
+<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a>rt[, ratio <span class="sc">:</span><span class="er">=</span> <span class="fu">round</span>(seconds[<span class="dv">1</span>] <span class="sc">/</span> seconds, <span class="dv">1</span>)][]</span>
+<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       stock                model seconds</span></span>
+<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;char&gt;               &lt;char&gt;   &lt;num&gt;</span></span>
+<span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: her_2532   SS3 (with Hessian)    60.0</span></span>
+<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: her_2532 FLacc (with Hessian)     1.7</span></span>
+<span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                                      machine ratio</span></span>
+<span id="cb50-9"><a href="#cb50-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                                       &lt;char&gt; &lt;num&gt;</span></span>
+<span id="cb50-10"><a href="#cb50-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: machine that wrote the report, 2025-04-29   1.0</span></span>
+<span id="cb50-11"><a href="#cb50-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:                              this machine  35.3</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="session" class="level1">
 <h1>Session</h1>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span>
-<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; R version 4.5.3 (2026-03-11)</span></span>
-<span id="cb55-3"><a href="#cb55-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Platform: x86_64-conda-linux-gnu</span></span>
-<span id="cb55-4"><a href="#cb55-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Running under: Ubuntu 24.04.5 LTS</span></span>
-<span id="cb55-5"><a href="#cb55-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb55-6"><a href="#cb55-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Matrix products: default</span></span>
-<span id="cb55-7"><a href="#cb55-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; BLAS/LAPACK: /root/.claude-science/cc/042486f3ed904967/compute.envs/gen/272d8aa20089ece35ebeeb2367a91be42640a55bb1e8b56e78cad1cf2e6ac737/lib/libopenblasp-r0.3.34.so;  LAPACK version 3.12.0</span></span>
-<span id="cb55-8"><a href="#cb55-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb55-9"><a href="#cb55-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; locale:</span></span>
-<span id="cb55-10"><a href="#cb55-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] C</span></span>
-<span id="cb55-11"><a href="#cb55-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb55-12"><a href="#cb55-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time zone: Africa/Windhoek</span></span>
-<span id="cb55-13"><a href="#cb55-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; tzcode source: system (glibc)</span></span>
-<span id="cb55-14"><a href="#cb55-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb55-15"><a href="#cb55-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; attached base packages:</span></span>
-<span id="cb55-16"><a href="#cb55-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
-<span id="cb55-17"><a href="#cb55-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb55-18"><a href="#cb55-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; other attached packages:</span></span>
-<span id="cb55-19"><a href="#cb55-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] patchwork_1.3.2      ss3diags2_0.1.0.9000 FLacc_0.0.1         </span></span>
-<span id="cb55-20"><a href="#cb55-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [4] FLRef_1.14.1         FLSRTMB_1.1.7        doFuture_1.4.0      </span></span>
-<span id="cb55-21"><a href="#cb55-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [7] foreach_1.5.2        mse_2.4.14           progressr_1.1.0     </span></span>
-<span id="cb55-22"><a href="#cb55-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [10] future_1.83.0        data.table_1.18.6.1  FLasher_0.7.3       </span></span>
-<span id="cb55-23"><a href="#cb55-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [13] FLFishery_0.4.1      FLBRP_2.5.10         ggplotFL_2.7.4      </span></span>
-<span id="cb55-24"><a href="#cb55-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [16] ggplot2_4.0.3        FLCore_2.6.34        lattice_0.23-1      </span></span>
-<span id="cb55-25"><a href="#cb55-25" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb55-26"><a href="#cb55-26" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
-<span id="cb55-27"><a href="#cb55-27" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] generics_0.1.4      listenv_1.1.0       digest_0.6.39      </span></span>
-<span id="cb55-28"><a href="#cb55-28" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [4] magrittr_2.0.5      evaluate_1.0.5      grid_4.5.3         </span></span>
-<span id="cb55-29"><a href="#cb55-29" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [7] RColorBrewer_1.1-3  iterators_1.0.14    fastmap_1.2.0      </span></span>
-<span id="cb55-30"><a href="#cb55-30" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [10] jsonlite_2.0.0      Matrix_1.7-5        ggrepel_0.9.8      </span></span>
-<span id="cb55-31"><a href="#cb55-31" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [13] RTMB_2.0            gridExtra_2.3.1     viridisLite_0.4.3  </span></span>
-<span id="cb55-32"><a href="#cb55-32" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [16] scales_1.4.0        isoband_0.3.0       codetools_0.2-20   </span></span>
-<span id="cb55-33"><a href="#cb55-33" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [19] cli_3.6.6           rlang_1.3.0         future.apply_1.21.0</span></span>
-<span id="cb55-34"><a href="#cb55-34" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [22] parallelly_1.50.0   cowplot_1.2.0       withr_3.0.3        </span></span>
-<span id="cb55-35"><a href="#cb55-35" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [25] yaml_2.3.12         otel_0.3.0          tools_4.5.3        </span></span>
-<span id="cb55-36"><a href="#cb55-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [28] parallel_4.5.3      dplyr_1.2.1         globals_0.20.0     </span></span>
-<span id="cb55-37"><a href="#cb55-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [31] vctrs_0.7.3         R6_2.6.1            stats4_4.5.3       </span></span>
-<span id="cb55-38"><a href="#cb55-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [34] lifecycle_1.0.5     htmlwidgets_1.6.4   MASS_7.3-66        </span></span>
-<span id="cb55-39"><a href="#cb55-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [37] pkgconfig_2.0.3     pillar_1.11.1       gtable_0.3.6       </span></span>
-<span id="cb55-40"><a href="#cb55-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [40] glue_1.8.1          Rcpp_1.1.2          xfun_0.61          </span></span>
-<span id="cb55-41"><a href="#cb55-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [43] tibble_3.3.1        tidyselect_1.2.1    knitr_1.52         </span></span>
-<span id="cb55-42"><a href="#cb55-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [46] farver_2.1.2        htmltools_0.5.9     labeling_0.4.3     </span></span>
-<span id="cb55-43"><a href="#cb55-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [49] rmarkdown_2.32      TMB_1.9.27          compiler_4.5.3     </span></span>
-<span id="cb55-44"><a href="#cb55-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [52] S7_0.2.2</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb51"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; R version 4.5.3 (2026-03-11)</span></span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Platform: x86_64-conda-linux-gnu</span></span>
+<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Running under: Ubuntu 24.04.5 LTS</span></span>
+<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Matrix products: default</span></span>
+<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; BLAS/LAPACK: /root/.claude-science/cc/042486f3ed904967/compute.envs/gen/272d8aa20089ece35ebeeb2367a91be42640a55bb1e8b56e78cad1cf2e6ac737/lib/libopenblasp-r0.3.34.so;  LAPACK version 3.12.0</span></span>
+<span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; locale:</span></span>
+<span id="cb51-10"><a href="#cb51-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] C</span></span>
+<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb51-12"><a href="#cb51-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time zone: Africa/Windhoek</span></span>
+<span id="cb51-13"><a href="#cb51-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; tzcode source: system (glibc)</span></span>
+<span id="cb51-14"><a href="#cb51-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb51-15"><a href="#cb51-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; attached base packages:</span></span>
+<span id="cb51-16"><a href="#cb51-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
+<span id="cb51-17"><a href="#cb51-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb51-18"><a href="#cb51-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; other attached packages:</span></span>
+<span id="cb51-19"><a href="#cb51-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] patchwork_1.3.2      ss3diags2_0.1.0.9000 FLacc_0.0.1         </span></span>
+<span id="cb51-20"><a href="#cb51-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [4] FLRef_1.14.1         FLSRTMB_1.1.7        doFuture_1.4.0      </span></span>
+<span id="cb51-21"><a href="#cb51-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [7] foreach_1.5.2        mse_2.4.14           progressr_1.1.0     </span></span>
+<span id="cb51-22"><a href="#cb51-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [10] future_1.83.0        data.table_1.18.6.1  FLasher_0.7.3       </span></span>
+<span id="cb51-23"><a href="#cb51-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [13] FLFishery_0.4.1      FLBRP_2.5.10         ggplotFL_2.7.4      </span></span>
+<span id="cb51-24"><a href="#cb51-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [16] ggplot2_4.0.3        FLCore_2.6.34        lattice_0.23-1      </span></span>
+<span id="cb51-25"><a href="#cb51-25" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb51-26"><a href="#cb51-26" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
+<span id="cb51-27"><a href="#cb51-27" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] generics_0.1.4      listenv_1.1.0       digest_0.6.39      </span></span>
+<span id="cb51-28"><a href="#cb51-28" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [4] magrittr_2.0.5      evaluate_1.0.5      grid_4.5.3         </span></span>
+<span id="cb51-29"><a href="#cb51-29" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [7] RColorBrewer_1.1-3  iterators_1.0.14    fastmap_1.2.0      </span></span>
+<span id="cb51-30"><a href="#cb51-30" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [10] jsonlite_2.0.0      Matrix_1.7-5        ggrepel_0.9.8      </span></span>
+<span id="cb51-31"><a href="#cb51-31" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [13] RTMB_2.0            gridExtra_2.3.1     viridisLite_0.4.3  </span></span>
+<span id="cb51-32"><a href="#cb51-32" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [16] scales_1.4.0        isoband_0.3.0       codetools_0.2-20   </span></span>
+<span id="cb51-33"><a href="#cb51-33" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [19] cli_3.6.6           rlang_1.3.0         future.apply_1.21.0</span></span>
+<span id="cb51-34"><a href="#cb51-34" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [22] parallelly_1.50.0   cowplot_1.2.0       withr_3.0.3        </span></span>
+<span id="cb51-35"><a href="#cb51-35" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [25] yaml_2.3.12         otel_0.3.0          tools_4.5.3        </span></span>
+<span id="cb51-36"><a href="#cb51-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [28] parallel_4.5.3      dplyr_1.2.1         globals_0.20.0     </span></span>
+<span id="cb51-37"><a href="#cb51-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [31] vctrs_0.7.3         R6_2.6.1            stats4_4.5.3       </span></span>
+<span id="cb51-38"><a href="#cb51-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [34] lifecycle_1.0.5     htmlwidgets_1.6.4   MASS_7.3-66        </span></span>
+<span id="cb51-39"><a href="#cb51-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [37] pkgconfig_2.0.3     pillar_1.11.1       gtable_0.3.6       </span></span>
+<span id="cb51-40"><a href="#cb51-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [40] glue_1.8.1          Rcpp_1.1.2          xfun_0.61          </span></span>
+<span id="cb51-41"><a href="#cb51-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [43] tibble_3.3.1        tidyselect_1.2.1    knitr_1.52         </span></span>
+<span id="cb51-42"><a href="#cb51-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [46] farver_2.1.2        htmltools_0.5.9     labeling_0.4.3     </span></span>
+<span id="cb51-43"><a href="#cb51-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [49] rmarkdown_2.32      TMB_1.9.27          compiler_4.5.3     </span></span>
+<span id="cb51-44"><a href="#cb51-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [52] S7_0.2.2</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 
 
@@ -1767,379 +1652,397 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="sourceCode" id="cb56" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Central Baltic herring: age-based FLacc"</span></span>
-<span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Catch at age and surveys, compared with the assessment of record"</span></span>
-<span id="cb56-4"><a href="#cb56-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb56-5"><a href="#cb56-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-6"><a href="#cb56-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-7"><a href="#cb56-7" aria-hidden="true" tabindex="-1"></a>This guide reproduces the SS3 assessment of central Baltic herring in FLacc, in plain R. The SS3 example in</span>
-<span id="cb56-8"><a href="#cb56-8" aria-hidden="true" tabindex="-1"></a>ss3diags2 holds three runs that differ only in natural mortality, which SS3 replaces year by year. Two things are new</span>
-<span id="cb56-9"><a href="#cb56-9" aria-hidden="true" tabindex="-1"></a>for FLacc compared with the sole guide:</span>
-<span id="cb56-10"><a href="#cb56-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-11"><a href="#cb56-11" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**M at age by year**, passed like the empirical weight at age (<span class="in">`flacc_data(wtatage = list(..., M = ))`</span>): the</span>
-<span id="cb56-12"><a href="#cb56-12" aria-hidden="true" tabindex="-1"></a>  dynamics use each year's M; reference points and forecasts use the mean over the benchmark years (<span class="in">`bio.years`</span>).</span>
-<span id="cb56-13"><a href="#cb56-13" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**SS3 age selectivity pattern 17** (<span class="in">`ss3_rw_age`</span>): a random walk over ages, one parameter per age.</span>
-<span id="cb56-14"><a href="#cb56-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-15"><a href="#cb56-15" aria-hidden="true" tabindex="-1"></a>The age compositions are fitted with the Dirichlet-multinomial as in SS3. All fits take a few seconds.</span>
-<span id="cb56-16"><a href="#cb56-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-19"><a href="#cb56-19" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-20"><a href="#cb56-20" aria-hidden="true" tabindex="-1"></a><span class="fu">suppressPackageStartupMessages</span>({</span>
-<span id="cb56-21"><a href="#cb56-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(FLCore); <span class="fu">library</span>(ggplotFL); <span class="fu">library</span>(FLRef); <span class="fu">library</span>(FLacc); <span class="fu">library</span>(ss3diags2)</span>
-<span id="cb56-22"><a href="#cb56-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(ggplot2); <span class="fu">library</span>(data.table); <span class="fu">library</span>(patchwork)</span>
-<span id="cb56-23"><a href="#cb56-23" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb56-24"><a href="#cb56-24" aria-hidden="true" tabindex="-1"></a>timed <span class="ot">&lt;-</span> <span class="cf">function</span>(expr) {   <span class="co"># wall time of a fit: building, fitting and the Hessian</span></span>
-<span id="cb56-25"><a href="#cb56-25" aria-hidden="true" tabindex="-1"></a>  t0 <span class="ot">&lt;-</span> <span class="fu">Sys.time</span>(); x <span class="ot">&lt;-</span> expr; x<span class="sc">$</span>wall <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">difftime</span>(<span class="fu">Sys.time</span>(), t0, <span class="at">units =</span> <span class="st">"secs"</span>)); x</span>
-<span id="cb56-26"><a href="#cb56-26" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb56-27"><a href="#cb56-27" aria-hidden="true" tabindex="-1"></a>ss3_seconds <span class="ot">&lt;-</span> <span class="cf">function</span>(rep) {   <span class="co"># SS3's own run time, from the report header ("0 hours, 5 minutes, 3 seconds.")</span></span>
-<span id="cb56-28"><a href="#cb56-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="fu">as.numeric</span>(<span class="fu">regmatches</span>(rep<span class="sc">$</span>RunTime, <span class="fu">gregexpr</span>(<span class="st">"[0-9]+"</span>, rep<span class="sc">$</span>RunTime))[[<span class="dv">1</span>]]) <span class="sc">*</span> <span class="fu">c</span>(<span class="dv">3600</span>, <span class="dv">60</span>, <span class="dv">1</span>))</span>
-<span id="cb56-29"><a href="#cb56-29" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb56-30"><a href="#cb56-30" aria-hidden="true" tabindex="-1"></a>th <span class="ot">&lt;-</span> <span class="fu">theme_bw</span>(<span class="at">base_size =</span> <span class="dv">10</span>) <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">panel.grid.minor =</span> <span class="fu">element_blank</span>())</span>
-<span id="cb56-31"><a href="#cb56-31" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-32"><a href="#cb56-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-33"><a href="#cb56-33" aria-hidden="true" tabindex="-1"></a><span class="fu"># Read the SS3 runs</span></span>
-<span id="cb56-34"><a href="#cb56-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-35"><a href="#cb56-35" aria-hidden="true" tabindex="-1"></a>The three runs, each read with <span class="in">`r4ss::SS_output()`</span>, are stored together in one <span class="in">`.rds`</span> (copied from ss3diags2's</span>
-<span id="cb56-36"><a href="#cb56-36" aria-hidden="true" tabindex="-1"></a><span class="in">`inst/extdata`</span>):</span>
-<span id="cb56-37"><a href="#cb56-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-40"><a href="#cb56-40" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-41"><a href="#cb56-41" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/her_2532/her.27.25-2932.rds"</span>)</span>
-<span id="cb56-42"><a href="#cb56-42" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(runs)</span>
-<span id="cb56-43"><a href="#cb56-43" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-44"><a href="#cb56-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-45"><a href="#cb56-45" aria-hidden="true" tabindex="-1"></a>Natural mortality at age 3 by year in the three runs (SS3's <span class="in">`M_at_age`</span>):</span>
-<span id="cb56-46"><a href="#cb56-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-47"><a href="#cb56-47" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-M, fig.height = 3.5}</span></span>
-<span id="cb56-48"><a href="#cb56-48" aria-hidden="true" tabindex="-1"></a><span class="in">mdt &lt;- rbindlist(lapply(names(runs), function(k) {</span></span>
-<span id="cb56-49"><a href="#cb56-49" aria-hidden="true" tabindex="-1"></a><span class="in">  m &lt;- runs[[k]]$M_at_age</span></span>
-<span id="cb56-50"><a href="#cb56-50" aria-hidden="true" tabindex="-1"></a><span class="in">  data.table(run = k, year = m$Yr, M = m[["3"]])</span></span>
-<span id="cb56-51"><a href="#cb56-51" aria-hidden="true" tabindex="-1"></a><span class="in">}))</span></span>
-<span id="cb56-52"><a href="#cb56-52" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(mdt[year &lt;= 2024], aes(year, M, colour = run)) + geom_line() + labs(x = NULL, y = "M at age 3", colour = NULL) + th</span></span>
-<span id="cb56-53"><a href="#cb56-53" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-54"><a href="#cb56-54" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-55"><a href="#cb56-55" aria-hidden="true" tabindex="-1"></a>SS3's status in 2024 by run (SSB relative to SSBmsy, F in Fbar ages 3-6):</span>
-<span id="cb56-56"><a href="#cb56-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-59"><a href="#cb56-59" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-60"><a href="#cb56-60" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(runs), <span class="cf">function</span>(k) {</span>
-<span id="cb56-61"><a href="#cb56-61" aria-hidden="true" tabindex="-1"></a>  dq <span class="ot">&lt;-</span> runs[[k]]<span class="sc">$</span>derived_quants</span>
-<span id="cb56-62"><a href="#cb56-62" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">run =</span> k, <span class="at">SSB2024 =</span> <span class="fu">round</span>(dq[<span class="st">"SSB_2024"</span>, <span class="st">"Value"</span>]), <span class="at">SSB_SSBmsy =</span> <span class="fu">round</span>(dq[<span class="st">"Bratio_2024"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>),</span>
-<span id="cb56-63"><a href="#cb56-63" aria-hidden="true" tabindex="-1"></a>             <span class="at">F2024 =</span> <span class="fu">round</span>(dq[<span class="st">"F_2024"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">Fmsy =</span> <span class="fu">round</span>(dq[<span class="st">"annF_MSY"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>))</span>
-<span id="cb56-64"><a href="#cb56-64" aria-hidden="true" tabindex="-1"></a>})))</span>
-<span id="cb56-65"><a href="#cb56-65" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-66"><a href="#cb56-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-67"><a href="#cb56-67" aria-hidden="true" tabindex="-1"></a><span class="fu"># Convert the first run</span></span>
-<span id="cb56-68"><a href="#cb56-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-69"><a href="#cb56-69" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_input()`</span> converts a run. With <span class="in">`comp_error = "dm"`</span> the age compositions are fitted with the</span>
-<span id="cb56-70"><a href="#cb56-70" aria-hidden="true" tabindex="-1"></a>Dirichlet-multinomial as in SS3 (input sample sizes, SS3's ln(theta) as start values). The converter's notes list</span>
-<span id="cb56-71"><a href="#cb56-71" aria-hidden="true" tabindex="-1"></a>what it took from SS3:</span>
-<span id="cb56-72"><a href="#cb56-72" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-75"><a href="#cb56-75" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-76"><a href="#cb56-76" aria-hidden="true" tabindex="-1"></a>rep <span class="ot">&lt;-</span> runs<span class="sc">$</span>Run1</span>
-<span id="cb56-77"><a href="#cb56-77" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> <span class="fu">flacc_input</span>(rep, <span class="at">type =</span> <span class="st">"ss3rep"</span>, <span class="at">comp_error =</span> <span class="st">"dm"</span>)</span>
-<span id="cb56-78"><a href="#cb56-78" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-79"><a href="#cb56-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-80"><a href="#cb56-80" aria-hidden="true" tabindex="-1"></a>The SS3 settings that matter here: recruitment deviations 1966-2024 (SS3's early, main and late deviations inside</span>
-<span id="cb56-81"><a href="#cb56-81" aria-hidden="true" tabindex="-1"></a>the model years), autocorrelation 0.18, steepness estimated with SS3's prior, Fbar ages 3-6:</span>
-<span id="cb56-82"><a href="#cb56-82" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-85"><a href="#cb56-85" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-86"><a href="#cb56-86" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> inp<span class="sc">$</span>data</span>
-<span id="cb56-87"><a href="#cb56-87" aria-hidden="true" tabindex="-1"></a><span class="fu">str</span>(inp<span class="sc">$</span>settings[<span class="fu">c</span>(<span class="st">"sigR"</span>, <span class="st">"rho_R"</span>, <span class="st">"rec_years"</span>, <span class="st">"est_h"</span>, <span class="st">"h.prior"</span>, <span class="st">"h.bounds"</span>, <span class="st">"dm_lntheta"</span>, <span class="st">"fbar_range"</span>, <span class="st">"Finit"</span>)])</span>
-<span id="cb56-88"><a href="#cb56-88" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-89"><a href="#cb56-89" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-90"><a href="#cb56-90" aria-hidden="true" tabindex="-1"></a>Weight at age and M at age by year (from SS3's <span class="in">`wtatage.ss`</span> and <span class="in">`M_at_age`</span>):</span>
-<span id="cb56-91"><a href="#cb56-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-94"><a href="#cb56-94" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-95"><a href="#cb56-95" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(d<span class="sc">$</span>wtatage)</span>
-<span id="cb56-96"><a href="#cb56-96" aria-hidden="true" tabindex="-1"></a>d<span class="sc">$</span>wtatage<span class="sc">$</span>M[<span class="fu">c</span>(<span class="st">"1903"</span>, <span class="st">"1990"</span>, <span class="st">"2024"</span>), ]</span>
-<span id="cb56-97"><a href="#cb56-97" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-98"><a href="#cb56-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-99"><a href="#cb56-99" aria-hidden="true" tabindex="-1"></a>SS3's age selectivity pattern 17, one parameter per age: the change in log selectivity from the previous age</span>
-<span id="cb56-100"><a href="#cb56-100" aria-hidden="true" tabindex="-1"></a>(-1000 at age 0 sets it to zero). FLacc's <span class="in">`ss3_rw_age`</span> against SS3's selectivity in 2024:</span>
-<span id="cb56-101"><a href="#cb56-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-104"><a href="#cb56-104" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-105"><a href="#cb56-105" aria-hidden="true" tabindex="-1"></a>inp<span class="sc">$</span>sel_ss3</span>
-<span id="cb56-106"><a href="#cb56-106" aria-hidden="true" tabindex="-1"></a>a24 <span class="ot">&lt;-</span> rep<span class="sc">$</span>ageselex[rep<span class="sc">$</span>ageselex<span class="sc">$</span>Factor <span class="sc">==</span> <span class="st">"Asel"</span> <span class="sc">&amp;</span> rep<span class="sc">$</span>ageselex<span class="sc">$</span>Yr <span class="sc">==</span> <span class="dv">2024</span>, ]</span>
-<span id="cb56-107"><a href="#cb56-107" aria-hidden="true" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">SS3 =</span> <span class="fu">unlist</span>(a24[a24<span class="sc">$</span>Fleet <span class="sc">==</span> <span class="dv">1</span>, <span class="fu">as.character</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">8</span>)]),</span>
-<span id="cb56-108"><a href="#cb56-108" aria-hidden="true" tabindex="-1"></a>      <span class="at">FLacc =</span> <span class="fu">round</span>(<span class="fu">sel_flacc</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">8</span>, <span class="st">"ss3_rw_age"</span>, inp<span class="sc">$</span>sel_ss3<span class="sc">$</span>Fleet), <span class="dv">4</span>))</span>
-<span id="cb56-109"><a href="#cb56-109" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-110"><a href="#cb56-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-111"><a href="#cb56-111" aria-hidden="true" tabindex="-1"></a>Benchmark biology (reference points and forecasts): SS3's, the mean over 2015-2024.</span>
-<span id="cb56-112"><a href="#cb56-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-115"><a href="#cb56-115" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-116"><a href="#cb56-116" aria-hidden="true" tabindex="-1"></a>bio <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">bio.years =</span> <span class="fu">c</span>(<span class="dv">2015</span>, <span class="dv">2024</span>))</span>
-<span id="cb56-117"><a href="#cb56-117" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-118"><a href="#cb56-118" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-119"><a href="#cb56-119" aria-hidden="true" tabindex="-1"></a><span class="fu"># The data</span></span>
-<span id="cb56-120"><a href="#cb56-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-123"><a href="#cb56-123" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-124"><a href="#cb56-124" aria-hidden="true" tabindex="-1"></a>obs <span class="ot">&lt;-</span> <span class="fu">flacc_obs_flr</span>(d)</span>
-<span id="cb56-125"><a href="#cb56-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-126"><a href="#cb56-126" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-127"><a href="#cb56-127" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-catch, fig.height = 3.5}</span></span>
-<span id="cb56-128"><a href="#cb56-128" aria-hidden="true" tabindex="-1"></a><span class="in">plot_catch_flr(obs$catch) + th</span></span>
-<span id="cb56-129"><a href="#cb56-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-130"><a href="#cb56-130" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-131"><a href="#cb56-131" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-index, fig.height = 3.5}</span></span>
-<span id="cb56-132"><a href="#cb56-132" aria-hidden="true" tabindex="-1"></a><span class="in">plot_indices_flacc(d) + th</span></span>
-<span id="cb56-133"><a href="#cb56-133" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-134"><a href="#cb56-134" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-135"><a href="#cb56-135" aria-hidden="true" tabindex="-1"></a>Stock weight at age by year:</span>
-<span id="cb56-136"><a href="#cb56-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-137"><a href="#cb56-137" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-wt, fig.height = 4}</span></span>
-<span id="cb56-138"><a href="#cb56-138" aria-hidden="true" tabindex="-1"></a><span class="in">wt &lt;- as.data.table(as.table(d$wtatage$stock))</span></span>
-<span id="cb56-139"><a href="#cb56-139" aria-hidden="true" tabindex="-1"></a><span class="in">setnames(wt, c("year", "age", "wt")); wt[, year := as.numeric(as.character(year))]</span></span>
-<span id="cb56-140"><a href="#cb56-140" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(wt[age != "0"], aes(year, wt, colour = age, group = age)) + geom_line() + scale_colour_viridis_d() +</span></span>
-<span id="cb56-141"><a href="#cb56-141" aria-hidden="true" tabindex="-1"></a><span class="in">  labs(x = NULL, y = "Stock weight (kg)", colour = "Age") + th</span></span>
-<span id="cb56-142"><a href="#cb56-142" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-143"><a href="#cb56-143" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-144"><a href="#cb56-144" aria-hidden="true" tabindex="-1"></a><span class="fu"># Fit FLacc to Run1, one step at a time</span></span>
-<span id="cb56-145"><a href="#cb56-145" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-146"><a href="#cb56-146" aria-hidden="true" tabindex="-1"></a><span class="fu">## Step 1: the SS3 approximation</span></span>
-<span id="cb56-147"><a href="#cb56-147" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-148"><a href="#cb56-148" aria-hidden="true" tabindex="-1"></a>Selectivity fixed at SS3's estimates; FLacc estimates R0, steepness, F, the recruitment deviations and the two</span>
-<span id="cb56-149"><a href="#cb56-149" aria-hidden="true" tabindex="-1"></a>thetas.</span>
-<span id="cb56-150"><a href="#cb56-150" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-153"><a href="#cb56-153" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-154"><a href="#cb56-154" aria-hidden="true" tabindex="-1"></a>inp1 <span class="ot">&lt;-</span> inp</span>
-<span id="cb56-155"><a href="#cb56-155" aria-hidden="true" tabindex="-1"></a>inp1<span class="sc">$</span>sel_fixed <span class="ot">&lt;-</span> inp<span class="sc">$</span>sel_ss3</span>
-<span id="cb56-156"><a href="#cb56-156" aria-hidden="true" tabindex="-1"></a>f1 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp1, <span class="at">settings =</span> bio)</span>
-<span id="cb56-157"><a href="#cb56-157" aria-hidden="true" tabindex="-1"></a>f1</span>
-<span id="cb56-158"><a href="#cb56-158" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-159"><a href="#cb56-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-160"><a href="#cb56-160" aria-hidden="true" tabindex="-1"></a><span class="fu">## Step 2: the base</span></span>
-<span id="cb56-161"><a href="#cb56-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-162"><a href="#cb56-162" aria-hidden="true" tabindex="-1"></a>The selectivity parameters that SS3 estimates (ages 2-5 of both gears) are estimated as well:</span>
-<span id="cb56-163"><a href="#cb56-163" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-166"><a href="#cb56-166" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-167"><a href="#cb56-167" aria-hidden="true" tabindex="-1"></a>f2 <span class="ot">&lt;-</span> <span class="fu">timed</span>(<span class="fu">fit_flacc_input</span>(inp, <span class="at">settings =</span> bio))</span>
-<span id="cb56-168"><a href="#cb56-168" aria-hidden="true" tabindex="-1"></a>wall_base <span class="ot">&lt;-</span> f2<span class="sc">$</span>wall</span>
-<span id="cb56-169"><a href="#cb56-169" aria-hidden="true" tabindex="-1"></a>f2</span>
-<span id="cb56-170"><a href="#cb56-170" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-171"><a href="#cb56-171" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-172"><a href="#cb56-172" aria-hidden="true" tabindex="-1"></a>Check the optimum with a jitter (six refits from random starts around the estimates); if a run ends lower, refit</span>
-<span id="cb56-173"><a href="#cb56-173" aria-hidden="true" tabindex="-1"></a>from it and repeat:</span>
-<span id="cb56-174"><a href="#cb56-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-177"><a href="#cb56-177" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-178"><a href="#cb56-178" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (r <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">5</span>) {</span>
-<span id="cb56-179"><a href="#cb56-179" aria-hidden="true" tabindex="-1"></a>  jt <span class="ot">&lt;-</span> <span class="fu">flacc_jitter</span>(f2, <span class="at">n =</span> <span class="dv">6</span>, <span class="at">sd =</span> <span class="fl">0.1</span>, <span class="at">seed =</span> r)</span>
-<span id="cb56-180"><a href="#cb56-180" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(jt)</span>
-<span id="cb56-181"><a href="#cb56-181" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(<span class="fu">attr</span>(jt, <span class="st">"best"</span>))) <span class="cf">break</span></span>
-<span id="cb56-182"><a href="#cb56-182" aria-hidden="true" tabindex="-1"></a>  f2 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">start =</span> <span class="fu">attr</span>(jt, <span class="st">"best"</span>))</span>
-<span id="cb56-183"><a href="#cb56-183" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb56-184"><a href="#cb56-184" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-185"><a href="#cb56-185" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-186"><a href="#cb56-186" aria-hidden="true" tabindex="-1"></a><span class="fu">## Step 3: FLicc logistic at age</span></span>
-<span id="cb56-187"><a href="#cb56-187" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-188"><a href="#cb56-188" aria-hidden="true" tabindex="-1"></a><span class="in">`update_flacc()`</span> refits with other selectivity forms: the FLicc logistic at age for the fishery and the survey, two</span>
-<span id="cb56-189"><a href="#cb56-189" aria-hidden="true" tabindex="-1"></a>parameters each instead of SS3's four estimated ones.</span>
-<span id="cb56-190"><a href="#cb56-190" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-193"><a href="#cb56-193" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-194"><a href="#cb56-194" aria-hidden="true" tabindex="-1"></a>f3 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">sel_fun =</span> <span class="fu">list</span>(<span class="at">Fleet =</span> <span class="st">"logistic_age"</span>, <span class="at">Acoustics =</span> <span class="st">"logistic_age"</span>))</span>
-<span id="cb56-195"><a href="#cb56-195" aria-hidden="true" tabindex="-1"></a>f3</span>
-<span id="cb56-196"><a href="#cb56-196" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-197"><a href="#cb56-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-198"><a href="#cb56-198" aria-hidden="true" tabindex="-1"></a><span class="fu">## The steps against SS3</span></span>
-<span id="cb56-199"><a href="#cb56-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-202"><a href="#cb56-202" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-203"><a href="#cb56-203" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">"SS3 approximation"</span> <span class="ot">=</span> f1, <span class="st">"base"</span> <span class="ot">=</span> f2, <span class="st">"FLicc logistic at age"</span> <span class="ot">=</span> f3)</span>
-<span id="cb56-204"><a href="#cb56-204" aria-hidden="true" tabindex="-1"></a>dq <span class="ot">&lt;-</span> <span class="cf">function</span>(l) rep<span class="sc">$</span>derived_quants[l, <span class="st">"Value"</span>]</span>
-<span id="cb56-205"><a href="#cb56-205" aria-hidden="true" tabindex="-1"></a>ny <span class="ot">&lt;-</span> <span class="fu">length</span>(d<span class="sc">$</span>years)</span>
-<span id="cb56-206"><a href="#cb56-206" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-207"><a href="#cb56-207" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(fits), <span class="cf">function</span>(m) {</span>
-<span id="cb56-208"><a href="#cb56-208" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> fits[[m]]</span>
-<span id="cb56-209"><a href="#cb56-209" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">model =</span> m, <span class="at">npar =</span> <span class="fu">length</span>(f<span class="sc">$</span>opt<span class="sc">$</span>par), <span class="at">objective =</span> <span class="fu">round</span>(f<span class="sc">$</span>opt<span class="sc">$</span>objective, <span class="dv">1</span>),</span>
-<span id="cb56-210"><a href="#cb56-210" aria-hidden="true" tabindex="-1"></a>             <span class="at">SSB0 =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB0), <span class="at">SSB2024 =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB[ny]), <span class="at">F2024 =</span> <span class="fu">round</span>(<span class="fu">flacc_fbar</span>(f)<span class="sc">$</span>Fbar[ny], <span class="dv">3</span>),</span>
-<span id="cb56-211"><a href="#cb56-211" aria-hidden="true" tabindex="-1"></a>             <span class="at">h =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>h, <span class="dv">3</span>), <span class="at">seconds =</span> <span class="fu">round</span>(f<span class="sc">$</span>time[[<span class="st">"total"</span>]], <span class="dv">1</span>))</span>
-<span id="cb56-212"><a href="#cb56-212" aria-hidden="true" tabindex="-1"></a>}))</span>
-<span id="cb56-213"><a href="#cb56-213" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">data.table</span>(<span class="at">model =</span> <span class="st">"SS3"</span>, <span class="at">SSB0 =</span> <span class="fu">round</span>(<span class="fu">dq</span>(<span class="st">"SSB_Virgin"</span>)), <span class="at">SSB2024 =</span> <span class="fu">round</span>(<span class="fu">dq</span>(<span class="st">"SSB_2024"</span>)),</span>
-<span id="cb56-214"><a href="#cb56-214" aria-hidden="true" tabindex="-1"></a>                        <span class="at">F2024 =</span> <span class="fu">round</span>(<span class="fu">dq</span>(<span class="st">"F_2024"</span>), <span class="dv">3</span>), <span class="at">h =</span> <span class="fu">round</span>(rep<span class="sc">$</span>parameters[<span class="st">"SR_BH_steep"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>)), tab, <span class="at">fill =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb56-215"><a href="#cb56-215" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab)</span>
-<span id="cb56-216"><a href="#cb56-216" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-217"><a href="#cb56-217" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-218"><a href="#cb56-218" aria-hidden="true" tabindex="-1"></a>SSB, F (ages 3-6) and recruitment:</span>
-<span id="cb56-219"><a href="#cb56-219" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-220"><a href="#cb56-220" aria-hidden="true" tabindex="-1"></a><span class="in">```{r compare-trj, fig.height = 7}</span></span>
-<span id="cb56-221"><a href="#cb56-221" aria-hidden="true" tabindex="-1"></a><span class="in">ts3 &lt;- rep$timeseries[rep$timeseries$Era == "TIME", ]</span></span>
-<span id="cb56-222"><a href="#cb56-222" aria-hidden="true" tabindex="-1"></a><span class="in">f3s &lt;- rep$derived_quants[paste0("F_", d$years), "Value"]</span></span>
-<span id="cb56-223"><a href="#cb56-223" aria-hidden="true" tabindex="-1"></a><span class="in">trj &lt;- rbind(data.table(model = "SS3", year = ts3$Yr, SSB = ts3$SpawnBio, F = f3s[match(ts3$Yr, d$years)], R = ts3$Recruit_0),</span></span>
-<span id="cb56-224"><a href="#cb56-224" aria-hidden="true" tabindex="-1"></a><span class="in">             rbindlist(lapply(names(fits), function(m) {</span></span>
-<span id="cb56-225"><a href="#cb56-225" aria-hidden="true" tabindex="-1"></a><span class="in">               f &lt;- fits[[m]]</span></span>
-<span id="cb56-226"><a href="#cb56-226" aria-hidden="true" tabindex="-1"></a><span class="in">               data.table(model = paste("FLacc", m), year = d$years, SSB = f$report$SSB, F = flacc_fbar(f)$Fbar, R = f$report$R)</span></span>
-<span id="cb56-227"><a href="#cb56-227" aria-hidden="true" tabindex="-1"></a><span class="in">             })))</span></span>
-<span id="cb56-228"><a href="#cb56-228" aria-hidden="true" tabindex="-1"></a><span class="in">trj &lt;- melt(trj, id.vars = c("model", "year"))</span></span>
-<span id="cb56-229"><a href="#cb56-229" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(trj, aes(year, value, colour = model)) + geom_line(linewidth = 0.6) +</span></span>
-<span id="cb56-230"><a href="#cb56-230" aria-hidden="true" tabindex="-1"></a><span class="in">  facet_wrap(~variable, ncol = 1, scales = "free_y") + labs(x = NULL, y = NULL, colour = NULL) + th +</span></span>
-<span id="cb56-231"><a href="#cb56-231" aria-hidden="true" tabindex="-1"></a><span class="in">  theme(legend.position = "top")</span></span>
-<span id="cb56-232"><a href="#cb56-232" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-233"><a href="#cb56-233" aria-hidden="true" tabindex="-1"></a><span class="in">fb &lt;- f2</span></span>
-<span id="cb56-234"><a href="#cb56-234" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-235"><a href="#cb56-235" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-236"><a href="#cb56-236" aria-hidden="true" tabindex="-1"></a><span class="fu"># The three M runs</span></span>
-<span id="cb56-237"><a href="#cb56-237" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-238"><a href="#cb56-238" aria-hidden="true" tabindex="-1"></a>The same base for each run (<span class="in">`lapply`</span> over the runs): convert, fit, compare with SS3.</span>
-<span id="cb56-239"><a href="#cb56-239" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-242"><a href="#cb56-242" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-243"><a href="#cb56-243" aria-hidden="true" tabindex="-1"></a>bases <span class="ot">&lt;-</span> <span class="fu">lapply</span>(runs, <span class="cf">function</span>(x) {</span>
-<span id="cb56-244"><a href="#cb56-244" aria-hidden="true" tabindex="-1"></a>  i <span class="ot">&lt;-</span> <span class="fu">flacc_input</span>(x, <span class="at">type =</span> <span class="st">"ss3rep"</span>, <span class="at">comp_error =</span> <span class="st">"dm"</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb56-245"><a href="#cb56-245" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fit_flacc_input</span>(i, <span class="at">settings =</span> bio)</span>
-<span id="cb56-246"><a href="#cb56-246" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb56-247"><a href="#cb56-247" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-248"><a href="#cb56-248" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(runs), <span class="cf">function</span>(k) {</span>
-<span id="cb56-249"><a href="#cb56-249" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> bases[[k]]</span>
-<span id="cb56-250"><a href="#cb56-250" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> runs[[k]]<span class="sc">$</span>derived_quants</span>
-<span id="cb56-251"><a href="#cb56-251" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">run =</span> k, <span class="at">SSB2024_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"SSB_2024"</span>, <span class="st">"Value"</span>]), <span class="at">SSB2024_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB[ny]),</span>
-<span id="cb56-252"><a href="#cb56-252" aria-hidden="true" tabindex="-1"></a>             <span class="at">F2024_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"F_2024"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">F2024_FLacc =</span> <span class="fu">round</span>(<span class="fu">flacc_fbar</span>(f)<span class="sc">$</span>Fbar[ny], <span class="dv">3</span>),</span>
-<span id="cb56-253"><a href="#cb56-253" aria-hidden="true" tabindex="-1"></a>             <span class="at">h_SS3 =</span> <span class="fu">round</span>(runs[[k]]<span class="sc">$</span>parameters[<span class="st">"SR_BH_steep"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">h_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>h, <span class="dv">3</span>),</span>
-<span id="cb56-254"><a href="#cb56-254" aria-hidden="true" tabindex="-1"></a>             <span class="at">seconds =</span> <span class="fu">round</span>(f<span class="sc">$</span>time[[<span class="st">"total"</span>]], <span class="dv">1</span>))</span>
-<span id="cb56-255"><a href="#cb56-255" aria-hidden="true" tabindex="-1"></a>})))</span>
-<span id="cb56-256"><a href="#cb56-256" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-257"><a href="#cb56-257" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-258"><a href="#cb56-258" aria-hidden="true" tabindex="-1"></a><span class="in">```{r runs-trj, fig.height = 4.5}</span></span>
-<span id="cb56-259"><a href="#cb56-259" aria-hidden="true" tabindex="-1"></a><span class="in">rt &lt;- rbindlist(lapply(names(runs), function(k) {</span></span>
-<span id="cb56-260"><a href="#cb56-260" aria-hidden="true" tabindex="-1"></a><span class="in">  t3 &lt;- runs[[k]]$timeseries[runs[[k]]$timeseries$Era == "TIME", ]</span></span>
-<span id="cb56-261"><a href="#cb56-261" aria-hidden="true" tabindex="-1"></a><span class="in">  rbind(data.table(run = k, model = "SS3", year = t3$Yr, SSB = t3$SpawnBio),</span></span>
-<span id="cb56-262"><a href="#cb56-262" aria-hidden="true" tabindex="-1"></a><span class="in">        data.table(run = k, model = "FLacc", year = d$years, SSB = bases[[k]]$report$SSB))</span></span>
-<span id="cb56-263"><a href="#cb56-263" aria-hidden="true" tabindex="-1"></a><span class="in">}))</span></span>
-<span id="cb56-264"><a href="#cb56-264" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(rt, aes(year, SSB / 1e3, colour = run, linetype = model)) + geom_line() +</span></span>
-<span id="cb56-265"><a href="#cb56-265" aria-hidden="true" tabindex="-1"></a><span class="in">  labs(x = NULL, y = "SSB (thousand t)", colour = NULL, linetype = NULL) + th</span></span>
-<span id="cb56-266"><a href="#cb56-266" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-267"><a href="#cb56-267" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-268"><a href="#cb56-268" aria-hidden="true" tabindex="-1"></a><span class="fu"># Diagnostics of the Run1 base</span></span>
-<span id="cb56-269"><a href="#cb56-269" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-270"><a href="#cb56-270" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc2ss3rep()`</span> writes a FLacc fit as an SS3-style report, so ss3diags2 works on it as on SS3.</span>
-<span id="cb56-271"><a href="#cb56-271" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-274"><a href="#cb56-274" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-275"><a href="#cb56-275" aria-hidden="true" tabindex="-1"></a>rp <span class="ot">&lt;-</span> <span class="fu">flacc2ss3rep</span>(fb)</span>
-<span id="cb56-276"><a href="#cb56-276" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-277"><a href="#cb56-277" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-278"><a href="#cb56-278" aria-hidden="true" tabindex="-1"></a><span class="fu">## Selectivity at age</span></span>
-<span id="cb56-279"><a href="#cb56-279" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-280"><a href="#cb56-280" aria-hidden="true" tabindex="-1"></a><span class="in">```{r sel, fig.height = 6}</span></span>
-<span id="cb56-281"><a href="#cb56-281" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_sel(ss3_sel(rep, what = "age")) + labs(title = "SS3") +</span></span>
-<span id="cb56-282"><a href="#cb56-282" aria-hidden="true" tabindex="-1"></a><span class="in">  ss3plot_sel(ss3_sel(rp, what = "age")) + labs(title = "FLacc base") + plot_layout(ncol = 1)</span></span>
-<span id="cb56-283"><a href="#cb56-283" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-284"><a href="#cb56-284" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-285"><a href="#cb56-285" aria-hidden="true" tabindex="-1"></a><span class="fu">## Fits to the index and the age compositions</span></span>
-<span id="cb56-286"><a href="#cb56-286" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-287"><a href="#cb56-287" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fit-index, fig.height = 3.5}</span></span>
-<span id="cb56-288"><a href="#cb56-288" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = "exp"))</span></span>
-<span id="cb56-289"><a href="#cb56-289" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-290"><a href="#cb56-290" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-291"><a href="#cb56-291" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fit-mage, fig.height = 4.5}</span></span>
-<span id="cb56-292"><a href="#cb56-292" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_francis(ss3_francis(rp, "age"))</span></span>
-<span id="cb56-293"><a href="#cb56-293" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-294"><a href="#cb56-294" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-295"><a href="#cb56-295" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fit-ages, fig.height = 7}</span></span>
-<span id="cb56-296"><a href="#cb56-296" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_comps(ss3_agecomp(rp), type = "bubble")</span></span>
-<span id="cb56-297"><a href="#cb56-297" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-298"><a href="#cb56-298" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-299"><a href="#cb56-299" aria-hidden="true" tabindex="-1"></a><span class="in">```{r resid-ages, fig.height = 7}</span></span>
-<span id="cb56-300"><a href="#cb56-300" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_resid(ss3_resid(rp, "age"), type = "bubble")</span></span>
-<span id="cb56-301"><a href="#cb56-301" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-302"><a href="#cb56-302" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-303"><a href="#cb56-303" aria-hidden="true" tabindex="-1"></a><span class="fu">## Runs tests</span></span>
-<span id="cb56-304"><a href="#cb56-304" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-305"><a href="#cb56-305" aria-hidden="true" tabindex="-1"></a><span class="in">```{r runs, fig.height = 3.5}</span></span>
-<span id="cb56-306"><a href="#cb56-306" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_runs(ss3_iresid(rp, "cpue"))</span></span>
-<span id="cb56-307"><a href="#cb56-307" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_runs(ss3_iresid(rp, "age"))</span></span>
-<span id="cb56-308"><a href="#cb56-308" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-309"><a href="#cb56-309" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-310"><a href="#cb56-310" aria-hidden="true" tabindex="-1"></a><span class="fu">## Retrospective analysis and hindcasts</span></span>
-<span id="cb56-311"><a href="#cb56-311" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-314"><a href="#cb56-314" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-315"><a href="#cb56-315" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">flacc_retro</span>(fb, <span class="at">peels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span>)</span>
-<span id="cb56-316"><a href="#cb56-316" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">Filter</span>(<span class="fu">Negate</span>(is.null), ro), flacc2ss3rep)</span>
-<span id="cb56-317"><a href="#cb56-317" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(ro)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
-<span id="cb56-318"><a href="#cb56-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-319"><a href="#cb56-319" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-320"><a href="#cb56-320" aria-hidden="true" tabindex="-1"></a><span class="in">```{r retro-plot, fig.height = 7}</span></span>
-<span id="cb56-321"><a href="#cb56-321" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_retro(ss3_retro(ro))</span></span>
-<span id="cb56-322"><a href="#cb56-322" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-323"><a href="#cb56-323" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-324"><a href="#cb56-324" aria-hidden="true" tabindex="-1"></a><span class="in">```{r hindcast, fig.height = 4}</span></span>
-<span id="cb56-325"><a href="#cb56-325" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_hcxval(ss3_hindcast(ro)) + labs(title = "Index")</span></span>
-<span id="cb56-326"><a href="#cb56-326" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_hcxval(ss3_hindcast(ro, "age")) + labs(title = "Mean age")</span></span>
-<span id="cb56-327"><a href="#cb56-327" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-328"><a href="#cb56-328" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-329"><a href="#cb56-329" aria-hidden="true" tabindex="-1"></a><span class="fu"># Reference points</span></span>
-<span id="cb56-330"><a href="#cb56-330" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-331"><a href="#cb56-331" aria-hidden="true" tabindex="-1"></a>MSY reference points with the 2015-2024 biology (weight, maturity and M) and the selectivity of the last three</span>
-<span id="cb56-332"><a href="#cb56-332" aria-hidden="true" tabindex="-1"></a>years, by run, against SS3's (Fmsy as Fbar, ages 3-6):</span>
-<span id="cb56-333"><a href="#cb56-333" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-336"><a href="#cb56-336" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-337"><a href="#cb56-337" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(runs), <span class="cf">function</span>(k) {</span>
-<span id="cb56-338"><a href="#cb56-338" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> bases[[k]]</span>
-<span id="cb56-339"><a href="#cb56-339" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> runs[[k]]<span class="sc">$</span>derived_quants</span>
-<span id="cb56-340"><a href="#cb56-340" aria-hidden="true" tabindex="-1"></a>  tb <span class="ot">&lt;-</span> <span class="fu">attr</span>(f<span class="sc">$</span>refpts, <span class="st">"table"</span>)</span>
-<span id="cb56-341"><a href="#cb56-341" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">run =</span> k, <span class="at">Fmsy_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"annF_MSY"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">Fmsy_FLacc =</span> <span class="fu">round</span>(tb<span class="sc">$</span>Fbar[tb<span class="sc">$</span>quantity <span class="sc">==</span> <span class="st">"Fmsy"</span>], <span class="dv">3</span>),</span>
-<span id="cb56-342"><a href="#cb56-342" aria-hidden="true" tabindex="-1"></a>             <span class="at">SSBmsy_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"SSB_MSY"</span>, <span class="st">"Value"</span>]), <span class="at">SSBmsy_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>refpts[[<span class="st">"SSBmsy"</span>]]),</span>
-<span id="cb56-343"><a href="#cb56-343" aria-hidden="true" tabindex="-1"></a>             <span class="at">MSY_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"Dead_Catch_MSY"</span>, <span class="st">"Value"</span>]), <span class="at">MSY_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>refpts[[<span class="st">"MSY"</span>]]))</span>
-<span id="cb56-344"><a href="#cb56-344" aria-hidden="true" tabindex="-1"></a>})))</span>
-<span id="cb56-345"><a href="#cb56-345" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-346"><a href="#cb56-346" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-347"><a href="#cb56-347" aria-hidden="true" tabindex="-1"></a><span class="fu"># FLR outputs</span></span>
-<span id="cb56-348"><a href="#cb56-348" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-349"><a href="#cb56-349" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results and forecasts</span></span>
-<span id="cb56-350"><a href="#cb56-350" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-351"><a href="#cb56-351" aria-hidden="true" tabindex="-1"></a>Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of</span>
-<span id="cb56-352"><a href="#cb56-352" aria-hidden="true" tabindex="-1"></a>Fmsy, for the model above (the same block as on every page of the guide; refits kept in <span class="in">`fits/diag/`</span>):</span>
-<span id="cb56-353"><a href="#cb56-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-356"><a href="#cb56-356" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-357"><a href="#cb56-357" aria-hidden="true" tabindex="-1"></a>dfit <span class="ot">&lt;-</span> f2; did <span class="ot">&lt;-</span> <span class="st">"her"</span>; dquant <span class="ot">&lt;-</span> <span class="st">"age"</span></span>
-<span id="cb56-358"><a href="#cb56-358" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(dfit<span class="sc">$</span>obj)) dfit <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(dfit, <span class="at">start =</span> <span class="st">"fit"</span>)</span>
-<span id="cb56-359"><a href="#cb56-359" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-360"><a href="#cb56-360" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-361"><a href="#cb56-361" aria-hidden="true" tabindex="-1"></a>{{&lt; include /_diag_setup.qmd &gt;}}</span>
-<span id="cb56-362"><a href="#cb56-362" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-363"><a href="#cb56-363" aria-hidden="true" tabindex="-1"></a>{{&lt; include /_diag_results_h3.qmd &gt;}}</span>
-<span id="cb56-364"><a href="#cb56-364" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-365"><a href="#cb56-365" aria-hidden="true" tabindex="-1"></a><span class="fu">## FLStockR with iterations</span></span>
-<span id="cb56-366"><a href="#cb56-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-367"><a href="#cb56-367" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc2FLStockR()`</span> for each run: 200 parameter draws from the fit's covariance, each run through the model, with</span>
-<span id="cb56-368"><a href="#cb56-368" aria-hidden="true" tabindex="-1"></a>M and weights at age by year in the FLR slots.</span>
-<span id="cb56-369"><a href="#cb56-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-372"><a href="#cb56-372" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-373"><a href="#cb56-373" aria-hidden="true" tabindex="-1"></a>stks <span class="ot">&lt;-</span> <span class="fu">FLStocks</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(bases), <span class="cf">function</span>(k) <span class="fu">flacc2FLStockR</span>(bases[[k]], <span class="at">nsim =</span> <span class="dv">200</span>, <span class="at">name =</span> k)))</span>
-<span id="cb56-374"><a href="#cb56-374" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(stks) <span class="ot">&lt;-</span> <span class="fu">names</span>(bases)</span>
-<span id="cb56-375"><a href="#cb56-375" aria-hidden="true" tabindex="-1"></a><span class="fu">lapply</span>(stks, dim)</span>
-<span id="cb56-376"><a href="#cb56-376" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-377"><a href="#cb56-377" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-378"><a href="#cb56-378" aria-hidden="true" tabindex="-1"></a>The FLR slots reproduce the model exactly (Run1):</span>
-<span id="cb56-379"><a href="#cb56-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-382"><a href="#cb56-382" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-383"><a href="#cb56-383" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_flr_check</span>(stks<span class="sc">$</span>Run1, bases<span class="sc">$</span>Run1)</span>
-<span id="cb56-384"><a href="#cb56-384" aria-hidden="true" tabindex="-1"></a><span class="fu">iterMedians</span>(stks<span class="sc">$</span>Run1<span class="sc">@</span>refpts)</span>
-<span id="cb56-385"><a href="#cb56-385" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-386"><a href="#cb56-386" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-387"><a href="#cb56-387" aria-hidden="true" tabindex="-1"></a><span class="in">```{r flr-stock-plot, fig.height = 6}</span></span>
-<span id="cb56-388"><a href="#cb56-388" aria-hidden="true" tabindex="-1"></a><span class="in">plot(stks) + th</span></span>
-<span id="cb56-389"><a href="#cb56-389" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-390"><a href="#cb56-390" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-391"><a href="#cb56-391" aria-hidden="true" tabindex="-1"></a><span class="fu">## The advice plot</span></span>
-<span id="cb56-392"><a href="#cb56-392" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-393"><a href="#cb56-393" aria-hidden="true" tabindex="-1"></a><span class="in">`FLRef::plotAdvice()`</span> by run, with the reference points in Fbar (FLacc's apical Fmsy left out):</span>
-<span id="cb56-394"><a href="#cb56-394" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-395"><a href="#cb56-395" aria-hidden="true" tabindex="-1"></a><span class="in">```{r advice, fig.height = 7}</span></span>
-<span id="cb56-396"><a href="#cb56-396" aria-hidden="true" tabindex="-1"></a><span class="in">rpn &lt;- c("Ftgt", "Btgt", "MSY", "B0", "R0", "Blim", "Bthr")</span></span>
-<span id="cb56-397"><a href="#cb56-397" aria-hidden="true" tabindex="-1"></a><span class="in">for (k in names(stks)) print(plotAdvice(stks[[k]], rpts = iterMedians(stks[[k]]@refpts)[rpn]) + labs(title = k))</span></span>
-<span id="cb56-398"><a href="#cb56-398" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-399"><a href="#cb56-399" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-400"><a href="#cb56-400" aria-hidden="true" tabindex="-1"></a><span class="fu"># Run time</span></span>
-<span id="cb56-401"><a href="#cb56-401" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-402"><a href="#cb56-402" aria-hidden="true" tabindex="-1"></a>The base model with the Hessian (as SS3 runs by default). FLacc: building, fitting and the Hessian on this machine</span>
-<span id="cb56-403"><a href="#cb56-403" aria-hidden="true" tabindex="-1"></a>(2-core cloud machine). SS3: its own run time from the report header (<span class="in">`RunTime`</span>), on the machine that ran it (with the Hessian: check the report has standard deviations); the SS3 input files are not in ss3diags2, so it cannot be rerun here. FLacc: the Run1 base fit before the jitter checks.</span>
-<span id="cb56-404"><a href="#cb56-404" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-407"><a href="#cb56-407" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-408"><a href="#cb56-408" aria-hidden="true" tabindex="-1"></a>rt <span class="ot">&lt;-</span> <span class="fu">data.table</span>(<span class="at">stock =</span> <span class="st">"her_2532"</span>, <span class="at">model =</span> <span class="fu">c</span>(<span class="st">"SS3 (with Hessian)"</span>, <span class="st">"FLacc (with Hessian)"</span>),</span>
-<span id="cb56-409"><a href="#cb56-409" aria-hidden="true" tabindex="-1"></a>                 <span class="at">seconds =</span> <span class="fu">round</span>(<span class="fu">c</span>(<span class="fu">ss3_seconds</span>(rep), wall_base), <span class="dv">1</span>), <span class="at">machine =</span> <span class="fu">c</span>(<span class="fu">paste</span>(<span class="st">"machine that wrote the report,"</span>, <span class="fu">format</span>(<span class="fu">as.Date</span>(<span class="fu">as.POSIXct</span>(rep<span class="sc">$</span>repfiletime, <span class="at">format =</span> <span class="st">"%a %b %d %H:%M:%S %Y"</span>)))), <span class="st">"this machine"</span>))</span>
-<span id="cb56-410"><a href="#cb56-410" aria-hidden="true" tabindex="-1"></a>rt[, ratio <span class="sc">:</span><span class="er">=</span> <span class="fu">round</span>(seconds[<span class="dv">1</span>] <span class="sc">/</span> seconds, <span class="dv">1</span>)][]</span>
-<span id="cb56-411"><a href="#cb56-411" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb56-412"><a href="#cb56-412" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-413"><a href="#cb56-413" aria-hidden="true" tabindex="-1"></a><span class="fu"># Session</span></span>
-<span id="cb56-414"><a href="#cb56-414" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb56-417"><a href="#cb56-417" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb56-418"><a href="#cb56-418" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span>
-<span id="cb56-419"><a href="#cb56-419" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<div class="sourceCode" id="cb52" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Central Baltic herring: age-based FLacc"</span></span>
+<span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Catch at age and surveys, compared with the assessment of record"</span></span>
+<span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-6"><a href="#cb52-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a>This guide reproduces the SS3 assessment of central Baltic herring in FLacc, in plain R. The SS3 example in</span>
+<span id="cb52-8"><a href="#cb52-8" aria-hidden="true" tabindex="-1"></a>ss3diags2 holds three runs that differ only in natural mortality, which SS3 replaces year by year. Two things are new</span>
+<span id="cb52-9"><a href="#cb52-9" aria-hidden="true" tabindex="-1"></a>for FLacc compared with the sole guide:</span>
+<span id="cb52-10"><a href="#cb52-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-11"><a href="#cb52-11" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**M at age by year**, passed like the empirical weight at age (<span class="in">`flacc_data(wtatage = list(..., M = ))`</span>): the</span>
+<span id="cb52-12"><a href="#cb52-12" aria-hidden="true" tabindex="-1"></a>  dynamics use each year's M; reference points and forecasts use the mean over the benchmark years (<span class="in">`bio.years`</span>).</span>
+<span id="cb52-13"><a href="#cb52-13" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**SS3 age selectivity pattern 17** (<span class="in">`ss3_rw_age`</span>): a random walk over ages, one parameter per age.</span>
+<span id="cb52-14"><a href="#cb52-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-15"><a href="#cb52-15" aria-hidden="true" tabindex="-1"></a>The age compositions are fitted with the Dirichlet-multinomial as in SS3. All fits take a few seconds.</span>
+<span id="cb52-16"><a href="#cb52-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-19"><a href="#cb52-19" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-20"><a href="#cb52-20" aria-hidden="true" tabindex="-1"></a><span class="fu">suppressPackageStartupMessages</span>({</span>
+<span id="cb52-21"><a href="#cb52-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(FLCore); <span class="fu">library</span>(ggplotFL); <span class="fu">library</span>(FLRef); <span class="fu">library</span>(FLacc); <span class="fu">library</span>(ss3diags2)</span>
+<span id="cb52-22"><a href="#cb52-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">library</span>(ggplot2); <span class="fu">library</span>(data.table); <span class="fu">library</span>(patchwork)</span>
+<span id="cb52-23"><a href="#cb52-23" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb52-24"><a href="#cb52-24" aria-hidden="true" tabindex="-1"></a>th <span class="ot">&lt;-</span> <span class="fu">theme_bw</span>(<span class="at">base_size =</span> <span class="dv">10</span>) <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">panel.grid.minor =</span> <span class="fu">element_blank</span>())</span>
+<span id="cb52-25"><a href="#cb52-25" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-26"><a href="#cb52-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-27"><a href="#cb52-27" aria-hidden="true" tabindex="-1"></a><span class="fu"># Read the SS3 runs</span></span>
+<span id="cb52-28"><a href="#cb52-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-29"><a href="#cb52-29" aria-hidden="true" tabindex="-1"></a>The three runs, each read with <span class="in">`r4ss::SS_output()`</span>, are stored together in one <span class="in">`.rds`</span> (copied from ss3diags2's</span>
+<span id="cb52-30"><a href="#cb52-30" aria-hidden="true" tabindex="-1"></a><span class="in">`inst/extdata`</span>):</span>
+<span id="cb52-31"><a href="#cb52-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-34"><a href="#cb52-34" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-35"><a href="#cb52-35" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/her_2532/her.27.25-2932.rds"</span>)</span>
+<span id="cb52-36"><a href="#cb52-36" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(runs)</span>
+<span id="cb52-37"><a href="#cb52-37" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-38"><a href="#cb52-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-39"><a href="#cb52-39" aria-hidden="true" tabindex="-1"></a>Natural mortality at age 3 by year in the three runs (SS3's <span class="in">`M_at_age`</span>):</span>
+<span id="cb52-40"><a href="#cb52-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-41"><a href="#cb52-41" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-M, fig.height = 3.5}</span></span>
+<span id="cb52-42"><a href="#cb52-42" aria-hidden="true" tabindex="-1"></a><span class="in">mdt &lt;- rbindlist(lapply(names(runs), function(k) {</span></span>
+<span id="cb52-43"><a href="#cb52-43" aria-hidden="true" tabindex="-1"></a><span class="in">  m &lt;- runs[[k]]$M_at_age</span></span>
+<span id="cb52-44"><a href="#cb52-44" aria-hidden="true" tabindex="-1"></a><span class="in">  data.table(run = k, year = m$Yr, M = m[["3"]])</span></span>
+<span id="cb52-45"><a href="#cb52-45" aria-hidden="true" tabindex="-1"></a><span class="in">}))</span></span>
+<span id="cb52-46"><a href="#cb52-46" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(mdt[year &lt;= 2024], aes(year, M, colour = run)) + geom_line() + labs(x = NULL, y = "M at age 3", colour = NULL) + th</span></span>
+<span id="cb52-47"><a href="#cb52-47" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-48"><a href="#cb52-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-49"><a href="#cb52-49" aria-hidden="true" tabindex="-1"></a>SS3's status in 2024 by run (SSB relative to SSBmsy, F in Fbar ages 3-6):</span>
+<span id="cb52-50"><a href="#cb52-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-53"><a href="#cb52-53" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-54"><a href="#cb52-54" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(runs), <span class="cf">function</span>(k) {</span>
+<span id="cb52-55"><a href="#cb52-55" aria-hidden="true" tabindex="-1"></a>  dq <span class="ot">&lt;-</span> runs[[k]]<span class="sc">$</span>derived_quants</span>
+<span id="cb52-56"><a href="#cb52-56" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">run =</span> k, <span class="at">SSB2024 =</span> <span class="fu">round</span>(dq[<span class="st">"SSB_2024"</span>, <span class="st">"Value"</span>]), <span class="at">SSB_SSBmsy =</span> <span class="fu">round</span>(dq[<span class="st">"Bratio_2024"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>),</span>
+<span id="cb52-57"><a href="#cb52-57" aria-hidden="true" tabindex="-1"></a>             <span class="at">F2024 =</span> <span class="fu">round</span>(dq[<span class="st">"F_2024"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">Fmsy =</span> <span class="fu">round</span>(dq[<span class="st">"annF_MSY"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>))</span>
+<span id="cb52-58"><a href="#cb52-58" aria-hidden="true" tabindex="-1"></a>})))</span>
+<span id="cb52-59"><a href="#cb52-59" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-60"><a href="#cb52-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-61"><a href="#cb52-61" aria-hidden="true" tabindex="-1"></a><span class="fu"># Convert the first run</span></span>
+<span id="cb52-62"><a href="#cb52-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-63"><a href="#cb52-63" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_input()`</span> converts a run. With <span class="in">`comp_error = "dm"`</span> the age compositions are fitted with the</span>
+<span id="cb52-64"><a href="#cb52-64" aria-hidden="true" tabindex="-1"></a>Dirichlet-multinomial as in SS3 (input sample sizes, SS3's ln(theta) as start values). The converter's notes list</span>
+<span id="cb52-65"><a href="#cb52-65" aria-hidden="true" tabindex="-1"></a>what it took from SS3:</span>
+<span id="cb52-66"><a href="#cb52-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-69"><a href="#cb52-69" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-70"><a href="#cb52-70" aria-hidden="true" tabindex="-1"></a>rep <span class="ot">&lt;-</span> runs<span class="sc">$</span>Run1</span>
+<span id="cb52-71"><a href="#cb52-71" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> <span class="fu">flacc_input</span>(rep, <span class="at">type =</span> <span class="st">"ss3rep"</span>, <span class="at">comp_error =</span> <span class="st">"dm"</span>)</span>
+<span id="cb52-72"><a href="#cb52-72" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-73"><a href="#cb52-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-74"><a href="#cb52-74" aria-hidden="true" tabindex="-1"></a>The SS3 settings that matter here: recruitment deviations 1966-2024 (SS3's early, main and late deviations inside</span>
+<span id="cb52-75"><a href="#cb52-75" aria-hidden="true" tabindex="-1"></a>the model years), autocorrelation 0.18, steepness estimated with SS3's prior, Fbar ages 3-6:</span>
+<span id="cb52-76"><a href="#cb52-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-79"><a href="#cb52-79" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-80"><a href="#cb52-80" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> inp<span class="sc">$</span>data</span>
+<span id="cb52-81"><a href="#cb52-81" aria-hidden="true" tabindex="-1"></a><span class="fu">str</span>(inp<span class="sc">$</span>settings[<span class="fu">c</span>(<span class="st">"sigR"</span>, <span class="st">"rho_R"</span>, <span class="st">"rec_years"</span>, <span class="st">"est_h"</span>, <span class="st">"h.prior"</span>, <span class="st">"h.bounds"</span>, <span class="st">"dm_lntheta"</span>, <span class="st">"fbar_range"</span>, <span class="st">"Finit"</span>)])</span>
+<span id="cb52-82"><a href="#cb52-82" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-83"><a href="#cb52-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-84"><a href="#cb52-84" aria-hidden="true" tabindex="-1"></a>Weight at age and M at age by year (from SS3's <span class="in">`wtatage.ss`</span> and <span class="in">`M_at_age`</span>):</span>
+<span id="cb52-85"><a href="#cb52-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-88"><a href="#cb52-88" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-89"><a href="#cb52-89" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(d<span class="sc">$</span>wtatage)</span>
+<span id="cb52-90"><a href="#cb52-90" aria-hidden="true" tabindex="-1"></a>d<span class="sc">$</span>wtatage<span class="sc">$</span>M[<span class="fu">c</span>(<span class="st">"1903"</span>, <span class="st">"1990"</span>, <span class="st">"2024"</span>), ]</span>
+<span id="cb52-91"><a href="#cb52-91" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-92"><a href="#cb52-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-93"><a href="#cb52-93" aria-hidden="true" tabindex="-1"></a>SS3's age selectivity pattern 17, one parameter per age: the change in log selectivity from the previous age</span>
+<span id="cb52-94"><a href="#cb52-94" aria-hidden="true" tabindex="-1"></a>(-1000 at age 0 sets it to zero). FLacc's <span class="in">`ss3_rw_age`</span> against SS3's selectivity in 2024:</span>
+<span id="cb52-95"><a href="#cb52-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-98"><a href="#cb52-98" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-99"><a href="#cb52-99" aria-hidden="true" tabindex="-1"></a>inp<span class="sc">$</span>sel_ss3</span>
+<span id="cb52-100"><a href="#cb52-100" aria-hidden="true" tabindex="-1"></a>a24 <span class="ot">&lt;-</span> rep<span class="sc">$</span>ageselex[rep<span class="sc">$</span>ageselex<span class="sc">$</span>Factor <span class="sc">==</span> <span class="st">"Asel"</span> <span class="sc">&amp;</span> rep<span class="sc">$</span>ageselex<span class="sc">$</span>Yr <span class="sc">==</span> <span class="dv">2024</span>, ]</span>
+<span id="cb52-101"><a href="#cb52-101" aria-hidden="true" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">SS3 =</span> <span class="fu">unlist</span>(a24[a24<span class="sc">$</span>Fleet <span class="sc">==</span> <span class="dv">1</span>, <span class="fu">as.character</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">8</span>)]),</span>
+<span id="cb52-102"><a href="#cb52-102" aria-hidden="true" tabindex="-1"></a>      <span class="at">FLacc =</span> <span class="fu">round</span>(<span class="fu">sel_flacc</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">8</span>, <span class="st">"ss3_rw_age"</span>, inp<span class="sc">$</span>sel_ss3<span class="sc">$</span>Fleet), <span class="dv">4</span>))</span>
+<span id="cb52-103"><a href="#cb52-103" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-104"><a href="#cb52-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-105"><a href="#cb52-105" aria-hidden="true" tabindex="-1"></a>Benchmark biology (reference points and forecasts): SS3's, the mean over 2015-2024.</span>
+<span id="cb52-106"><a href="#cb52-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-109"><a href="#cb52-109" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-110"><a href="#cb52-110" aria-hidden="true" tabindex="-1"></a>bio <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">bio.years =</span> <span class="fu">c</span>(<span class="dv">2015</span>, <span class="dv">2024</span>))</span>
+<span id="cb52-111"><a href="#cb52-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-112"><a href="#cb52-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-113"><a href="#cb52-113" aria-hidden="true" tabindex="-1"></a><span class="fu"># The data</span></span>
+<span id="cb52-114"><a href="#cb52-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-117"><a href="#cb52-117" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-118"><a href="#cb52-118" aria-hidden="true" tabindex="-1"></a>obs <span class="ot">&lt;-</span> <span class="fu">flacc_obs_flr</span>(d)</span>
+<span id="cb52-119"><a href="#cb52-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-120"><a href="#cb52-120" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-121"><a href="#cb52-121" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-catch, fig.height = 3.5}</span></span>
+<span id="cb52-122"><a href="#cb52-122" aria-hidden="true" tabindex="-1"></a><span class="in">plot_catch_flr(obs$catch) + th</span></span>
+<span id="cb52-123"><a href="#cb52-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-124"><a href="#cb52-124" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-125"><a href="#cb52-125" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-index, fig.height = 3.5}</span></span>
+<span id="cb52-126"><a href="#cb52-126" aria-hidden="true" tabindex="-1"></a><span class="in">plot_indices_flacc(d) + th</span></span>
+<span id="cb52-127"><a href="#cb52-127" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-128"><a href="#cb52-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-129"><a href="#cb52-129" aria-hidden="true" tabindex="-1"></a>Stock weight at age by year:</span>
+<span id="cb52-130"><a href="#cb52-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-131"><a href="#cb52-131" aria-hidden="true" tabindex="-1"></a><span class="in">```{r plot-wt, fig.height = 4}</span></span>
+<span id="cb52-132"><a href="#cb52-132" aria-hidden="true" tabindex="-1"></a><span class="in">wt &lt;- as.data.table(as.table(d$wtatage$stock))</span></span>
+<span id="cb52-133"><a href="#cb52-133" aria-hidden="true" tabindex="-1"></a><span class="in">setnames(wt, c("year", "age", "wt")); wt[, year := as.numeric(as.character(year))]</span></span>
+<span id="cb52-134"><a href="#cb52-134" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(wt[age != "0"], aes(year, wt, colour = age, group = age)) + geom_line() + scale_colour_viridis_d() +</span></span>
+<span id="cb52-135"><a href="#cb52-135" aria-hidden="true" tabindex="-1"></a><span class="in">  labs(x = NULL, y = "Stock weight (kg)", colour = "Age") + th</span></span>
+<span id="cb52-136"><a href="#cb52-136" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-137"><a href="#cb52-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-138"><a href="#cb52-138" aria-hidden="true" tabindex="-1"></a><span class="fu"># Fit FLacc to Run1, one step at a time</span></span>
+<span id="cb52-139"><a href="#cb52-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-140"><a href="#cb52-140" aria-hidden="true" tabindex="-1"></a><span class="fu">## Step 1: the SS3 approximation</span></span>
+<span id="cb52-141"><a href="#cb52-141" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-142"><a href="#cb52-142" aria-hidden="true" tabindex="-1"></a>Selectivity fixed at SS3's estimates; FLacc estimates R0, steepness, F, the recruitment deviations and the two</span>
+<span id="cb52-143"><a href="#cb52-143" aria-hidden="true" tabindex="-1"></a>thetas.</span>
+<span id="cb52-144"><a href="#cb52-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-147"><a href="#cb52-147" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-148"><a href="#cb52-148" aria-hidden="true" tabindex="-1"></a>inp1 <span class="ot">&lt;-</span> inp</span>
+<span id="cb52-149"><a href="#cb52-149" aria-hidden="true" tabindex="-1"></a>inp1<span class="sc">$</span>sel_fixed <span class="ot">&lt;-</span> inp<span class="sc">$</span>sel_ss3</span>
+<span id="cb52-150"><a href="#cb52-150" aria-hidden="true" tabindex="-1"></a>f1 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp1, <span class="at">settings =</span> bio)</span>
+<span id="cb52-151"><a href="#cb52-151" aria-hidden="true" tabindex="-1"></a>f1</span>
+<span id="cb52-152"><a href="#cb52-152" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-153"><a href="#cb52-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-154"><a href="#cb52-154" aria-hidden="true" tabindex="-1"></a><span class="fu">## Step 2: the base</span></span>
+<span id="cb52-155"><a href="#cb52-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-156"><a href="#cb52-156" aria-hidden="true" tabindex="-1"></a>The selectivity parameters that SS3 estimates (ages 2-5 of both gears) are estimated as well:</span>
+<span id="cb52-157"><a href="#cb52-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-160"><a href="#cb52-160" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-161"><a href="#cb52-161" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb52-162"><a href="#cb52-162" aria-hidden="true" tabindex="-1"></a>f2 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp, <span class="at">settings =</span> bio)</span>
+<span id="cb52-163"><a href="#cb52-163" aria-hidden="true" tabindex="-1"></a>f2</span>
+<span id="cb52-164"><a href="#cb52-164" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-165"><a href="#cb52-165" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-166"><a href="#cb52-166" aria-hidden="true" tabindex="-1"></a>Check the optimum with a jitter (six refits from random starts around the estimates); if a run ends lower, refit</span>
+<span id="cb52-167"><a href="#cb52-167" aria-hidden="true" tabindex="-1"></a>from it and repeat:</span>
+<span id="cb52-168"><a href="#cb52-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-171"><a href="#cb52-171" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-172"><a href="#cb52-172" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (r <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">5</span>) {</span>
+<span id="cb52-173"><a href="#cb52-173" aria-hidden="true" tabindex="-1"></a>  jt <span class="ot">&lt;-</span> <span class="fu">flacc_jitter</span>(f2, <span class="at">n =</span> <span class="dv">6</span>, <span class="at">sd =</span> <span class="fl">0.1</span>, <span class="at">seed =</span> r)</span>
+<span id="cb52-174"><a href="#cb52-174" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(jt)</span>
+<span id="cb52-175"><a href="#cb52-175" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(<span class="fu">attr</span>(jt, <span class="st">"best"</span>))) <span class="cf">break</span></span>
+<span id="cb52-176"><a href="#cb52-176" aria-hidden="true" tabindex="-1"></a>  f2 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">start =</span> <span class="fu">attr</span>(jt, <span class="st">"best"</span>))</span>
+<span id="cb52-177"><a href="#cb52-177" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb52-178"><a href="#cb52-178" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-179"><a href="#cb52-179" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-180"><a href="#cb52-180" aria-hidden="true" tabindex="-1"></a><span class="fu">## Step 3: FLicc logistic at age</span></span>
+<span id="cb52-181"><a href="#cb52-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-182"><a href="#cb52-182" aria-hidden="true" tabindex="-1"></a><span class="in">`update_flacc()`</span> refits with other selectivity forms: the FLicc logistic at age for the fishery and the survey, two</span>
+<span id="cb52-183"><a href="#cb52-183" aria-hidden="true" tabindex="-1"></a>parameters each instead of SS3's four estimated ones.</span>
+<span id="cb52-184"><a href="#cb52-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-187"><a href="#cb52-187" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-188"><a href="#cb52-188" aria-hidden="true" tabindex="-1"></a>f3 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">sel_fun =</span> <span class="fu">list</span>(<span class="at">Fleet =</span> <span class="st">"logistic_age"</span>, <span class="at">Acoustics =</span> <span class="st">"logistic_age"</span>))</span>
+<span id="cb52-189"><a href="#cb52-189" aria-hidden="true" tabindex="-1"></a>f3</span>
+<span id="cb52-190"><a href="#cb52-190" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-191"><a href="#cb52-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-192"><a href="#cb52-192" aria-hidden="true" tabindex="-1"></a><span class="fu">## The steps against SS3</span></span>
+<span id="cb52-193"><a href="#cb52-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-196"><a href="#cb52-196" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-197"><a href="#cb52-197" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">"SS3 approximation"</span> <span class="ot">=</span> f1, <span class="st">"base"</span> <span class="ot">=</span> f2, <span class="st">"FLicc logistic at age"</span> <span class="ot">=</span> f3)</span>
+<span id="cb52-198"><a href="#cb52-198" aria-hidden="true" tabindex="-1"></a>dq <span class="ot">&lt;-</span> rep<span class="sc">$</span>derived_quants[, <span class="st">"Value"</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]   <span class="co"># SS3 derived quantities</span></span>
+<span id="cb52-199"><a href="#cb52-199" aria-hidden="true" tabindex="-1"></a>ny <span class="ot">&lt;-</span> <span class="fu">length</span>(d<span class="sc">$</span>years)</span>
+<span id="cb52-200"><a href="#cb52-200" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-201"><a href="#cb52-201" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(fits), <span class="cf">function</span>(m) {</span>
+<span id="cb52-202"><a href="#cb52-202" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> fits[[m]]</span>
+<span id="cb52-203"><a href="#cb52-203" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">model =</span> m, <span class="at">npar =</span> <span class="fu">length</span>(f<span class="sc">$</span>opt<span class="sc">$</span>par), <span class="at">objective =</span> <span class="fu">round</span>(f<span class="sc">$</span>opt<span class="sc">$</span>objective, <span class="dv">1</span>),</span>
+<span id="cb52-204"><a href="#cb52-204" aria-hidden="true" tabindex="-1"></a>             <span class="at">SSB0 =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB0), <span class="at">SSB2024 =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB[ny]), <span class="at">F2024 =</span> <span class="fu">round</span>(<span class="fu">flacc_fbar</span>(f)<span class="sc">$</span>Fbar[ny], <span class="dv">3</span>),</span>
+<span id="cb52-205"><a href="#cb52-205" aria-hidden="true" tabindex="-1"></a>             <span class="at">h =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>h, <span class="dv">3</span>), <span class="at">seconds =</span> <span class="fu">round</span>(f<span class="sc">$</span>time[[<span class="st">"total"</span>]], <span class="dv">1</span>))</span>
+<span id="cb52-206"><a href="#cb52-206" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb52-207"><a href="#cb52-207" aria-hidden="true" tabindex="-1"></a>tab <span class="ot">&lt;-</span> <span class="fu">rbind</span>(<span class="fu">data.table</span>(<span class="at">model =</span> <span class="st">"SS3"</span>, <span class="at">SSB0 =</span> <span class="fu">round</span>(dq[<span class="st">"SSB_Virgin"</span>, <span class="dv">1</span>]), <span class="at">SSB2024 =</span> <span class="fu">round</span>(dq[<span class="st">"SSB_2024"</span>, <span class="dv">1</span>]),</span>
+<span id="cb52-208"><a href="#cb52-208" aria-hidden="true" tabindex="-1"></a>                        <span class="at">F2024 =</span> <span class="fu">round</span>(dq[<span class="st">"F_2024"</span>, <span class="dv">1</span>], <span class="dv">3</span>), <span class="at">h =</span> <span class="fu">round</span>(rep<span class="sc">$</span>parameters[<span class="st">"SR_BH_steep"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>)), tab, <span class="at">fill =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb52-209"><a href="#cb52-209" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tab)</span>
+<span id="cb52-210"><a href="#cb52-210" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-211"><a href="#cb52-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-212"><a href="#cb52-212" aria-hidden="true" tabindex="-1"></a>SSB, F (ages 3-6) and recruitment:</span>
+<span id="cb52-213"><a href="#cb52-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-214"><a href="#cb52-214" aria-hidden="true" tabindex="-1"></a><span class="in">```{r compare-trj, fig.height = 7}</span></span>
+<span id="cb52-215"><a href="#cb52-215" aria-hidden="true" tabindex="-1"></a><span class="in">ts3 &lt;- rep$timeseries[rep$timeseries$Era == "TIME", ]</span></span>
+<span id="cb52-216"><a href="#cb52-216" aria-hidden="true" tabindex="-1"></a><span class="in">f3s &lt;- rep$derived_quants[paste0("F_", d$years), "Value"]</span></span>
+<span id="cb52-217"><a href="#cb52-217" aria-hidden="true" tabindex="-1"></a><span class="in">trj &lt;- rbind(data.table(model = "SS3", year = ts3$Yr, SSB = ts3$SpawnBio, F = f3s[match(ts3$Yr, d$years)], R = ts3$Recruit_0),</span></span>
+<span id="cb52-218"><a href="#cb52-218" aria-hidden="true" tabindex="-1"></a><span class="in">             rbindlist(lapply(names(fits), function(m) {</span></span>
+<span id="cb52-219"><a href="#cb52-219" aria-hidden="true" tabindex="-1"></a><span class="in">               f &lt;- fits[[m]]</span></span>
+<span id="cb52-220"><a href="#cb52-220" aria-hidden="true" tabindex="-1"></a><span class="in">               data.table(model = paste("FLacc", m), year = d$years, SSB = f$report$SSB, F = flacc_fbar(f)$Fbar, R = f$report$R)</span></span>
+<span id="cb52-221"><a href="#cb52-221" aria-hidden="true" tabindex="-1"></a><span class="in">             })))</span></span>
+<span id="cb52-222"><a href="#cb52-222" aria-hidden="true" tabindex="-1"></a><span class="in">trj &lt;- melt(trj, id.vars = c("model", "year"))</span></span>
+<span id="cb52-223"><a href="#cb52-223" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(trj, aes(year, value, colour = model)) + geom_line(linewidth = 0.6) +</span></span>
+<span id="cb52-224"><a href="#cb52-224" aria-hidden="true" tabindex="-1"></a><span class="in">  facet_wrap(~variable, ncol = 1, scales = "free_y") + labs(x = NULL, y = NULL, colour = NULL) + th +</span></span>
+<span id="cb52-225"><a href="#cb52-225" aria-hidden="true" tabindex="-1"></a><span class="in">  theme(legend.position = "top")</span></span>
+<span id="cb52-226"><a href="#cb52-226" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-227"><a href="#cb52-227" aria-hidden="true" tabindex="-1"></a><span class="in">fb &lt;- f2</span></span>
+<span id="cb52-228"><a href="#cb52-228" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-229"><a href="#cb52-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-230"><a href="#cb52-230" aria-hidden="true" tabindex="-1"></a><span class="fu"># The three M runs</span></span>
+<span id="cb52-231"><a href="#cb52-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-232"><a href="#cb52-232" aria-hidden="true" tabindex="-1"></a>The same base for each run (<span class="in">`lapply`</span> over the runs): convert, fit, compare with SS3.</span>
+<span id="cb52-233"><a href="#cb52-233" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-236"><a href="#cb52-236" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-237"><a href="#cb52-237" aria-hidden="true" tabindex="-1"></a>bases <span class="ot">&lt;-</span> <span class="fu">lapply</span>(runs, <span class="cf">function</span>(x) {</span>
+<span id="cb52-238"><a href="#cb52-238" aria-hidden="true" tabindex="-1"></a>  i <span class="ot">&lt;-</span> <span class="fu">flacc_input</span>(x, <span class="at">type =</span> <span class="st">"ss3rep"</span>, <span class="at">comp_error =</span> <span class="st">"dm"</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb52-239"><a href="#cb52-239" aria-hidden="true" tabindex="-1"></a>  <span class="fu">fit_flacc_input</span>(i, <span class="at">settings =</span> bio)</span>
+<span id="cb52-240"><a href="#cb52-240" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb52-241"><a href="#cb52-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-242"><a href="#cb52-242" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(runs), <span class="cf">function</span>(k) {</span>
+<span id="cb52-243"><a href="#cb52-243" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> bases[[k]]</span>
+<span id="cb52-244"><a href="#cb52-244" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> runs[[k]]<span class="sc">$</span>derived_quants</span>
+<span id="cb52-245"><a href="#cb52-245" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">run =</span> k, <span class="at">SSB2024_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"SSB_2024"</span>, <span class="st">"Value"</span>]), <span class="at">SSB2024_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>SSB[ny]),</span>
+<span id="cb52-246"><a href="#cb52-246" aria-hidden="true" tabindex="-1"></a>             <span class="at">F2024_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"F_2024"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">F2024_FLacc =</span> <span class="fu">round</span>(<span class="fu">flacc_fbar</span>(f)<span class="sc">$</span>Fbar[ny], <span class="dv">3</span>),</span>
+<span id="cb52-247"><a href="#cb52-247" aria-hidden="true" tabindex="-1"></a>             <span class="at">h_SS3 =</span> <span class="fu">round</span>(runs[[k]]<span class="sc">$</span>parameters[<span class="st">"SR_BH_steep"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">h_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>report<span class="sc">$</span>h, <span class="dv">3</span>),</span>
+<span id="cb52-248"><a href="#cb52-248" aria-hidden="true" tabindex="-1"></a>             <span class="at">seconds =</span> <span class="fu">round</span>(f<span class="sc">$</span>time[[<span class="st">"total"</span>]], <span class="dv">1</span>))</span>
+<span id="cb52-249"><a href="#cb52-249" aria-hidden="true" tabindex="-1"></a>})))</span>
+<span id="cb52-250"><a href="#cb52-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-251"><a href="#cb52-251" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-252"><a href="#cb52-252" aria-hidden="true" tabindex="-1"></a><span class="in">```{r runs-trj, fig.height = 4.5}</span></span>
+<span id="cb52-253"><a href="#cb52-253" aria-hidden="true" tabindex="-1"></a><span class="in">rt &lt;- rbindlist(lapply(names(runs), function(k) {</span></span>
+<span id="cb52-254"><a href="#cb52-254" aria-hidden="true" tabindex="-1"></a><span class="in">  t3 &lt;- runs[[k]]$timeseries[runs[[k]]$timeseries$Era == "TIME", ]</span></span>
+<span id="cb52-255"><a href="#cb52-255" aria-hidden="true" tabindex="-1"></a><span class="in">  rbind(data.table(run = k, model = "SS3", year = t3$Yr, SSB = t3$SpawnBio),</span></span>
+<span id="cb52-256"><a href="#cb52-256" aria-hidden="true" tabindex="-1"></a><span class="in">        data.table(run = k, model = "FLacc", year = d$years, SSB = bases[[k]]$report$SSB))</span></span>
+<span id="cb52-257"><a href="#cb52-257" aria-hidden="true" tabindex="-1"></a><span class="in">}))</span></span>
+<span id="cb52-258"><a href="#cb52-258" aria-hidden="true" tabindex="-1"></a><span class="in">ggplot(rt, aes(year, SSB / 1e3, colour = run, linetype = model)) + geom_line() +</span></span>
+<span id="cb52-259"><a href="#cb52-259" aria-hidden="true" tabindex="-1"></a><span class="in">  labs(x = NULL, y = "SSB (thousand t)", colour = NULL, linetype = NULL) + th</span></span>
+<span id="cb52-260"><a href="#cb52-260" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-261"><a href="#cb52-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-262"><a href="#cb52-262" aria-hidden="true" tabindex="-1"></a><span class="fu"># Diagnostics of the Run1 base</span></span>
+<span id="cb52-263"><a href="#cb52-263" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-264"><a href="#cb52-264" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc2ss3rep()`</span> writes a FLacc fit as an SS3-style report, so ss3diags2 works on it as on SS3.</span>
+<span id="cb52-265"><a href="#cb52-265" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-268"><a href="#cb52-268" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-269"><a href="#cb52-269" aria-hidden="true" tabindex="-1"></a>rp <span class="ot">&lt;-</span> <span class="fu">flacc2ss3rep</span>(fb)</span>
+<span id="cb52-270"><a href="#cb52-270" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-271"><a href="#cb52-271" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-272"><a href="#cb52-272" aria-hidden="true" tabindex="-1"></a><span class="fu">## Selectivity at age</span></span>
+<span id="cb52-273"><a href="#cb52-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-274"><a href="#cb52-274" aria-hidden="true" tabindex="-1"></a><span class="in">```{r sel, fig.height = 6}</span></span>
+<span id="cb52-275"><a href="#cb52-275" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_sel(ss3_sel(rep, what = "age")) + labs(title = "SS3") +</span></span>
+<span id="cb52-276"><a href="#cb52-276" aria-hidden="true" tabindex="-1"></a><span class="in">  ss3plot_sel(ss3_sel(rp, what = "age")) + labs(title = "FLacc base") + plot_layout(ncol = 1)</span></span>
+<span id="cb52-277"><a href="#cb52-277" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-278"><a href="#cb52-278" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-279"><a href="#cb52-279" aria-hidden="true" tabindex="-1"></a><span class="fu">## Fits to the index and the age compositions</span></span>
+<span id="cb52-280"><a href="#cb52-280" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-281"><a href="#cb52-281" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fit-index, fig.height = 3.5}</span></span>
+<span id="cb52-282"><a href="#cb52-282" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_indices(ss3_indices(rp), fit = ss3_indices(rp, what = "exp"))</span></span>
+<span id="cb52-283"><a href="#cb52-283" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-284"><a href="#cb52-284" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-285"><a href="#cb52-285" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fit-mage, fig.height = 4.5}</span></span>
+<span id="cb52-286"><a href="#cb52-286" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_francis(ss3_francis(rp, "age"))</span></span>
+<span id="cb52-287"><a href="#cb52-287" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-288"><a href="#cb52-288" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-289"><a href="#cb52-289" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fit-ages, fig.height = 7}</span></span>
+<span id="cb52-290"><a href="#cb52-290" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_comps(ss3_agecomp(rp), type = "bubble")</span></span>
+<span id="cb52-291"><a href="#cb52-291" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-292"><a href="#cb52-292" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-293"><a href="#cb52-293" aria-hidden="true" tabindex="-1"></a><span class="in">```{r resid-ages, fig.height = 7}</span></span>
+<span id="cb52-294"><a href="#cb52-294" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_resid(ss3_resid(rp, "age"), type = "bubble")</span></span>
+<span id="cb52-295"><a href="#cb52-295" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-296"><a href="#cb52-296" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-297"><a href="#cb52-297" aria-hidden="true" tabindex="-1"></a><span class="fu">## Runs tests</span></span>
+<span id="cb52-298"><a href="#cb52-298" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-299"><a href="#cb52-299" aria-hidden="true" tabindex="-1"></a><span class="in">```{r runs, fig.height = 3.5}</span></span>
+<span id="cb52-300"><a href="#cb52-300" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_runs(ss3_iresid(rp, "cpue"))</span></span>
+<span id="cb52-301"><a href="#cb52-301" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_runs(ss3_iresid(rp, "age"))</span></span>
+<span id="cb52-302"><a href="#cb52-302" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-303"><a href="#cb52-303" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-304"><a href="#cb52-304" aria-hidden="true" tabindex="-1"></a><span class="fu">## Retrospective analysis and hindcasts</span></span>
+<span id="cb52-305"><a href="#cb52-305" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-308"><a href="#cb52-308" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-309"><a href="#cb52-309" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">flacc_retro</span>(fb, <span class="at">peels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span>)</span>
+<span id="cb52-310"><a href="#cb52-310" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">Filter</span>(<span class="fu">Negate</span>(is.null), ro), flacc2ss3rep)</span>
+<span id="cb52-311"><a href="#cb52-311" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(ro)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
+<span id="cb52-312"><a href="#cb52-312" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-313"><a href="#cb52-313" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-314"><a href="#cb52-314" aria-hidden="true" tabindex="-1"></a><span class="in">```{r retro-plot, fig.height = 7}</span></span>
+<span id="cb52-315"><a href="#cb52-315" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_retro(ss3_retro(ro))</span></span>
+<span id="cb52-316"><a href="#cb52-316" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-317"><a href="#cb52-317" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-318"><a href="#cb52-318" aria-hidden="true" tabindex="-1"></a><span class="in">```{r hindcast, fig.height = 4}</span></span>
+<span id="cb52-319"><a href="#cb52-319" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_hcxval(ss3_hindcast(ro)) + labs(title = "Index")</span></span>
+<span id="cb52-320"><a href="#cb52-320" aria-hidden="true" tabindex="-1"></a><span class="in">ss3plot_hcxval(ss3_hindcast(ro, "age")) + labs(title = "Mean age")</span></span>
+<span id="cb52-321"><a href="#cb52-321" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-322"><a href="#cb52-322" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-323"><a href="#cb52-323" aria-hidden="true" tabindex="-1"></a><span class="fu"># Reference points</span></span>
+<span id="cb52-324"><a href="#cb52-324" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-325"><a href="#cb52-325" aria-hidden="true" tabindex="-1"></a>MSY reference points with the 2015-2024 biology (weight, maturity and M) and the selectivity of the last three</span>
+<span id="cb52-326"><a href="#cb52-326" aria-hidden="true" tabindex="-1"></a>years, by run, against SS3's (Fmsy as Fbar, ages 3-6):</span>
+<span id="cb52-327"><a href="#cb52-327" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-330"><a href="#cb52-330" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-331"><a href="#cb52-331" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">rbindlist</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(runs), <span class="cf">function</span>(k) {</span>
+<span id="cb52-332"><a href="#cb52-332" aria-hidden="true" tabindex="-1"></a>  f <span class="ot">&lt;-</span> bases[[k]]</span>
+<span id="cb52-333"><a href="#cb52-333" aria-hidden="true" tabindex="-1"></a>  q <span class="ot">&lt;-</span> runs[[k]]<span class="sc">$</span>derived_quants</span>
+<span id="cb52-334"><a href="#cb52-334" aria-hidden="true" tabindex="-1"></a>  tb <span class="ot">&lt;-</span> <span class="fu">attr</span>(f<span class="sc">$</span>refpts, <span class="st">"table"</span>)</span>
+<span id="cb52-335"><a href="#cb52-335" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.table</span>(<span class="at">run =</span> k, <span class="at">Fmsy_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"annF_MSY"</span>, <span class="st">"Value"</span>], <span class="dv">3</span>), <span class="at">Fmsy_FLacc =</span> <span class="fu">round</span>(tb<span class="sc">$</span>Fbar[tb<span class="sc">$</span>quantity <span class="sc">==</span> <span class="st">"Fmsy"</span>], <span class="dv">3</span>),</span>
+<span id="cb52-336"><a href="#cb52-336" aria-hidden="true" tabindex="-1"></a>             <span class="at">SSBmsy_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"SSB_MSY"</span>, <span class="st">"Value"</span>]), <span class="at">SSBmsy_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>refpts[[<span class="st">"SSBmsy"</span>]]),</span>
+<span id="cb52-337"><a href="#cb52-337" aria-hidden="true" tabindex="-1"></a>             <span class="at">MSY_SS3 =</span> <span class="fu">round</span>(q[<span class="st">"Dead_Catch_MSY"</span>, <span class="st">"Value"</span>]), <span class="at">MSY_FLacc =</span> <span class="fu">round</span>(f<span class="sc">$</span>refpts[[<span class="st">"MSY"</span>]]))</span>
+<span id="cb52-338"><a href="#cb52-338" aria-hidden="true" tabindex="-1"></a>})))</span>
+<span id="cb52-339"><a href="#cb52-339" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-340"><a href="#cb52-340" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-341"><a href="#cb52-341" aria-hidden="true" tabindex="-1"></a><span class="fu"># FLR outputs</span></span>
+<span id="cb52-342"><a href="#cb52-342" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-343"><a href="#cb52-343" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results and forecasts</span></span>
+<span id="cb52-344"><a href="#cb52-344" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-345"><a href="#cb52-345" aria-hidden="true" tabindex="-1"></a><span class="fu">### Results</span></span>
+<span id="cb52-346"><a href="#cb52-346" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-349"><a href="#cb52-349" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-350"><a href="#cb52-350" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb52-351"><a href="#cb52-351" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(f2)</span>
+<span id="cb52-352"><a href="#cb52-352" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_kobe_flacc</span>(f2)</span>
+<span id="cb52-353"><a href="#cb52-353" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(f2, <span class="at">at =</span> <span class="st">"age"</span>)</span>
+<span id="cb52-354"><a href="#cb52-354" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_fapic_flacc</span>(f2)</span>
+<span id="cb52-355"><a href="#cb52-355" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_eqcurves_flacc</span>(f2)</span>
+<span id="cb52-356"><a href="#cb52-356" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-357"><a href="#cb52-357" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-358"><a href="#cb52-358" aria-hidden="true" tabindex="-1"></a>Dynamic B0 (the stock without fishing, with the same recruitment), the SSB lost to each fleet:</span>
+<span id="cb52-359"><a href="#cb52-359" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-362"><a href="#cb52-362" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-363"><a href="#cb52-363" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb52-364"><a href="#cb52-364" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_dynB0_flacc</span>(<span class="fu">flacc_dynB0</span>(f2))</span>
+<span id="cb52-365"><a href="#cb52-365" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_partial_impact</span>(<span class="fu">flacc_partial_impact</span>(f2))</span>
+<span id="cb52-366"><a href="#cb52-366" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-367"><a href="#cb52-367" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-368"><a href="#cb52-368" aria-hidden="true" tabindex="-1"></a><span class="fu">### Forecasts</span></span>
+<span id="cb52-369"><a href="#cb52-369" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-370"><a href="#cb52-370" aria-hidden="true" tabindex="-1"></a>Ten years at constant F as fractions of Fmsy, recruitment from the stock-recruitment relationship with</span>
+<span id="cb52-371"><a href="#cb52-371" aria-hidden="true" tabindex="-1"></a>autocorrelated deviations, 500 draws from the estimates and their covariance:</span>
+<span id="cb52-372"><a href="#cb52-372" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-375"><a href="#cb52-375" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-376"><a href="#cb52-376" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb52-377"><a href="#cb52-377" aria-hidden="true" tabindex="-1"></a>pj <span class="ot">&lt;-</span> <span class="fu">flacc_project</span>(f2, <span class="at">fmsy =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.5</span>, <span class="fl">0.75</span>, <span class="dv">1</span>, <span class="fl">1.25</span>), <span class="at">nyears =</span> <span class="dv">10</span>)</span>
+<span id="cb52-378"><a href="#cb52-378" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-379"><a href="#cb52-379" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-382"><a href="#cb52-382" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-383"><a href="#cb52-383" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb52-384"><a href="#cb52-384" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_projection</span>(pj)</span>
+<span id="cb52-385"><a href="#cb52-385" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_fwdtable</span>(pj)</span>
+<span id="cb52-386"><a href="#cb52-386" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj))</span>
+<span id="cb52-387"><a href="#cb52-387" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-388"><a href="#cb52-388" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-389"><a href="#cb52-389" aria-hidden="true" tabindex="-1"></a><span class="fu">## FLStockR with iterations</span></span>
+<span id="cb52-390"><a href="#cb52-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-391"><a href="#cb52-391" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc2FLStockR()`</span> for each run: 200 parameter draws from the fit's covariance, each run through the model, with</span>
+<span id="cb52-392"><a href="#cb52-392" aria-hidden="true" tabindex="-1"></a>M and weights at age by year in the FLR slots.</span>
+<span id="cb52-393"><a href="#cb52-393" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-396"><a href="#cb52-396" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-397"><a href="#cb52-397" aria-hidden="true" tabindex="-1"></a>stks <span class="ot">&lt;-</span> <span class="fu">FLStocks</span>(<span class="fu">lapply</span>(<span class="fu">names</span>(bases), <span class="cf">function</span>(k) <span class="fu">flacc2FLStockR</span>(bases[[k]], <span class="at">nsim =</span> <span class="dv">200</span>, <span class="at">name =</span> k)))</span>
+<span id="cb52-398"><a href="#cb52-398" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(stks) <span class="ot">&lt;-</span> <span class="fu">names</span>(bases)</span>
+<span id="cb52-399"><a href="#cb52-399" aria-hidden="true" tabindex="-1"></a><span class="fu">lapply</span>(stks, dim)</span>
+<span id="cb52-400"><a href="#cb52-400" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-401"><a href="#cb52-401" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-402"><a href="#cb52-402" aria-hidden="true" tabindex="-1"></a>The FLR slots reproduce the model exactly (Run1):</span>
+<span id="cb52-403"><a href="#cb52-403" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-406"><a href="#cb52-406" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-407"><a href="#cb52-407" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_flr_check</span>(stks<span class="sc">$</span>Run1, bases<span class="sc">$</span>Run1)</span>
+<span id="cb52-408"><a href="#cb52-408" aria-hidden="true" tabindex="-1"></a><span class="fu">iterMedians</span>(stks<span class="sc">$</span>Run1<span class="sc">@</span>refpts)</span>
+<span id="cb52-409"><a href="#cb52-409" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-410"><a href="#cb52-410" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-411"><a href="#cb52-411" aria-hidden="true" tabindex="-1"></a><span class="in">```{r flr-stock-plot, fig.height = 6}</span></span>
+<span id="cb52-412"><a href="#cb52-412" aria-hidden="true" tabindex="-1"></a><span class="in">plot(stks) + th</span></span>
+<span id="cb52-413"><a href="#cb52-413" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-414"><a href="#cb52-414" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-415"><a href="#cb52-415" aria-hidden="true" tabindex="-1"></a><span class="fu">## The advice plot</span></span>
+<span id="cb52-416"><a href="#cb52-416" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-417"><a href="#cb52-417" aria-hidden="true" tabindex="-1"></a><span class="in">`FLRef::plotAdvice()`</span> by run, with the reference points in Fbar (FLacc's apical Fmsy left out):</span>
+<span id="cb52-418"><a href="#cb52-418" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-419"><a href="#cb52-419" aria-hidden="true" tabindex="-1"></a><span class="in">```{r advice, fig.height = 7}</span></span>
+<span id="cb52-420"><a href="#cb52-420" aria-hidden="true" tabindex="-1"></a><span class="in">rpn &lt;- c("Ftgt", "Btgt", "MSY", "B0", "R0", "Blim", "Bthr")</span></span>
+<span id="cb52-421"><a href="#cb52-421" aria-hidden="true" tabindex="-1"></a><span class="in">for (k in names(stks)) print(plotAdvice(stks[[k]], rpts = iterMedians(stks[[k]]@refpts)[rpn]) + labs(title = k))</span></span>
+<span id="cb52-422"><a href="#cb52-422" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-423"><a href="#cb52-423" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-424"><a href="#cb52-424" aria-hidden="true" tabindex="-1"></a><span class="fu"># Run time</span></span>
+<span id="cb52-425"><a href="#cb52-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-426"><a href="#cb52-426" aria-hidden="true" tabindex="-1"></a>The base model with the Hessian (as SS3 runs by default). FLacc: building, fitting and the Hessian on this machine</span>
+<span id="cb52-427"><a href="#cb52-427" aria-hidden="true" tabindex="-1"></a>(2-core cloud machine). SS3: its own run time from the report header (<span class="in">`RunTime`</span>), on the machine that ran it (with the Hessian: check the report has standard deviations); the SS3 input files are not in ss3diags2, so it cannot be rerun here. FLacc: the Run1 base fit before the jitter checks.</span>
+<span id="cb52-428"><a href="#cb52-428" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-431"><a href="#cb52-431" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-432"><a href="#cb52-432" aria-hidden="true" tabindex="-1"></a>rt <span class="ot">&lt;-</span> <span class="fu">data.table</span>(<span class="at">stock =</span> <span class="st">"her_2532"</span>, <span class="at">model =</span> <span class="fu">c</span>(<span class="st">"SS3 (with Hessian)"</span>, <span class="st">"FLacc (with Hessian)"</span>),</span>
+<span id="cb52-433"><a href="#cb52-433" aria-hidden="true" tabindex="-1"></a>                 <span class="at">seconds =</span> <span class="fu">round</span>(<span class="fu">c</span>(<span class="fu">ss3_runtime</span>(rep), f2<span class="sc">$</span>time[[<span class="st">"total"</span>]]), <span class="dv">1</span>), <span class="at">machine =</span> <span class="fu">c</span>(<span class="fu">paste</span>(<span class="st">"machine that wrote the report,"</span>, <span class="fu">format</span>(<span class="fu">as.Date</span>(<span class="fu">as.POSIXct</span>(rep<span class="sc">$</span>repfiletime, <span class="at">format =</span> <span class="st">"%a %b %d %H:%M:%S %Y"</span>)))), <span class="st">"this machine"</span>))</span>
+<span id="cb52-434"><a href="#cb52-434" aria-hidden="true" tabindex="-1"></a>rt[, ratio <span class="sc">:</span><span class="er">=</span> <span class="fu">round</span>(seconds[<span class="dv">1</span>] <span class="sc">/</span> seconds, <span class="dv">1</span>)][]</span>
+<span id="cb52-435"><a href="#cb52-435" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb52-436"><a href="#cb52-436" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-437"><a href="#cb52-437" aria-hidden="true" tabindex="-1"></a><span class="fu"># Session</span></span>
+<span id="cb52-438"><a href="#cb52-438" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb52-441"><a href="#cb52-441" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb52-442"><a href="#cb52-442" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span>
+<span id="cb52-443"><a href="#cb52-443" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

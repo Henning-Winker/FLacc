@@ -27,21 +27,7 @@ suppressPackageStartupMessages({
   library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)
   library(ggplot2); library(data.table); library(patchwork)
 })
-timed <- function(expr) {   # wall time of a fit: building, fitting and the Hessian
-  t0 <- Sys.time(); x <- expr; x$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs")); x
-}
-ss3_seconds <- function(rep) {   # SS3's own run time, from the report header ("0 hours, 5 minutes, 3 seconds.")
-  sum(as.numeric(regmatches(rep$RunTime, gregexpr("[0-9]+", rep$RunTime))[[1]]) * c(3600, 60, 1))
-}
 th <- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())
-gdir <- "fits/phk_pac"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)
-keep <- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit
-  fl <- file.path(gdir, paste0(name, ".rds"))
-  if (file.exists(fl) && !identical(Sys.getenv("REFIT"), "true")) return(readRDS(fl))
-  x <- expr
-  y <- x; if (inherits(y, "flacc_fit")) y$obj <- NULL   # the TMB object cannot be saved; FLacc rebuilds it when needed
-  saveRDS(y, fl); x
-}
 ```
 
 # SS3
@@ -50,7 +36,7 @@ The SS3 report (`r4ss::SS_output()`) as stored in ss3diags2 (copied to `data/phk
 
 ```{r}
 e <- new.env(); load("data/phk_pac/ss3phk.rda", envir = e); rep <- e$ss3phk
-dq <- function(l) rep$derived_quants[l, "Value"]
+dq <- rep$derived_quants[, "Value", drop = FALSE]   # SS3 derived quantities
 ey <- rep$endyr
 c(SS3 = rep$SS_versionshort %||% substr(rep$SS_version, 1, 12), years = paste(rep$startyr, ey, sep = "-"), sexes = rep$nsexes,
   ages = paste0("0-", rep$accuage), fleets = sum(rep$fleet_type <= 2), surveys = sum(rep$fleet_type == 3))
@@ -60,8 +46,8 @@ SS3's status in the last year:
 
 ```{r}
 knitr::kable(data.table(quantity = c("SSB0", paste("SSB", ey), "SSB/SSB0", "SSB/SSBmsy", "SSBmsy/SSB0"),
-                        SS3 = signif(c(dq("SSB_Virgin"), dq(paste0("SSB_", ey)), dq(paste0("SSB_", ey)) / dq("SSB_Virgin"),
-                                       dq(paste0("SSB_", ey)) / dq("SSB_MSY"), dq("SSB_MSY") / dq("SSB_Virgin")), 4)))
+                        SS3 = signif(c(dq["SSB_Virgin", 1], dq[paste0("SSB_", ey), 1], dq[paste0("SSB_", ey), 1] / dq["SSB_Virgin", 1],
+                                       dq[paste0("SSB_", ey), 1] / dq["SSB_MSY", 1], dq["SSB_MSY", 1] / dq["SSB_Virgin", 1]), 4)))
 ```
 
 Index fits and runs tests of SS3 (ss3diags2):
@@ -117,8 +103,9 @@ Selectivity (and its deviations by year) fixed at SS3's estimates; FLacc estimat
 F and the catchabilities:
 
 ```{r}
+#| cache: true
 inp1 <- flacc_input(rep, type = "ss3rep", sel_form = "ss3", sel = "fixed", comp_error = "dm", verbose = FALSE)
-f1 <- keep("f1", fit_flacc_input(inp1, sel_devs = "fixed"))
+f1 <- fit_flacc_input(inp1, sel_devs = "fixed")
 f1
 ```
 
@@ -129,7 +116,8 @@ The selectivity parameters (and deviations) that SS3 estimates are estimated as 
 values (`sel_init`) and no map, so the selectivity parameters and deviations are estimated:
 
 ```{r}
-f2 <- keep("f2", timed(update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map = NULL)))
+#| cache: true
+f2 <- update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map = NULL)
 f2
 ```
 
@@ -146,9 +134,9 @@ tab <- rbindlist(lapply(names(fits), function(m) {
              SSB_SSB0 = round(f$report$SSB[ny] / f$report$SSB0, 3), SSB_SSBmsy = round(f$report$SSB[ny] / f$refpts[["SSBmsy"]], 3),
              seconds = round(f$time[["total"]]))
 }))
-tab <- rbind(data.table(model = "SS3", SSB0 = signif(dq("SSB_Virgin"), 5), SSB_last = signif(dq(paste0("SSB_", ey)), 5),
-                        SSB_SSB0 = round(dq(paste0("SSB_", ey)) / dq("SSB_Virgin"), 3),
-                        SSB_SSBmsy = round(dq(paste0("SSB_", ey)) / dq("SSB_MSY"), 3)), tab, fill = TRUE)
+tab <- rbind(data.table(model = "SS3", SSB0 = signif(dq["SSB_Virgin", 1], 5), SSB_last = signif(dq[paste0("SSB_", ey), 1], 5),
+                        SSB_SSB0 = round(dq[paste0("SSB_", ey), 1] / dq["SSB_Virgin", 1], 3),
+                        SSB_SSBmsy = round(dq[paste0("SSB_", ey), 1] / dq["SSB_MSY", 1], 3)), tab, fill = TRUE)
 knitr::kable(tab)
 
 ```
@@ -196,17 +184,41 @@ ss3plot_comps(ss3_agecomp(rp), fit = ss3_agecomp(rp, what = "exp"), type = "mean
 
 ## Results and forecasts
 
-Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of
-Fmsy, for the model above (the same block as on every page of the guide; refits kept in `fits/diag/`):
+### Results
 
 ```{r}
-dfit <- f2; did <- "phk"; dquant <- "age"
-if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+#| fig-height: 6
+plot_trj_flacc(f2)
+plot_kobe_flacc(f2)
+plot_sel_flacc(f2, at = "age")
+plot_fapic_flacc(f2)
+plot_eqcurves_flacc(f2)
 ```
 
-{{< include /_diag_setup.qmd >}}
+Dynamic B0 (the stock without fishing, with the same recruitment), the SSB lost to each fleet:
 
-{{< include /_diag_results_h3.qmd >}}
+```{r}
+#| fig-height: 5
+plot_dynB0_flacc(flacc_dynB0(f2))
+plot_partial_impact(flacc_partial_impact(f2))
+```
+
+### Forecasts
+
+Ten years at constant F as fractions of Fmsy, recruitment from the stock-recruitment relationship with
+autocorrelated deviations, 500 draws from the estimates and their covariance:
+
+```{r}
+#| cache: true
+pj <- flacc_project(f2, fmsy = c(0, 0.5, 0.75, 1, 1.25), nyears = 10)
+```
+
+```{r}
+#| fig-height: 6
+plot_flacc_projection(pj)
+flacc_fwdtable(pj)
+plot_flacc_kobematrix(flacc_kobematrix(pj))
+```
 
 ## FLStockR and the advice plot
 
@@ -214,7 +226,8 @@ if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
 model:
 
 ```{r}
-stk <- keep("stk", flacc2FLStockR(f2, nsim = 100, name = "phk"))
+#| cache: true
+stk <- flacc2FLStockR(f2, nsim = 100, name = "phk")
 flacc_flr_check(stk, f2)
 
 ```
@@ -229,7 +242,7 @@ The base model with the Hessian (as SS3 runs by default). FLacc: building, fitti
 
 ```{r}
 rt <- data.table(stock = "phk_pac", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
-                 seconds = round(c(ss3_seconds(rep), f2$wall), 1), machine = c(paste("machine that wrote the report,", format(as.Date(as.POSIXct(rep$repfiletime, format = "%a %b %d %H:%M:%S %Y")))), "this machine"))
+                 seconds = round(c(ss3_runtime(rep), f2$time[["total"]]), 1), machine = c(paste("machine that wrote the report,", format(as.Date(as.POSIXct(rep$repfiletime, format = "%a %b %d %H:%M:%S %Y")))), "this machine"))
 rt[, ratio := round(seconds[1] / seconds, 1)][]
 ```
 

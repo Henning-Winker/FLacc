@@ -247,7 +247,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Each page runs top to bottom in R. Fits are stored the first time they run (in <code>guide/fits/</code>), so the pages render quickly afterwards.</p>
+<p>Each page runs top to bottom in R and uses FLacc’s own functions only, so any chunk can be copied into a session as it is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (<code>#| cache: true</code>), which does not change the code.</p>
 </section>
 <section id="installation" class="level2">
 <h2 class="anchored" data-anchor-id="installation">Installation</h2>
@@ -778,37 +778,38 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Integrated (SS3)</span><span class="co">](integrated/index.qmd)</span> | Pandalus, black-bellied anglerfish | converting an SS3 run, reproducing it, then refitting |</span>
 <span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Reference</span><span class="co">](reference/index.qmd)</span> | | settings, the fleet and parameter tables, functions by task |</span>
 <span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>Each page runs top to bottom in R. Fits are stored the first time they run (in <span class="in">`guide/fits/`</span>), so the pages render</span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>quickly afterwards.</span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="fu">## Installation</span></span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"RTMB"</span>, <span class="st">"data.table"</span>, <span class="st">"ggplot2"</span>, <span class="st">"patchwork"</span>))</span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"FLCore"</span>, <span class="st">"ggplotFL"</span>, <span class="st">"FLRef"</span>), <span class="at">repos =</span> <span class="fu">c</span>(<span class="st">"https://flr.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span>))</span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"henning-winker/flacc"</span>)</span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="fu">## A model in three objects</span></span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
-<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> catch, <span class="at">lfd =</span> lfd, <span class="at">indices =</span> indices, <span class="at">lhpar =</span> lhpar, <span class="at">sel_fun =</span> sel_fun)  <span class="co"># the data</span></span>
-<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>st  <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>)                                       <span class="co"># settings: model-wide switches</span></span>
-<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>fl  <span class="ot">&lt;-</span> <span class="fu">fleet_set</span>(<span class="fu">flacc_fleets</span>(dat, st), <span class="st">"cpue"</span>, <span class="at">lambda_index =</span> <span class="fl">0.5</span>)   <span class="co"># fleet table: per fleet, gear, index</span></span>
-<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>pp  <span class="ot">&lt;-</span> <span class="fu">par_set</span>(<span class="fu">flacc_pars</span>(dat, <span class="at">settings =</span> st), <span class="st">"sel.LLS.mode"</span>, <span class="at">value =</span> <span class="dv">60</span>, <span class="at">lo =</span> <span class="dv">30</span>, <span class="at">hi =</span> <span class="dv">80</span>)  <span class="co"># parameter table</span></span>
-<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st, <span class="at">fleets =</span> fl, <span class="at">pars =</span> pp)</span>
-<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Settings** hold the choices made once for the model (growth groups, seasons, recruitment, initial state).</span>
-<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **fleet table** holds what is chosen once per fleet, gear or index (catch SD, F method, selectivity form,</span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>  likelihood weights, shared catchability).</span>
-<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **parameter table** lists every estimable parameter by name on its natural scale, with its value, whether it is</span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>  estimated, bounds and prior.</span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_spec(dat, st)`</span> prints what will be estimated; <span class="in">`flacc_pars(fit)`</span> and <span class="in">`flacc_fleets(fit)`</span> show the tables of a fit.</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>Each page runs top to bottom in R and uses FLacc's own functions only, so any chunk can be copied into a session as it</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (<span class="in">`#| cache: true`</span>), which does not</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>change the code.</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="fu">## Installation</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"RTMB"</span>, <span class="st">"data.table"</span>, <span class="st">"ggplot2"</span>, <span class="st">"patchwork"</span>))</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"FLCore"</span>, <span class="st">"ggplotFL"</span>, <span class="st">"FLRef"</span>), <span class="at">repos =</span> <span class="fu">c</span>(<span class="st">"https://flr.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span>))</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"henning-winker/flacc"</span>)</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="fu">## A model in three objects</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> catch, <span class="at">lfd =</span> lfd, <span class="at">indices =</span> indices, <span class="at">lhpar =</span> lhpar, <span class="at">sel_fun =</span> sel_fun)  <span class="co"># the data</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>st  <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>)                                       <span class="co"># settings: model-wide switches</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>fl  <span class="ot">&lt;-</span> <span class="fu">fleet_set</span>(<span class="fu">flacc_fleets</span>(dat, st), <span class="st">"cpue"</span>, <span class="at">lambda_index =</span> <span class="fl">0.5</span>)   <span class="co"># fleet table: per fleet, gear, index</span></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>pp  <span class="ot">&lt;-</span> <span class="fu">par_set</span>(<span class="fu">flacc_pars</span>(dat, <span class="at">settings =</span> st), <span class="st">"sel.LLS.mode"</span>, <span class="at">value =</span> <span class="dv">60</span>, <span class="at">lo =</span> <span class="dv">30</span>, <span class="at">hi =</span> <span class="dv">80</span>)  <span class="co"># parameter table</span></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st, <span class="at">fleets =</span> fl, <span class="at">pars =</span> pp)</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Settings** hold the choices made once for the model (growth groups, seasons, recruitment, initial state).</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **fleet table** holds what is chosen once per fleet, gear or index (catch SD, F method, selectivity form,</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>  likelihood weights, shared catchability).</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **parameter table** lists every estimable parameter by name on its natural scale, with its value, whether it is</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>  estimated, bounds and prior.</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_spec(dat, st)`</span> prints what will be estimated; <span class="in">`flacc_pars(fit)`</span> and <span class="in">`flacc_fleets(fit)`</span> show the tables of a fit.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

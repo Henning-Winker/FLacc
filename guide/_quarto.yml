@@ -1,7 +1,7 @@
 project:
   type: website
   output-dir: ../docs            # GitHub Pages: serve /docs from the main branch
-  execute-dir: project           # R paths (data/..., fits/...) are relative to guide/
+  execute-dir: project           # R paths (data/...) are relative to guide/
   render:
     - "*.qmd"
     - "data-limited/*.qmd"
@@ -10,7 +10,7 @@ project:
     - "reference/*.qmd"
 
 execute:
-  freeze: auto                   # re-run a page only when its source changes; fits are also kept in fits/
+  freeze: auto                   # re-run a page only when its source changes
   echo: true
   warning: false
   message: false

@@ -28,8 +28,9 @@ The tabs go from fewer data to more structure:
 | [Integrated (SS3)](integrated/index.qmd) | Pandalus, black-bellied anglerfish | converting an SS3 run, reproducing it, then refitting |
 | [Reference](reference/index.qmd) | | settings, the fleet and parameter tables, functions by task |
 
-Each page runs top to bottom in R. Fits are stored the first time they run (in `guide/fits/`), so the pages render
-quickly afterwards.
+Each page runs top to bottom in R and uses FLacc's own functions only, so any chunk can be copied into a session as it
+is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (`#| cache: true`), which does not
+change the code.
 
 ## Installation
 

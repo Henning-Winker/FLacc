@@ -4,8 +4,11 @@ subtitle: "Two ways into flacc_data(), and how to convert one to the other"
 ---
 
 ```{r}
-#| include: false
-source("_common.R")
+#| message: false
+library(FLacc)
+library(FLCore)
+library(ggplotFL)
+library(ggplot2)
 ```
 
 FLacc takes its data in one object made by `flacc_data()`. There are two ways to fill it:

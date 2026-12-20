@@ -19,12 +19,6 @@ suppressPackageStartupMessages({
   library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)
   library(ggplot2); library(data.table); library(patchwork)
 })
-timed <- function(expr) {   # wall time of a fit: building, fitting and the Hessian
-  t0 <- Sys.time(); x <- expr; x$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs")); x
-}
-ss3_seconds <- function(rep) {   # SS3's own run time, from the report header ("0 hours, 5 minutes, 3 seconds.")
-  sum(as.numeric(regmatches(rep$RunTime, gregexpr("[0-9]+", rep$RunTime))[[1]]) * c(3600, 60, 1))
-}
 th <- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())
 ```
 
@@ -142,8 +136,8 @@ f1
 The selectivity parameters that SS3 estimates (ages 2-5 of both gears) are estimated as well:
 
 ```{r}
-f2 <- timed(fit_flacc_input(inp, settings = bio))
-wall_base <- f2$wall
+#| cache: true
+f2 <- fit_flacc_input(inp, settings = bio)
 f2
 ```
 
@@ -173,7 +167,7 @@ f3
 
 ```{r}
 fits <- list("SS3 approximation" = f1, "base" = f2, "FLicc logistic at age" = f3)
-dq <- function(l) rep$derived_quants[l, "Value"]
+dq <- rep$derived_quants[, "Value", drop = FALSE]   # SS3 derived quantities
 ny <- length(d$years)
 
 tab <- rbindlist(lapply(names(fits), function(m) {
@@ -182,8 +176,8 @@ tab <- rbindlist(lapply(names(fits), function(m) {
              SSB0 = round(f$report$SSB0), SSB2024 = round(f$report$SSB[ny]), F2024 = round(flacc_fbar(f)$Fbar[ny], 3),
              h = round(f$report$h, 3), seconds = round(f$time[["total"]], 1))
 }))
-tab <- rbind(data.table(model = "SS3", SSB0 = round(dq("SSB_Virgin")), SSB2024 = round(dq("SSB_2024")),
-                        F2024 = round(dq("F_2024"), 3), h = round(rep$parameters["SR_BH_steep", "Value"], 3)), tab, fill = TRUE)
+tab <- rbind(data.table(model = "SS3", SSB0 = round(dq["SSB_Virgin", 1]), SSB2024 = round(dq["SSB_2024", 1]),
+                        F2024 = round(dq["F_2024", 1], 3), h = round(rep$parameters["SR_BH_steep", "Value"], 3)), tab, fill = TRUE)
 knitr::kable(tab)
 ```
 
@@ -312,17 +306,41 @@ knitr::kable(rbindlist(lapply(names(runs), function(k) {
 
 ## Results and forecasts
 
-Status, selectivity, reference points, dynamic B0, the impact of each fleet and ten-year forecasts at fractions of
-Fmsy, for the model above (the same block as on every page of the guide; refits kept in `fits/diag/`):
+### Results
 
 ```{r}
-dfit <- f2; did <- "her"; dquant <- "age"
-if (is.null(dfit$obj)) dfit <- update_flacc(dfit, start = "fit")
+#| fig-height: 6
+plot_trj_flacc(f2)
+plot_kobe_flacc(f2)
+plot_sel_flacc(f2, at = "age")
+plot_fapic_flacc(f2)
+plot_eqcurves_flacc(f2)
 ```
 
-{{< include /_diag_setup.qmd >}}
+Dynamic B0 (the stock without fishing, with the same recruitment), the SSB lost to each fleet:
 
-{{< include /_diag_results_h3.qmd >}}
+```{r}
+#| fig-height: 5
+plot_dynB0_flacc(flacc_dynB0(f2))
+plot_partial_impact(flacc_partial_impact(f2))
+```
+
+### Forecasts
+
+Ten years at constant F as fractions of Fmsy, recruitment from the stock-recruitment relationship with
+autocorrelated deviations, 500 draws from the estimates and their covariance:
+
+```{r}
+#| cache: true
+pj <- flacc_project(f2, fmsy = c(0, 0.5, 0.75, 1, 1.25), nyears = 10)
+```
+
+```{r}
+#| fig-height: 6
+plot_flacc_projection(pj)
+flacc_fwdtable(pj)
+plot_flacc_kobematrix(flacc_kobematrix(pj))
+```
 
 ## FLStockR with iterations
 
@@ -362,7 +380,7 @@ The base model with the Hessian (as SS3 runs by default). FLacc: building, fitti
 
 ```{r}
 rt <- data.table(stock = "her_2532", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
-                 seconds = round(c(ss3_seconds(rep), wall_base), 1), machine = c(paste("machine that wrote the report,", format(as.Date(as.POSIXct(rep$repfiletime, format = "%a %b %d %H:%M:%S %Y")))), "this machine"))
+                 seconds = round(c(ss3_runtime(rep), f2$time[["total"]]), 1), machine = c(paste("machine that wrote the report,", format(as.Date(as.POSIXct(rep$repfiletime, format = "%a %b %d %H:%M:%S %Y")))), "this machine"))
 rt[, ratio := round(seconds[1] / seconds, 1)][]
 ```
 
