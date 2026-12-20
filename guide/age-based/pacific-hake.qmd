@@ -32,10 +32,10 @@ th <- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())
 
 # SS3
 
-The SS3 report (`r4ss::SS_output()`) as stored in ss3diags2 (copied to `data/phk_pac/`):
+The SS3 report (`r4ss::SS_output()`) as stored in ss3diags2 (copied to FLacc, `extdata/phk_pac/`):
 
 ```{r}
-e <- new.env(); load("data/phk_pac/ss3phk.rda", envir = e); rep <- e$ss3phk
+e <- new.env(); load(system.file("extdata", "phk_pac/ss3phk.rda", package = "FLacc"), envir = e); rep <- e$ss3phk
 dq <- rep$derived_quants[, "Value", drop = FALSE]   # SS3 derived quantities
 ey <- rep$endyr
 c(SS3 = rep$SS_versionshort %||% substr(rep$SS_version, 1, 12), years = paste(rep$startyr, ey, sep = "-"), sexes = rep$nsexes,

@@ -1,6 +1,6 @@
 # read_ssdl()/write_ssdl(): emperor round trip (same model as the direct inputs) and SS-DL's own example files.
 suppressPackageStartupMessages(library(FLCore)); suppressMessages(pkgload::load_all("/home/claude/flacc", quiet = TRUE))
-em <- readRDS("/home/claude/flacc/guide/data/emperor.rds"); inp <- em$inputs
+em <- readRDS("/home/claude/flacc/inst/extdata/emperor.rds"); inp <- em$inputs
 tmp <- file.path(tempdir(), "em_ssdl"); f <- write_ssdl(inp, tmp); print(basename(f))
 x <- read_ssdl(file.path(tmp, "Catches.csv"), file.path(tmp, "Lengths.csv"), index = file.path(tmp, "Index.csv"),
                lh = file.path(tmp, "Life history file.csv"), h = inp$lhpar$s, sigR = inp$lhpar$sigR, tmax = inp$lhpar$tmax,

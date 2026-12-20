@@ -1,10 +1,10 @@
-# Data for the FLacc user guide (guide/data/): one FLOSS reef iteration per species, as the raw inputs of flacc_data()
+# Data for the FLacc user guide (inst/extdata/): one FLOSS reef iteration per species, as the raw inputs of flacc_data()
 # plus the truth. Emperor iteration 26 and rabbitfish iteration 10 (all implementations within 6% and 12% of the truth
 # in the 50-iteration design); snapper (two-sex, ALK) from dev/floss_snapper_sex.R.
 .libPaths(c("/root/claude-science-work/claude-042486f3/.cache/Rlib", .libPaths()))
 suppressPackageStartupMessages({library(FLCore); library(FLOSS); library(data.table)})
 CACHE <- "/root/claude-science-work/claude-042486f3/.cache"
-OUT <- "/home/claude/flacc/guide/data"; dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+OUT <- "inst/extdata"; dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
 
 # the function definitions of the design script only (its loops are not run)
 ex <- parse("/home/claude/flacc/dev/floss_reef_design50.R")

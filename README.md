@@ -120,7 +120,19 @@ fit$flr$stock                                           # FLStock (also FLQuants
 flacc_mvln(fit)                                         # status draws
 ```
 
+## Case studies
+
+Eight step-by-step scripts ship with FLacc, with their data (`system.file("extdata", package = "FLacc")`), one per
+case study of the [user guide](https://henning-winker.github.io/FLacc/):
+
+```r
+library(FLacc)
+flacc_scripts()                          # list: emperor, rabbitfish, snapper (simulated); sole, herring,
+                                         # Pacific hake (age-based); Pandalus, anglerfish (from SS3)
+file.edit(flacc_scripts("emperor"))      # open one, then run it step by step
+```
+
 Worked assessments, one folder per stock with the model chain in `config.R`, are in
-[FLaccWorld](https://github.com/Henning-Winker/FLaccWorld) (e.g. hake GSA 1, 5, 6, 7 with SS3 as benchmark).
+[FLaccWorld](https://github.com/Henning-Winker/FLaccWorld).
 
 License: GPL (>= 3).

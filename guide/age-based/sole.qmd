@@ -27,7 +27,7 @@ The SS3 output was read once with r4ss and stored as an `.rds` (the input files 
 
 ```{r read-once, eval = FALSE}
 rep <- r4ss::SS_output("path/to/ss3run", covar = TRUE, verbose = FALSE, printstats = FALSE)
-saveRDS(rep, "data/sol_274/sol.27.4.rds")
+saveRDS(rep, system.file("extdata", "sol_274/sol.27.4.rds", package = "FLacc"))
 ```
 
 `flacc_input()` converts the report: catch, age compositions with their sample sizes, indices, weight at age by year,
@@ -36,7 +36,7 @@ maturity x fecundity, M, the stock-recruitment settings and SS3's selectivity at
 and its ln(theta) by fleet, fixed where SS3 fixes them (fishery and discards) and estimated for the two surveys.
 
 ```{r}
-rep <- readRDS("data/sol_274/sol.27.4.rds")
+rep <- readRDS(system.file("extdata", "sol_274/sol.27.4.rds", package = "FLacc"))
 inp <- flacc_input(rep, type = "ss3rep", comp_error = "dm")
 ```
 
@@ -377,7 +377,7 @@ The base model with the Hessian (as SS3 runs by default). FLacc: building, fitti
 
 ```{r}
 rt <- data.table(stock = "sol_274", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
-                 seconds = round(c(fread("data/sol_274/ss3_runtimes.csv")[run == "fit_hess", seconds], f2$time[["total"]]), 1), machine = c("this machine", "this machine"))
+                 seconds = round(c(fread(system.file("extdata", "sol_274/ss3_runtimes.csv", package = "FLacc"))[run == "fit_hess", seconds], f2$time[["total"]]), 1), machine = c("this machine", "this machine"))
 rt[, ratio := round(seconds[1] / seconds, 1)][]
 ```
 

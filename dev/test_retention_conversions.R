@@ -6,7 +6,7 @@ reps <- list(
   sol_274 = readRDS(file.path(fw, "sol_274/data/sol.27.4.rds")),
   her_2532 = readRDS(file.path(fw, "her_2532/data/her.27.25-2932.rds")),
   phk_pac = { e <- new.env(); load(file.path(fw, "phk_pac/data/ss3phk.rda"), envir = e); get(ls(e)[1], e) },
-  ank_78abd = readRDS("/home/claude/flacc/guide/data/ank_78abd/ank.27.78abd.rds"))
+  ank_78abd = readRDS("/home/claude/flacc/inst/extdata/ank_78abd/ank.27.78abd.rds"))
 for (k in c("bsh_natl", "sma_natl", "hke_1718", "ss3simple")) {
   f <- list.files(file.path(fw, k, "data"), pattern = "\\.(rds|rda)$", full.names = TRUE)[1]
   if (is.na(f)) next

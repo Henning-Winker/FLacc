@@ -40,7 +40,7 @@ The data come from the sex-structured reef snapper (*Lutjanus bohar*) of the FLi
 | Aged fish from the linefish catch, sexed | 2021-2025 | 200 a year, by quarter of capture |
 
 ```{r}
-sn <- readRDS("data/snapper.rds")
+sn <- readRDS(system.file("extdata", "snapper.rds", package = "FLacc"))
 names(sn)
 ```
 

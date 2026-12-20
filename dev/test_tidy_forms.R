@@ -38,5 +38,5 @@ print(res, digits = 10)
 # spec and parameter table on two fits
 fh <- readRDS(file.path(W, "hke_1718/output/fits/guide/f2.rds"))
 print(flacc_spec(fh$data, to_new(fh)$settings, sel_fixed = fh$args$sel_fixed, map = fh$args$map))
-fp <- readRDS(file.path(W, "sbr_13/output/fits/guide/f2.rds"))
+fp <- readRDS(file.path(W, "sol_274/output/fits/guide/f2.rds"))
 pt <- tryCatch(flacc_pars(fp), error = function(e) { print(e); NULL }); if (!is.null(pt)) print(head(pt, 30))

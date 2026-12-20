@@ -38,7 +38,7 @@ suppressPackageStartupMessages({
 The SS3 report (`r4ss::SS_output()`, SS3 3.30.22) as stored in ss3diags2:
 
 ```{r}
-rep <- readRDS("data/pra_3a4a/pra.27.3a4a.rds")
+rep <- readRDS(system.file("extdata", "pra_3a4a/pra.27.3a4a.rds", package = "FLacc"))
 c(seasons = rep$nseasons, areas = rep$nareas, sexes = rep$nsexes, ages = rep$accuage, years = paste(rep$startyr, rep$endyr, sep = "-"))
 data.table(fleet = rep$FleetNames, type = c("fishery", "bycatch", "survey")[rep$fleet_type], area = rep$fleet_area)
 
@@ -369,7 +369,7 @@ The base model with the Hessian (as SS3 runs by default), both on this machine (
 
 ```{r}
 rt <- data.table(stock = "pra_3a4a", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
-                 seconds = round(c(as.numeric(readLines("data/pra_3a4a/ss3_runtime.txt")), fit$time[["total"]]), 1),
+                 seconds = round(c(as.numeric(readLines(system.file("extdata", "pra_3a4a/ss3_runtime.txt", package = "FLacc"))), fit$time[["total"]]), 1),
                  machine = c("this machine", "this machine"))
 rt[, ratio := round(seconds[1] / seconds, 1)][]
 ```

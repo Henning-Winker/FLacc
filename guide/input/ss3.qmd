@@ -16,7 +16,7 @@ settings that follow from the SS3 run (sexes, seasons, recruitment, retention). 
 anglerfish of the [integrated tab](../integrated/anglerfish.qmd) (ICES ank.27.78abd).
 
 ```{r}
-rep <- readRDS("data/ank_78abd/ank.27.78abd.rds")
+rep <- readRDS(system.file("extdata", "ank_78abd/ank.27.78abd.rds", package = "FLacc"))
 c(years = paste(rep$startyr, rep$endyr, sep = "-"), sexes = rep$nsexes, seasons = rep$nseasons,
   fleets = paste(rep$FleetNames, collapse = ", "))
 ```

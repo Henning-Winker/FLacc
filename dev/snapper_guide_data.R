@@ -1,4 +1,4 @@
-# Two-sex reef snapper data for the FLacc user guide (guide/data/snapper.rds), from the FLicc paper's sex-structured
+# Two-sex reef snapper data for the FLacc user guide (inst/extdata/snapper.rds), from the FLicc paper's sex-structured
 # snapper operating model (FLiccPaper branch snapper-sex, analysis/dev/snapper_sex.R), stronger-contrast case:
 #   females = FLOSS reef snapper (Lutjanus bohar: Linf 71.4, k 0.212, t0 -0.1, M 0.325, L50 34.5, h 0.68),
 #   males Linf 0.7 x female (49.98), k 0.3, t0 -0.1, same M; 15 growth morphs (CV of Linf 0.1);
@@ -76,7 +76,7 @@ snapper_data <- function(i) {
   out
 }
 out <- snapper_data(ITER)
-saveRDS(out, "guide/data/snapper.rds")
+saveRDS(out, "inst/extdata/snapper.rds")
 if (isTRUE(as.logical(Sys.getenv("SNAPPER_ALL", "FALSE")))) {   # all iterations, for the bias check (dev/snapper_guide_check.R)
   saveRDS(lapply(seq_len(NIT), snapper_data), "/root/claude-science-work/claude-042486f3/.cache/snapper_guide_all.rds")
 }

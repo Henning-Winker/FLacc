@@ -17,8 +17,6 @@ PAGES = {  # stock: (tab, page, title, subtitle)
                 "Time-varying selectivity at age, an acoustic survey and recruitment variability"),
     "pra_3a4a": ("integrated", "pandalus", "Pandalus (pra.27.3a4a): the SS3 structure in FLacc",
                  "Seasons, sex change, retention and discards; reproducing SS3, then refitting"),
-    "sbr_13": ("integrated", "seabream", "Blackspot seabream (Strait of Gibraltar): from SS3 to FLacc",
-               "A simpler integrated model: one sex, length compositions, catch and CPUE"),
 }
 
 for stock, (tab, page, title, subtitle) in PAGES.items():

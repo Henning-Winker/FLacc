@@ -293,7 +293,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>Read the SS3 runs</h1>
 <p>The three runs, each read with <code>r4ss::SS_output()</code>, are stored together in one <code>.rds</code> (copied from ss3diags2’s <code>inst/extdata</code>):</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/her_2532/her.27.25-2932.rds"</span>)</span>
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"her_2532/her.27.25-2932.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(runs)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "Run1" "Run2" "Run3"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
@@ -483,7 +483,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>f1 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp1, <span class="at">settings =</span> bio)</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>f1</span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15062.11 | max gradient 0.32 | convergence 0 </span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 2.49 , optimisation 0.93 </span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 5.83 , optimisation 2.32 </span></span>
 <span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2024 : 0.226 | SSB/SSBmsy: 0.674  | F/Fmsy: 0.382</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
@@ -521,7 +521,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>f3 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">sel_fun =</span> <span class="fu">list</span>(<span class="at">Fleet =</span> <span class="st">"logistic_age"</span>, <span class="at">Acoustics =</span> <span class="st">"logistic_age"</span>))</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>f3</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 15121.34 | max gradient 0.11 | convergence 0 </span></span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 1.56 , optimisation 0.87 </span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 2.36 , optimisation 1.21 </span></span>
 <span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2024 : 0.24 | SSB/SSBmsy: 0.713  | F/Fmsy: 0.365</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
@@ -584,7 +584,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.760</td>
 <td style="text-align: right;">186</td>
 <td style="text-align: right;">15062.1</td>
-<td style="text-align: right;">2.5</td>
+<td style="text-align: right;">5.8</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">base</td>
@@ -604,7 +604,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.741</td>
 <td style="text-align: right;">190</td>
 <td style="text-align: right;">15121.3</td>
-<td style="text-align: right;">1.6</td>
+<td style="text-align: right;">2.4</td>
 </tr>
 </tbody>
 </table>
@@ -685,7 +685,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.109</td>
 <td style="text-align: right;">0.756</td>
 <td style="text-align: right;">0.761</td>
-<td style="text-align: right;">1.7</td>
+<td style="text-align: right;">2.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Run2</td>
@@ -695,7 +695,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.118</td>
 <td style="text-align: right;">0.654</td>
 <td style="text-align: right;">0.671</td>
-<td style="text-align: right;">1.5</td>
+<td style="text-align: right;">2.0</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Run3</td>
@@ -705,7 +705,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">0.156</td>
 <td style="text-align: right;">0.744</td>
 <td style="text-align: right;">0.749</td>
-<td style="text-align: right;">1.5</td>
+<td style="text-align: right;">2.2</td>
 </tr>
 </tbody>
 </table>
@@ -1686,7 +1686,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb52-30"><a href="#cb52-30" aria-hidden="true" tabindex="-1"></a><span class="in">`inst/extdata`</span>):</span>
 <span id="cb52-31"><a href="#cb52-31" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb52-34"><a href="#cb52-34" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb52-35"><a href="#cb52-35" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/her_2532/her.27.25-2932.rds"</span>)</span>
+<span id="cb52-35"><a href="#cb52-35" aria-hidden="true" tabindex="-1"></a>runs <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"her_2532/her.27.25-2932.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
 <span id="cb52-36"><a href="#cb52-36" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(runs)</span>
 <span id="cb52-37"><a href="#cb52-37" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb52-38"><a href="#cb52-38" aria-hidden="true" tabindex="-1"></a></span>
