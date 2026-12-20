@@ -1,0 +1,26 @@
+---
+title: "Data-moderate assessments"
+subtitle: "Catch, lengths and (maybe) an index"
+---
+
+The examples in this tab are simulated reef fisheries (FLOSS `reef_3fleets`): three fleets with different
+selectivities (traps, gillnet, linefish) and a survey, simulated with growth-type groups so that the length
+compositions carry realistic growth variability. Because the truth is known, every page compares the estimates with it.
+
+| Page | Species | Structure | Data |
+|---|---|---|---|
+| [Emperor](emperor.qmd) | *Lethrinus mahsena* | one sex, annual | catch, index, lengths; short series with spin-up; catch + lengths only |
+| [Snapper](snapper.qmd) | *Lutjanus bohar* | two sexes, annual | catch, index, sexed and unsexed lengths, age-length samples |
+| [Rabbitfish](rabbitfish.qmd) | *Siganus sutor* | one sex, four seasons | catch, index, lengths by quarter |
+
+## From FLicc to FLacc
+
+FLicc fits length compositions under equilibrium. FLacc adds the dynamics: with a catch series, the length data inform
+selectivity and recent mortality while the catch scales the population, which is the age-structured production model
+(ASPM) idea extended to lengths. Three points from the simulations behind these pages:
+
+1. **An index is worth having.** With catch and lengths alone the status is estimated without bias on average, but the
+   spread across iterations roughly halves when an index is added.
+2. **The series can start when the lengths start.** A spin-up of a few years reconstructs the fished state at the
+   start; assuming an unfished start in a fished year biases the result.
+3. **One growth-type group is enough** for these data; more groups change little and cost time.

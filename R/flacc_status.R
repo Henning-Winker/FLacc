@@ -49,3 +49,25 @@ ss3_runtime <- function(rep) {
   v <- as.numeric(regmatches(rep$RunTime, gregexpr("[0-9]+", rep$RunTime))[[1]])
   sum(v * utils::tail(c(86400, 3600, 60, 1), length(v)))
 }
+
+#' Plot a FLacc fit: stock status, or plot FLacc data
+#'
+#' `plot(fit)` shows the stock status by year, with 95% intervals: SSB, F, recruitment and catch, and SSB/SSBmsy and
+#' F/Fmsy with the reference points (as [plot_trj_flacc()]; spin-up years left out unless `spinup = TRUE`).
+#' `plot(dat)` shows the data of a [flacc_data()] object (as [plot_data_flacc()]).
+#' @param x a `flacc_fit` (or `flacc_data`).
+#' @param y unused.
+#' @param ... passed to [plot_trj_flacc()] (e.g. `type`, `spinup`, `truth`) or [plot_data_flacc()].
+#' @return a ggplot.
+#' @examples
+#' \dontrun{
+#' plot(dat)                                         # the data
+#' plot(fit)                                         # stock status
+#' plot(fit, type = c("SSB/SSBmsy", "F/Fmsy"))       # status relative to MSY only
+#' }
+#' @export
+plot.flacc_fit <- function(x, y, ...) plot_trj_flacc(x, ...)
+
+#' @rdname plot.flacc_fit
+#' @export
+plot.flacc_data <- function(x, y, ...) plot_data_flacc(x, ...)

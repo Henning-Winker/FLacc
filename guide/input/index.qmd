@@ -1,0 +1,23 @@
+---
+title: "Input data"
+subtitle: "Reading data in different formats, converting between them and plotting them"
+---
+
+Every FLacc model starts from one data object made by `flacc_data()`. It holds the catch by fleet, the length (and
+age) compositions by gear, the abundance indices, the age-length samples and the life history. The pages in this tab
+show the different ways to fill it:
+
+| Page | Format | Functions |
+|---|---|---|
+| [R objects](basic.qmd) | named vectors, matrices and data frames | `flacc_data()` |
+| [SS-DL files](ssdl.qmd) | the four csv files of the SS-DL tool (also read by FLaccApp) | `read_ssdl()`, `write_ssdl()` |
+| [FLR objects](flr.qmd) | `FLQuants`, `FLIndices`, `FLPar` | `flacc_data()`, `ssdl_to_flr()`, `flr_to_ssdl()` |
+| [Stock Synthesis](ss3.qmd) | an SS3 report (`r4ss::SS_output()`) | `flacc_input()`, `ss3rep_to_flacc()` |
+
+Whatever the route, look at the data before fitting:
+
+- `dat` prints a summary: years, fleets, gears, indices, sample sizes.
+- `plot(dat)` shows the data by year: catch by fleet, indices, the years and sample sizes of the compositions.
+- `flacc_cut_years(dat, first = , last = )` cuts the series, e.g. to start the model when the length samples start.
+
+The [Building a FLacc model](../model/index.qmd) tab then explains how the data become a model.

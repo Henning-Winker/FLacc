@@ -83,7 +83,7 @@ inp$data
 
 ```{r}
 #| fig-height: 7
-plot_data_flacc(inp$data)
+plot(inp$data)
 ```
 
 ## The settings
@@ -188,7 +188,7 @@ ss3plot_comps(ss3_agecomp(rp), fit = ss3_agecomp(rp, what = "exp"), type = "mean
 
 ```{r}
 #| fig-height: 6
-plot_trj_flacc(f2)
+plot(f2)                           # stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy
 plot_kobe_flacc(f2)
 plot_sel_flacc(f2, at = "age")
 plot_fapic_flacc(f2)

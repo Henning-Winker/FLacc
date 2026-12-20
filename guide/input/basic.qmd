@@ -1,0 +1,98 @@
+---
+title: "Data as R objects"
+subtitle: "Named vectors, matrices and data frames into flacc_data()"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(ggplot2)
+```
+
+The simplest route needs no special format: catch as named vectors, length compositions as matrices and indices as
+data frames. The example is the simulated emperor of the [data-moderate tab](../data-moderate/emperor.qmd); its inputs
+are stored as such objects in `data/emperor.rds`.
+
+```{r}
+em <- readRDS("data/emperor.rds")
+inp <- em$inputs
+names(inp)
+```
+
+## Catch
+
+One numeric vector per fleet, named by year, in weight:
+
+```{r}
+catch <- inp$catch
+names(catch)
+head(catch$traps)
+```
+
+## Length compositions
+
+One matrix per gear (fleet or survey), lengths in rows (the lower bound of each class, in cm) and years in columns.
+Numbers measured, not proportions: the sample sizes count in the likelihood (capped by `ess`).
+
+```{r}
+lfd <- inp$lfd
+sapply(lfd, dim)                    # length classes x years, by gear
+lfd$traps[10:14, ]
+```
+
+A gear with sexed samples takes a list of two matrices, `list(F = , M = )`; see the [snapper](../data-moderate/snapper.qmd).
+
+## Indices
+
+One data frame per index, with `year`, `value` and `se` (standard error of the log index):
+
+```{r}
+indices <- inp$indices
+names(indices)
+head(indices$survey, 3)
+```
+
+## Life history
+
+A named list (or `FLPar`): von Bertalanffy growth, natural mortality, maturity (length at 50% and 95%), the
+weight-length relationship, steepness `s`, recruitment SD `sigR` and the maximum age. Two sexes take `list(F = , M = )`.
+
+```{r}
+str(inp$lhpar)
+```
+
+## Putting it together
+
+`flacc_data()` also needs the selectivity form of each gear, which gears are surveys, the timing of the samples,
+and for each index the gear whose selectivity it shares, its units and its time of year:
+
+```{r}
+dat <- flacc_data(catch = catch, lfd = lfd, indices = indices, lhpar = inp$lhpar,
+                  sel_fun = c(traps = "dsnormal", gillnet = "normal", linefish = "logistic", survey = "logistic"),
+                  surveys = "survey",
+                  timing = list(traps = "continuous", gillnet = "continuous", linefish = "continuous", survey = 0),
+                  ess = c(traps = 30, gillnet = 30, linefish = 50, survey = 50),
+                  index.sel = c(cpue_traps = "traps", cpue_gillnet = "gillnet", cpue_linefish = "linefish", survey = "survey"),
+                  index.units = c(cpue_traps = "biomass", cpue_gillnet = "biomass", cpue_linefish = "biomass", survey = "biomass"),
+                  index.time = c(cpue_traps = 0.5, cpue_gillnet = 0.5, cpue_linefish = 0.5, survey = 0))
+dat
+```
+
+| Argument | Meaning |
+|---|---|
+| `sel_fun` | selectivity form by gear: `"logistic"`, `"normal"` (dome), `"dsnormal"` (double-sided normal), ... (`sel_functions()`) |
+| `surveys` | gears that are surveys (no catch of their own) |
+| `timing` | when a gear samples: `"continuous"` (through the year, as the catch) or a fraction of the year |
+| `ess` | cap on the sample size by gear |
+| `index.sel`, `index.units`, `index.time` | the selectivity an index shares, `"biomass"` or `"numbers"`, and its fraction of the year |
+| `alk` | age-length samples (a data frame: gear, year, age, len, sex, n) |
+
+## Plot the data
+
+```{r}
+#| fig-height: 6
+plot(dat)
+```
+
+`plot(dat)` is `plot_data_flacc(dat)`: the catch by fleet, the indices, and for each gear the years with
+compositions and their sample sizes.

@@ -51,7 +51,7 @@ c(years = paste(range(d$years), collapse = "-"), fleets = paste(d$fleets, collap
 
 ```{r}
 #| fig-height: 6
-plot_data_flacc(inp$data)
+plot(inp$data)
 ```
 
 ## The settings
@@ -197,7 +197,7 @@ plot(pr)
 
 ```{r}
 #| fig-height: 6
-plot_trj_flacc(f2)
+plot(f2)                           # stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy
 plot_kobe_flacc(f2)
 plot_sel_flacc(f2)
 plot_fapic_flacc(f2)

@@ -300,7 +300,7 @@ knitr::kable(attr(rpt, "table")[attr(rpt, "table")$quantity %in% c("Fmsy", "F0.1
 
 ```{r}
 #| fig-height: 6
-plot_trj_flacc(f2)
+plot(f2)                           # stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy
 plot_kobe_flacc(f2)
 plot_sel_flacc(f2, at = "age")
 plot_fapic_flacc(f2)

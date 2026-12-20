@@ -121,5 +121,6 @@ ssa_to_flacc <- function(d) {
   lf <- matrix(log(0.2), ny * nse, length(fish))
   for (i in seq_len(nrow(d$Fpar))) lf[(d$Fpar$y[i] - 1) * nse + d$Fpar$s[i], match(fn[d$Fpar$f[i]], fish)] <- log(max(d$Fpar$F[i], 1e-12))
   st$log_F <- lf
+  class(data) <- "flacc_data"   # as flacc_data(): print(), plot()
   list(data = data, settings = settings, sel_init = sel_init, start = st, names = list(fish = fish, surveys = surv, comp_gears = pg))
 }

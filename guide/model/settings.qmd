@@ -1,0 +1,100 @@
+---
+title: "Settings"
+subtitle: "Model-wide choices: growth groups, seasons, initial state, recruitment, likelihoods"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(ggplot2)
+library(data.table)
+```
+
+```{r}
+em <- readRDS("data/emperor.rds")
+dat <- do.call(flacc_data, em$inputs)
+st <- list(ngtg = 1)
+```
+
+Settings are a named list; give only those you change. `flacc_settings()` returns all of them with their defaults
+(about 120; most are for converted SS3 models), and `?flacc_settings` documents each one. `flacc_spec()` shows what a
+set of settings will estimate:
+
+```{r}
+flacc_spec(dat, st)
+```
+
+## Structure
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ngtg` | 13 | growth-type groups within each cohort (FLicc); 1 is usually enough with a catch series |
+| `CVL` | 0.1 | CV of length at age (from the life history's `cvl` if given) |
+| `nseason` | 1 | seasons within the year; `season_F` and `season_dur` set the catch split and lengths |
+| `areas` | `NULL` | spatial areas with recruitment shares |
+| `retention`, `comp_part` | `NULL` | retention curves and the part of the catch each gear samples (retained, discards) |
+
+## Initial state
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `init` | `"unfished"` | `"unfished"`, `"F"` (equilibrium at an estimated initial F) or `"eqcatch"` (SS-DL equilibrium catch) |
+| `spinup` | `NULL` | `TRUE` or a list: years before the first data year in which F rises from unfished (no data); for series that start fished |
+| `dep_prior` | `NULL` | lognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis) |
+
+## Fishing mortality and catch
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `F_method` | `"auto"` | F as parameters, or solved from the catch (`"hybrid"`); `"auto"` uses parameters for precise catches |
+| `catch.sd` | 0.05 | SD of log catch, one value or one per fleet |
+| `sigmaF` | `NULL` | `NULL` F free by year; a number is a random-walk penalty on log F |
+
+## Recruitment and stock-recruitment
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `rec_devs` | `"penalised"` | annual deviations: `"penalised"` (N(0, sigR) penalty), `"random"` (Laplace, sigR estimable), `"none"` |
+| `sigR`, `est_sigR` | life history, `FALSE` | SD of the deviations; estimate it (with `rec_devs = "random"`) |
+| `rec_years` | all | first and last year of the deviations |
+| `rho_R` | 0 | autocorrelation of the deviations |
+| `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"`, `"hockey"` (hockey-stick) or `"survival"` |
+| `est_h`, `h.prior` | `FALSE`, `NULL` | estimate steepness, with a prior `c(mean, SD)` |
+
+## Likelihoods
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `obs_model` | `"mn"` | compositions: multinomial (`"mn"`) or Dirichlet-multinomial (`"dm"`, weight estimated) |
+| `lambda.lfd`, `lambda.alk` | 1 | likelihood weights of the length compositions and the age-length samples |
+| `sdi.est` | `TRUE` | estimate an additional SD of the indices (JABBA3) |
+| `var_adj` | `NULL` | variance adjustments (SS3): added index SE, sample-size multipliers; `tune_flacc()` sets them by Francis weighting |
+
+## Growth and natural mortality
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `est_growth` | none | growth parameters to estimate (`"linf"`, `"k"`, `"t0"`), with priors `linf.sd`, `k.sd` |
+| `est_Mm` | `FALSE` | estimate male M (two sexes) |
+| `M_lorenzen` | `NULL` | M declining with size (Lorenzen) |
+| `sex_change` | `NULL` | sequential hermaphroditism |
+
+## Reference points
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `spr_x`, `sb_x` | 20-40 | the F at SPR x% and at SSB x% of SSB0 reported |
+| `blim` | 0.2 SSB0, 0.5 SSBmsy | limit reference points |
+| `fbar_range` | all ages | ages averaged for Fbar |
+
+## Time variation and priors on selectivity
+
+Selectivity parameters can vary in time or take priors by fleet and parameter name:
+
+```{r}
+#| eval: false
+st <- list(sel_tv = list(OTB = list(mode = tv_rw(2002:2024, se = 1.5))),   # random walk in one parameter
+           sel_prior = list(LLS = list(rsd = pr_lnorm(12, 0.3))))
+```
+
+The same can be given in the [parameter table](parameters.qmd).

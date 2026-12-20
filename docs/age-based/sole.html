@@ -127,12 +127,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Start</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../data.html"> 
-<span class="menu-text">Reading data</span></a>
+    <a class="nav-link" href="../input/index.html"> 
+<span class="menu-text">Input data</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../data-limited/index.html"> 
-<span class="menu-text">Data-limited to moderate</span></a>
+    <a class="nav-link" href="../model/index.html"> 
+<span class="menu-text">Building a model</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../data-moderate/index.html"> 
+<span class="menu-text">Data-moderate</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../age-based/index.html" aria-current="page"> 
@@ -421,7 +425,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>f1 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp1, <span class="at">settings =</span> bio, <span class="at">sel_devs =</span> <span class="st">"fixed"</span>)</span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>f1</span>
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23485.35 | max gradient 0.41 | convergence 0 </span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.54 , optimisation 2.53 </span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.25 , optimisation 2.34 </span></span>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.889  | F/Fmsy: 0.175</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
@@ -470,7 +474,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>                   <span class="at">settings =</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">Fleet =</span> <span class="fu">list</span>(<span class="at">par =</span> <span class="dv">1</span>, <span class="at">years =</span> <span class="fu">c</span>(<span class="dv">2009</span>, <span class="dv">2021</span>), <span class="at">se =</span> <span class="fl">0.5</span>, <span class="at">link =</span> <span class="dv">23</span>))))</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>f3</span>
 <span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23459.31 | max gradient 0.37 | convergence 0 </span></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.05 , optimisation 3.14 </span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.41 , optimisation 3.38 </span></span>
 <span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.412 | SSB/SSBmsy: 0.922  | F/Fmsy: 0.175</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>The printed maximum gradient includes parameters held at their bounds (here the survey thetas of the Dirichlet-multinomial, at their upper bound); the gradient of the free parameters shows convergence:</p>
@@ -538,7 +542,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">67759</td>
 <td style="text-align: right;">0.0535</td>
 <td style="text-align: right;">0.309</td>
-<td style="text-align: right;">4.5</td>
+<td style="text-align: right;">4.3</td>
 <td style="text-align: right;">220</td>
 <td style="text-align: right;">23485.3</td>
 </tr>
@@ -558,7 +562,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: right;">70273</td>
 <td style="text-align: right;">0.0526</td>
 <td style="text-align: right;">0.304</td>
-<td style="text-align: right;">4.0</td>
+<td style="text-align: right;">4.4</td>
 <td style="text-align: right;">244</td>
 <td style="text-align: right;">23459.3</td>
 </tr>
@@ -870,7 +874,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="results" class="level3">
 <h3 class="anchored" data-anchor-id="results">Results</h3>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(f2)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(f2)                           <span class="co"># stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1881,7 +1885,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb52-334"><a href="#cb52-334" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb52-337"><a href="#cb52-337" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb52-338"><a href="#cb52-338" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
-<span id="cb52-339"><a href="#cb52-339" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(f2)</span>
+<span id="cb52-339"><a href="#cb52-339" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(f2)                           <span class="co"># stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy</span></span>
 <span id="cb52-340"><a href="#cb52-340" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_kobe_flacc</span>(f2)</span>
 <span id="cb52-341"><a href="#cb52-341" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(f2, <span class="at">at =</span> <span class="st">"age"</span>)</span>
 <span id="cb52-342"><a href="#cb52-342" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_fapic_flacc</span>(f2)</span>

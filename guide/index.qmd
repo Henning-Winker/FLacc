@@ -7,7 +7,7 @@ FLacc is an integrated, age-structured stock assessment model written in [RTMB](
 It fits catches, abundance indices, length and age compositions and age-length samples, with one or two sexes, annual or
 seasonal dynamics, several fleets and areas. The same model covers a wide range of data situations:
 
-* **Data-limited to moderate**: catch and length compositions, with or without an index. FLacc grows out of the FLicc catch-curve
+* **Data-moderate**: catch and length compositions, with or without an index. FLacc grows out of the FLicc catch-curve
   model, and a FLicc assessment carries over directly; with a catch series it becomes an age-structured production
   model with length data, as the ASPM of Hilborn (1990) and Punt (1991-1993) from which Stock Synthesis grew.
 * **Age-based**: catch-at-age assessments with surveys, with empirical weights at age.
@@ -18,15 +18,16 @@ Fits take seconds, which makes it practical to try alternative structures, run d
 
 ## How the guide is organised
 
-The tabs go from fewer data to more structure:
+The first two tabs explain the tools; the example tabs then go from fewer data to more structure:
 
 | Tab | Examples | What you learn |
 |---|---|---|
-| [Reading data](data.qmd) | the emperor as SS-DL files and as FLR objects | `read_ssdl()`, `ssdl_to_flr()`, `flr_to_ssdl()`; both routes give the same model |
-| [Data-limited to moderate](data-limited/index.qmd) | emperor, snapper, rabbitfish (simulated, with the truth known) | data, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons |
+| [Input data](input/index.qmd) | R objects, SS-DL files, FLR objects, SS3 reports | reading each format into `flacc_data()`, converting between them, `plot(dat)` |
+| [Building a model](model/index.qmd) | the emperor | the elements of a model; settings, the fleet table and the parameter table; `plot(fit)` |
+| [Data-moderate](data-moderate/index.qmd) | emperor, snapper, rabbitfish (simulated, with the truth known) | data, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons |
 | [Age-based](age-based/index.qmd) | North Sea sole, Baltic herring, Pacific hake | age compositions, weights at age, comparison with the assessment of record |
 | [Integrated (SS3)](integrated/index.qmd) | Pandalus, black-bellied anglerfish | converting an SS3 run, reproducing it, then refitting |
-| [Reference](reference/index.qmd) | | settings, the fleet and parameter tables, functions by task |
+| [Reference](reference/index.qmd) | | functions by task |
 
 Each page runs top to bottom in R and uses FLacc's own functions only, so any chunk can be copied into a session as it
 is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (`#| cache: true`), which does not

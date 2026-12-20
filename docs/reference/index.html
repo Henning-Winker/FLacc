@@ -64,7 +64,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../reference/settings.html" rel="next">
 <script src="../site_libs/quarto-html/quarto.js"></script>
 <script src="../site_libs/quarto-html/popper.min.js"></script>
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
@@ -126,12 +125,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Start</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../data.html"> 
-<span class="menu-text">Reading data</span></a>
+    <a class="nav-link" href="../input/index.html"> 
+<span class="menu-text">Input data</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../data-limited/index.html"> 
-<span class="menu-text">Data-limited to moderate</span></a>
+    <a class="nav-link" href="../model/index.html"> 
+<span class="menu-text">Building a model</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../data-moderate/index.html"> 
+<span class="menu-text">Data-moderate</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../age-based/index.html"> 
@@ -186,12 +189,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">Reference</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/settings.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Settings, the fleet table and the parameter table</span></a>
-  </div>
-</li>
     </ul>
     </div>
 </nav>
@@ -236,7 +233,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>Data</td>
-<td><code>flacc_data()</code>, <code>flacc_input()</code> (from SS3 or FLR objects), <code>ss3rep_to_flacc()</code>, <code>read_flacc_csv()</code>, <code>flacc_cut_years()</code>, <code>plot_data_flacc()</code></td>
+<td><code>flacc_data()</code>, <code>read_ssdl()</code> / <code>write_ssdl()</code>, <code>ssdl_to_flr()</code> / <code>flr_to_ssdl()</code>, <code>flacc_input()</code> (from SS3 or FLR objects), <code>ss3rep_to_flacc()</code>, <code>read_flacc_csv()</code>, <code>flacc_cut_years()</code>, <code>plot(dat)</code></td>
 </tr>
 <tr class="even">
 <td>Model specification</td>
@@ -252,7 +249,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>Results</td>
-<td><code>plot_trj_flacc()</code>, <code>plot_sel_flacc()</code>, <code>plot_kobe_flacc()</code>, <code>flacc_refpts()</code>, <code>flacc_flr()</code>, <code>flacc2ss3rep()</code> (for ss3diags2)</td>
+<td><code>plot(fit)</code>, <code>flacc_status()</code>, <code>plot_trj_flacc()</code>, <code>plot_sel_flacc()</code>, <code>plot_kobe_flacc()</code>, <code>flacc_refpts()</code>, <code>flacc_flr()</code>, <code>flacc2ss3rep()</code> (for ss3diags2)</td>
 </tr>
 <tr class="even">
 <td>Projections</td>
@@ -260,7 +257,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>See <a href="../reference/settings.html">settings and tables</a> for how a model is specified.</p>
+<p>See <a href="../model/index.html">Building a FLacc model</a> for how a model is specified, and <a href="../input/index.html">Input data</a> for the data formats.</p>
 
 
 <!-- -->
@@ -734,30 +731,22 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
     }
   }
 });
-</script>
-<nav class="page-navigation">
-  <div class="nav-page nav-page-previous">
-  </div>
-  <div class="nav-page nav-page-next">
-      <a href="../reference/settings.html" class="pagination-link" aria-label="Settings, the fleet table and the parameter table">
-        <span class="nav-page-text">Settings, the fleet table and the parameter table</span> <i class="bi bi-arrow-right-short"></i>
-      </a>
-  </div>
-</nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
+</script><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
 <div class="sourceCode" id="cb1" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Reference"</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>| Task | Functions |</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>|---|---|</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>| Data | <span class="in">`flacc_data()`</span>, <span class="in">`flacc_input()`</span> (from SS3 or FLR objects), <span class="in">`ss3rep_to_flacc()`</span>, <span class="in">`read_flacc_csv()`</span>, <span class="in">`flacc_cut_years()`</span>, <span class="in">`plot_data_flacc()`</span> |</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>| Data | <span class="in">`flacc_data()`</span>, <span class="in">`read_ssdl()`</span> / <span class="in">`write_ssdl()`</span>, <span class="in">`ssdl_to_flr()`</span> / <span class="in">`flr_to_ssdl()`</span>, <span class="in">`flacc_input()`</span> (from SS3 or FLR objects), <span class="in">`ss3rep_to_flacc()`</span>, <span class="in">`read_flacc_csv()`</span>, <span class="in">`flacc_cut_years()`</span>, <span class="in">`plot(dat)`</span> |</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>| Model specification | <span class="in">`flacc_settings()`</span>, <span class="in">`flacc_spec()`</span>, <span class="in">`flacc_fleets()`</span> / <span class="in">`fleet_set()`</span>, <span class="in">`flacc_pars()`</span> / <span class="in">`par_set()`</span>, <span class="in">`tv_rw()`</span>, <span class="in">`pr_lnorm()`</span>, <span class="in">`pr_norm()`</span>, <span class="in">`pr_symbeta()`</span>, <span class="in">`sel_functions()`</span> |</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>| Fitting | <span class="in">`fit_flacc()`</span>, <span class="in">`update_flacc()`</span>, <span class="in">`tune_flacc()`</span> (Francis weighting), <span class="in">`flacc_nuts()`</span> |</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>| Diagnostics | <span class="in">`plot_index_flacc()`</span>, <span class="in">`plot_len_flacc()`</span>, <span class="in">`plot_mlen_flacc()`</span>, <span class="in">`plot_resid_flacc()`</span>, <span class="in">`plot_runs_flacc()`</span>, <span class="in">`flacc_retro()`</span>, <span class="in">`flacc_jitter()`</span>, <span class="in">`flacc_profile()`</span>, <span class="in">`flacc_gradient()`</span>, <span class="in">`flacc_check()`</span> |</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>| Results | <span class="in">`plot_trj_flacc()`</span>, <span class="in">`plot_sel_flacc()`</span>, <span class="in">`plot_kobe_flacc()`</span>, <span class="in">`flacc_refpts()`</span>, <span class="in">`flacc_flr()`</span>, <span class="in">`flacc2ss3rep()`</span> (for ss3diags2) |</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>| Results | <span class="in">`plot(fit)`</span>, <span class="in">`flacc_status()`</span>, <span class="in">`plot_trj_flacc()`</span>, <span class="in">`plot_sel_flacc()`</span>, <span class="in">`plot_kobe_flacc()`</span>, <span class="in">`flacc_refpts()`</span>, <span class="in">`flacc_flr()`</span>, <span class="in">`flacc2ss3rep()`</span> (for ss3diags2) |</span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>| Projections | <span class="in">`flacc_fwd()`</span>, <span class="in">`flacc_project()`</span>, <span class="in">`flacc_fwdtable()`</span>, <span class="in">`plot_flacc_projection()`</span> |</span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>See <span class="co">[</span><span class="ot">settings and tables</span><span class="co">](settings.qmd)</span> for how a model is specified.</span></code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>See <span class="co">[</span><span class="ot">Building a FLacc model</span><span class="co">](../model/index.qmd)</span> for how a model is specified, and <span class="co">[</span><span class="ot">Input data</span><span class="co">](../input/index.qmd)</span> for the</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>data formats.</span></code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

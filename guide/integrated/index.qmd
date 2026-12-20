@@ -19,5 +19,5 @@ steps:
 | [Pandalus](pandalus.qmd) | pra.27.3a4a (ICES) | four seasons, sex change, retention and discards, many fleets and sample partitions |
 | [Black-bellied anglerfish](anglerfish.qmd) | ank.27.78abd (ICES) | two sexes, length compositions, two fleets and two surveys: a simpler integrated model |
 
-These are the most complex models in the guide but not the most data-poor; read the [data-limited](../data-limited/index.qmd)
+These are the most complex models in the guide but not the most data-poor; read the [data-moderate](../data-moderate/index.qmd)
 pages first for the basic workflow.

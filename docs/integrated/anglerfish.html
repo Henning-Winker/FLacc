@@ -126,12 +126,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Start</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../data.html"> 
-<span class="menu-text">Reading data</span></a>
+    <a class="nav-link" href="../input/index.html"> 
+<span class="menu-text">Input data</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../data-limited/index.html"> 
-<span class="menu-text">Data-limited to moderate</span></a>
+    <a class="nav-link" href="../model/index.html"> 
+<span class="menu-text">Building a model</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../data-moderate/index.html"> 
+<span class="menu-text">Data-moderate</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../age-based/index.html"> 
@@ -304,7 +308,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                                                                                 "2"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_data_flacc</span>(inp<span class="sc">$</span>data)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(inp<span class="sc">$</span>data)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -683,7 +687,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="results" class="level1">
 <h1>Results</h1>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(f2)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(f2)                           <span class="co"># stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -1334,7 +1338,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb37-59"><a href="#cb37-59" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb37-62"><a href="#cb37-62" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb37-63"><a href="#cb37-63" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
-<span id="cb37-64"><a href="#cb37-64" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_data_flacc</span>(inp<span class="sc">$</span>data)</span>
+<span id="cb37-64"><a href="#cb37-64" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(inp<span class="sc">$</span>data)</span>
 <span id="cb37-65"><a href="#cb37-65" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb37-66"><a href="#cb37-66" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb37-67"><a href="#cb37-67" aria-hidden="true" tabindex="-1"></a><span class="fu">## The settings</span></span>
@@ -1480,7 +1484,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb37-233"><a href="#cb37-233" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb37-236"><a href="#cb37-236" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb37-237"><a href="#cb37-237" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
-<span id="cb37-238"><a href="#cb37-238" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(f2)</span>
+<span id="cb37-238"><a href="#cb37-238" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(f2)                           <span class="co"># stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy</span></span>
 <span id="cb37-239"><a href="#cb37-239" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_kobe_flacc</span>(f2)</span>
 <span id="cb37-240"><a href="#cb37-240" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(f2)</span>
 <span id="cb37-241"><a href="#cb37-241" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_fapic_flacc</span>(f2)</span>

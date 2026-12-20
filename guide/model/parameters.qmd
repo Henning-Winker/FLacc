@@ -1,0 +1,42 @@
+---
+title: "The parameter table"
+subtitle: "Start values, estimated or fixed, bounds and priors, parameter by parameter"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(ggplot2)
+library(data.table)
+```
+
+```{r}
+em <- readRDS("data/emperor.rds")
+dat <- do.call(flacc_data, em$inputs)
+st <- list(ngtg = 1)
+```
+
+```{r}
+pp <- flacc_pars(dat, settings = st)
+pp[, c("name", "block", "value", "est", "lower", "upper")]
+```
+
+Names are `block.gear.parameter` (`sel.gillnet.mode`, `q.survey`, `sr.h`); values and bounds are on the natural
+scale (lengths in cm, q, h). `par_set()` changes rows:
+
+```{r}
+pp2 <- par_set(pp, "sel.gillnet.mode", value = 37, est = FALSE)      # fix
+pp2 <- par_set(pp2, "sel.*.SL50", lo = 5, hi = 60)                   # bounds, by regular expression
+pp2 <- par_set(pp2, "q.survey", prior = pr_lnorm(1e-4, 0.5))         # prior
+pp2 <- par_set(pp2, "sr.h", est = TRUE, prior = pr_norm(0.7, 0.1))   # estimate with a prior
+pp2[pp2$set, c("name", "value", "est", "lower", "upper", "prior")]
+```
+
+```{r}
+#| eval: false
+fit <- fit_flacc(dat, st, fleets = fl2, pars = pp2)
+fit2 <- update_flacc(fit, pars = par_set(flacc_pars(fit), "sel.gillnet.mode", est = TRUE), start = "fit")
+```
+
+The fitted table (`flacc_pars(fit)`) adds estimates, standard errors, gradients and a flag for parameters at a
+bound; it marks the rows you set and shows all priors, however they were given.
