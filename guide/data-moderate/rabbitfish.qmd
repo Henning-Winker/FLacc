@@ -22,7 +22,7 @@ year, with the length samples of each quarter predicted at the quarter's mid poi
 ## Data by quarter
 
 ```{r}
-rb <- readRDS("data/rabbitfish.rds")
+rb <- readRDS(system.file("extdata", "rabbitfish.rds", package = "FLacc"))
 inp <- rb$inputs
 names(inp$lfd)                  # one gear per fleet and quarter: traps, traps_q2, ..., survey
 unlist(inp$timing)[1:4]         # quarter mid points

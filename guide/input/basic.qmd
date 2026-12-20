@@ -11,10 +11,10 @@ library(ggplot2)
 
 The simplest route needs no special format: catch as named vectors, length compositions as matrices and indices as
 data frames. The example is the simulated emperor of the [data-moderate tab](../data-moderate/emperor.qmd); its inputs
-are stored as such objects in `data/emperor.rds`.
+are stored as such objects in FLacc (`extdata/emperor.rds`).
 
 ```{r}
-em <- readRDS("data/emperor.rds")
+em <- readRDS(system.file("extdata", "emperor.rds", package = "FLacc"))
 inp <- em$inputs
 names(inp)
 ```

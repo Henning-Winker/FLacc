@@ -17,7 +17,7 @@ FLacc takes FLR objects directly: catch and lengths as `FLQuants`, indices as `F
 emperor from the [SS-DL page](ssdl.qmd).
 
 ```{r}
-dir <- "data/ssdl_emperor"
+dir <- system.file("extdata", "ssdl_emperor", package = "FLacc")
 x <- read_ssdl(file.path(dir, "Catches.csv"), file.path(dir, "Lengths.csv"),
                index = file.path(dir, "Index.csv"), lh = file.path(dir, "Life history file.csv"),
                h = 0.647, sigR = 0.466, tmax = 23)

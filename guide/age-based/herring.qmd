@@ -28,7 +28,7 @@ The three runs, each read with `r4ss::SS_output()`, are stored together in one `
 `inst/extdata`):
 
 ```{r}
-runs <- readRDS("data/her_2532/her.27.25-2932.rds")
+runs <- readRDS(system.file("extdata", "her_2532/her.27.25-2932.rds", package = "FLacc"))
 names(runs)
 ```
 

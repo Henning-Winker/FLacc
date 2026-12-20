@@ -20,7 +20,7 @@ library(data.table)
 The SS3 report as read by `r4ss::SS_output()`, saved as an `.rds` (r4ss is not needed here):
 
 ```{r}
-rep <- readRDS("data/ank_78abd/ank.27.78abd.rds")
+rep <- readRDS(system.file("extdata", "ank_78abd/ank.27.78abd.rds", package = "FLacc"))
 c(years = paste(rep$startyr, rep$endyr, sep = "-"), sexes = rep$nsexes, seasons = rep$nseasons,
   fleets = paste(rep$FleetNames, collapse = ", "))
 ```

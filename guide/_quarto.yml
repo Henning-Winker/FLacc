@@ -1,7 +1,7 @@
 project:
   type: website
   output-dir: ../docs            # GitHub Pages: serve /docs from the main branch
-  execute-dir: project           # R paths (data/...) are relative to guide/
+  execute-dir: project           # data come from the installed FLacc: system.file("extdata", ..., package = "FLacc")
   render:
     - "*.qmd"
     - "input/*.qmd"

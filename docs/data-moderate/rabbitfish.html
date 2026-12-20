@@ -265,7 +265,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="data-by-quarter" class="level2">
 <h2 class="anchored" data-anchor-id="data-by-quarter">Data by quarter</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rb <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/rabbitfish.rds"</span>)</span>
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>rb <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"rabbitfish.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> rb<span class="sc">$</span>inputs</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp<span class="sc">$</span>lfd)                  <span class="co"># one gear per fleet and quarter: traps, traps_q2, ..., survey</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] "traps"       "traps_q2"    "traps_q3"    "traps_q4"    "gillnet"    </span></span>
@@ -1596,7 +1596,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb54-24"><a href="#cb54-24" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data by quarter</span></span>
 <span id="cb54-25"><a href="#cb54-25" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb54-28"><a href="#cb54-28" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb54-29"><a href="#cb54-29" aria-hidden="true" tabindex="-1"></a>rb <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/rabbitfish.rds"</span>)</span>
+<span id="cb54-29"><a href="#cb54-29" aria-hidden="true" tabindex="-1"></a>rb <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"rabbitfish.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
 <span id="cb54-30"><a href="#cb54-30" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> rb<span class="sc">$</span>inputs</span>
 <span id="cb54-31"><a href="#cb54-31" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp<span class="sc">$</span>lfd)                  <span class="co"># one gear per fleet and quarter: traps, traps_q2, ..., survey</span></span>
 <span id="cb54-32"><a href="#cb54-32" aria-hidden="true" tabindex="-1"></a><span class="fu">unlist</span>(inp<span class="sc">$</span>timing)[<span class="dv">1</span><span class="sc">:</span><span class="dv">4</span>]         <span class="co"># quarter mid points</span></span>

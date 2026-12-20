@@ -82,7 +82,9 @@ flacc_pars <- function(fit, est_only = FALSE, ...) {
     is_rnd <- nm %in% rnd
     if (!is_rnd && all(is.na(fi)) && !nm %in% core) next            # a module that is off
     if (nm == "log_F" && all(is.na(fi))) next                          # all fleets hybrid: F solved from the catch
+    if (!n) next                                                         # an empty block (e.g. q with no index)
     rows <- flacc_par_rows(nm, v, fit)
+    if (is.null(rows) || !nrow(rows)) next
     pos <- which(names(opt$par) == nm)
     for (r in seq_len(nrow(rows))) {
       idx <- rows$i0[r] + seq_len(rows$n[r]) - 1

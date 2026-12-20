@@ -33,6 +33,31 @@ Each page runs top to bottom in R and uses FLacc's own functions only, so any ch
 is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (`#| cache: true`), which does not
 change the code.
 
+## Case-study scripts
+
+Every case study is also a step-by-step R script that ships with FLacc, together with its data, so it runs in any R
+session with FLacc installed:
+
+```{r}
+#| eval: false
+library(FLacc)
+flacc_scripts()                          # the eight case studies and their paths
+file.edit(flacc_scripts("emperor"))      # open one, then run it step by step
+```
+
+| Script | Case study |
+|---|---|
+| `01_emperor.R` | Emperor: catch, index and lengths, one sex (simulated) |
+| `02_rabbitfish.R` | Rabbitfish: seasonal dynamics (simulated) |
+| `03_snapper.R` | Snapper: two sexes and age-length keys (simulated) |
+| `04_sole.R` | North Sea sole: age-based, from the SS3 base run |
+| `05_herring.R` | Central Baltic herring: age-based |
+| `06_pacific_hake.R` | Pacific hake: age-based, from the SS3 assessment |
+| `07_pandalus.R` | Pandalus: the SS3 structure in FLacc |
+| `08_anglerfish.R` | Black-bellied anglerfish: from SS3 to FLacc |
+
+The data are in `system.file("extdata", package = "FLacc")`.
+
 ## Installation
 
 ```{r}

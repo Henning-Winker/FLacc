@@ -11,7 +11,7 @@ library(data.table)
 ```
 
 ```{r}
-em <- readRDS("data/emperor.rds")
+em <- readRDS(system.file("extdata", "emperor.rds", package = "FLacc"))
 dat <- do.call(flacc_data, em$inputs)
 st <- list(ngtg = 1)
 ```

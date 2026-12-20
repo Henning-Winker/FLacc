@@ -1,0 +1,9 @@
+script,page,title
+01_emperor.R,data-moderate/emperor,"Emperor: catch, index and lengths, one sex, annual"
+02_rabbitfish.R,data-moderate/rabbitfish,"Rabbitfish: seasonal dynamics"
+03_snapper.R,data-moderate/snapper,"Snapper: two sexes and age-length keys"
+04_sole.R,age-based/sole,"North Sea sole: age-based FLacc from the SS3 base run"
+05_herring.R,age-based/herring,"Central Baltic herring: age-based FLacc"
+06_pacific_hake.R,age-based/pacific-hake,"Pacific hake: age-based FLacc from the SS3 assessment"
+07_pandalus.R,integrated/pandalus,"Pandalus (pra.27.3a4a): the SS3 structure in FLacc"
+08_anglerfish.R,integrated/anglerfish,"Black-bellied anglerfish (ank.27.78abd): from SS3 to FLacc"

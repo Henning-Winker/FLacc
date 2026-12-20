@@ -23,7 +23,7 @@ when there is no abundance index. Because the data are simulated, every estimate
 ## Data
 
 ```{r}
-em <- readRDS("data/emperor.rds")
+em <- readRDS(system.file("extdata", "emperor.rds", package = "FLacc"))
 inp <- em$inputs
 names(inp)
 sapply(inp$catch, function(x) paste(range(as.numeric(names(x))), collapse = "-"))   # catch years by fleet

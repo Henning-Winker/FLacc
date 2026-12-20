@@ -276,7 +276,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="data" class="level2">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>em <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/emperor.rds"</span>)</span>
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>em <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"emperor.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> em<span class="sc">$</span>inputs</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] "catch"       "lfd"         "lhpar"       "sel_fun"     "surveys"    </span></span>
@@ -2050,7 +2050,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb70-25"><a href="#cb70-25" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data</span></span>
 <span id="cb70-26"><a href="#cb70-26" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb70-29"><a href="#cb70-29" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb70-30"><a href="#cb70-30" aria-hidden="true" tabindex="-1"></a>em <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/emperor.rds"</span>)</span>
+<span id="cb70-30"><a href="#cb70-30" aria-hidden="true" tabindex="-1"></a>em <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"emperor.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
 <span id="cb70-31"><a href="#cb70-31" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> em<span class="sc">$</span>inputs</span>
 <span id="cb70-32"><a href="#cb70-32" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp)</span>
 <span id="cb70-33"><a href="#cb70-33" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(inp<span class="sc">$</span>catch, <span class="cf">function</span>(x) <span class="fu">paste</span>(<span class="fu">range</span>(<span class="fu">as.numeric</span>(<span class="fu">names</span>(x))), <span class="at">collapse =</span> <span class="st">"-"</span>))   <span class="co"># catch years by fleet</span></span>
