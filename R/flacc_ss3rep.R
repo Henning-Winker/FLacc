@@ -285,7 +285,28 @@ flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
     class = c("flacc_ss3rep", "list"))
 }
 
+#' A FLacc fit, or a retrospective, as SS3 report(s) for ss3diags2
+#'
+#' As [flacc2ss3rep_annual()], with seasons, areas, linked gears and retention added where the model has them. Given
+#' the result of [flacc_retro()], returns the list of reports of the peels that fitted (named by their last year),
+#' ready for `ss3diags2::ss3_mohn()`, `ss3_retro()`, `ss3_hindcast()` and `ss3_scorecard()`.
+#' @param fit a `flacc_fit`, or a `flacc_retro` (list of peels).
+#' @param peel_years years whose observations were excluded from the fit (set by [flacc_retro()]).
+#' @return a `flacc_ss3rep`, or a list of them for a retrospective.
+#' @examples
+#' \dontrun{
+#' ro <- flacc_retro(fit, peels = 0:5)
+#' rr <- flacc2ss3rep(ro)
+#' ss3diags2::ss3_mohn(rr)
+#' }
+#' @export
 flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
+  if (inherits(fit, "flacc_retro")) {   # a retrospective: one report per peel that fitted, named by its end year
+    ok <- vapply(fit, function(f) !is.null(f) && !is.null(f$report), TRUE)
+    if (any(!ok)) message("flacc2ss3rep: ", sum(!ok), " of ", length(fit), " peels did not fit and are left out (",
+                          paste(names(fit)[!ok], collapse = ", "), ")")
+    return(lapply(fit[ok], flacc2ss3rep))
+  }
   out <- flacc2ss3rep_annual(fit, peel_years)
   s <- fit$setup
   if ((s$nse %||% 1) > 1 || !is.null(s$area) || any(!is.na(s$comp_link %||% NA)) || !is.null(s$ret$f))

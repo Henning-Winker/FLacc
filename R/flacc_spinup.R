@@ -89,6 +89,14 @@ flacc_spinup_setup <- function(data, settings) {
 }
 
 # drop the spin-up years from a fit's yearly results (for comparisons with the data years)
+#' Spin-up years of a fit (none without a spin-up)
+#' @param fit a flacc fit
+#' @export
+flacc_spinup_years <- function(fit) {
+  n <- fit$data$spin_n %||% 0
+  fit$data$years[seq_len(n)]
+}
+
 #' Index of the data years of a fit (without spin-up years)
 #' @param fit a flacc fit
 #' @export

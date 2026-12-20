@@ -95,17 +95,18 @@ cmp_series_stk <- function(stk, ages = NULL, est = c("median", "first")) {
 }
 
 # series of a fit: as its FLStockR (MLE, F on the given ages), with intervals from the sdreport
-cmp_series_fit <- function(fit, ages = NULL, target = NULL) {
+cmp_series_fit <- function(fit, ages = NULL, target = NULL, spinup = FALSE) {
   if (!is.null(ages)) fit$settings$fbar_range <- ages
   stk <- flacc2FLStockR(fit, nsim = 1, seasons = TRUE, target = target)
   if (!is.null(ages)) FLCore::range(stk, c("minfbar", "maxfbar")) <- ages
   out <- cmp_series_stk(stk, est = "first")
-  ts <- flacc_ts(fit)                                     # log-scale CVs of SSB, F and R
+  ts <- flacc_ts(fit, spinup = TRUE)                      # log-scale CVs of SSB, F and R
   cv <- function(q) { t <- ts[ts$quant == q, ]; stats::setNames(log(t$uci / t$est) / 1.96, t$year) }
   for (k in list(c("SSB", "SSB"), c("B/Btgt", "SSB"), c("F", "F"), c("F/Ftgt", "F"), c("Recruitment", "Recruitment"))) {
     i <- out$quant == k[1]; s <- cv(k[2])[as.character(out$year[i])]
     out$lci[i] <- out$est[i] * exp(-1.96 * s); out$uci[i] <- out$est[i] * exp(1.96 * s)
   }
+  if (!spinup) out <- out[!out$year %in% flacc_spinup_years(fit), ]
   out
 }
 
@@ -132,11 +133,12 @@ cmp_series_fit <- function(fit, ages = NULL, target = NULL) {
 #' @param ci draw 95% intervals.
 #' @param ncol columns of panels.
 #' @param data return the series instead of the plot.
+#' @param spinup show the spin-up years of FLacc fits before their first data year (default `FALSE`).
 #' @param ... unused (backward compatibility).
 #' @return A ggplot, or with `data = TRUE` a data frame `model, quant, year, est, lci, uci`.
 #' @export
 plot_compare_flacc <- function(x, type = c("SSB", "F", "Recruitment", "Catch", "B/Btgt", "F/Ftgt"), colours = NULL,
-                               ages = NULL, target = NULL, ci = TRUE, ncol = NULL, data = FALSE, ...) {
+                               ages = NULL, target = NULL, ci = TRUE, ncol = NULL, data = FALSE, spinup = FALSE, ...) {
   if (is.null(names(x)) || any(names(x) == "")) stop("x must be a named list")
   type[type == "Rec"] <- "Recruitment"
   x <- lapply(x, cmp_read)
@@ -144,7 +146,7 @@ plot_compare_flacc <- function(x, type = c("SSB", "F", "Recruitment", "Catch", "
   if (length(s3)) { b <- flacc_ss3_basis(s3[[1]]); ages <- ages %||% b$ages; target <- target %||% b$target }
   d <- do.call(rbind, lapply(names(x), function(n) {
     m <- x[[n]]
-    o <- if (cmp_is_ss3(m)) cmp_series_ss3(m) else if (cmp_is_fit(m)) cmp_series_fit(m, ages, target) else cmp_series_stk(m, ages)
+    o <- if (cmp_is_ss3(m)) cmp_series_ss3(m) else if (cmp_is_fit(m)) cmp_series_fit(m, ages, target, spinup) else cmp_series_stk(m, ages)
     cbind(model = n, o)
   }))
   d <- d[d$quant %in% type, ]

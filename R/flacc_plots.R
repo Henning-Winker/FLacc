@@ -44,8 +44,9 @@ fitlist_flacc <- function(x) {
 #' use their point estimates.
 #' @param fit a `flacc_fit`.
 #' @return data frame `year, quant, est, lci, uci`.
+#' @param spinup include the spin-up years (default `FALSE`: from the first data year).
 #' @export
-flacc_ts <- function(fit) {
+flacc_ts <- function(fit, spinup = FALSE) {
   r <- fit$report; yrs <- fit$data$years; ny <- length(yrs); rp <- fit$refpts
   ci <- function(nm, est) {
     if (is.null(fit$sdrep)) return(cbind(est, NA, NA))
@@ -58,6 +59,8 @@ flacc_ts <- function(fit) {
   out <- rbind(mk("SSB", ssb), mk("F", f), mk("Recruitment", ci("log_R", r$R)),
                mk("Catch", cbind(rowSums(r$Cpred), NA, NA)), mk("SSB/SSB0", ci("log_dep", r$SSB / r$SSB0)))
   if (!is.null(rp)) out <- rbind(out, mk("SSB/SSBmsy", ssb / rp[["SSBmsy"]]), mk("F/Fmsy", f / rp[["Fmsy"]]))
+  if (!spinup) out <- out[!out$year %in% flacc_spinup_years(fit), ]
+  rownames(out) <- NULL
   out
 }
 
@@ -69,12 +72,13 @@ flacc_ts <- function(fit) {
 #' @param refpts draw reference levels (SSBmsy/SSB0 on SSB/SSB0, 1 on the MSY ratios, `spr_ref`).
 #' @param colour ribbon colour for a single fit.
 #' @param ncol columns of panels.
-#' @param truth optional data frame `year, quant, value` drawn as points (e.g. operating model).
+#' @param truth optional data frame `year, quant, value` drawn as a black line (e.g. an operating model's truth).
+#' @param spinup show the spin-up years before the first data year (default `FALSE`).
 #' @export
 plot_trj_flacc <- function(x, type = c("SSB", "F", "Recruitment", "Catch", "SSB/SSBmsy", "F/Fmsy"), refpts = TRUE,
-                           colour = "grey45", ncol = NULL, truth = NULL) {
+                           colour = "grey45", ncol = NULL, truth = NULL, spinup = FALSE) {
   fl <- fitlist_flacc(x)
-  d <- do.call(rbind, lapply(names(fl), function(n) { t <- flacc_ts(fl[[n]]); t$run <- n; t[t$quant %in% type, ] }))
+  d <- do.call(rbind, lapply(names(fl), function(n) { t <- flacc_ts(fl[[n]], spinup = spinup); t$run <- n; t[t$quant %in% type, ] }))
   d$quant <- factor(d$quant, levels = type); d$run <- factor(d$run, levels = names(fl))
   dr <- d[is.finite(d$lci) & is.finite(d$uci), ]
   p <- ggplot2::ggplot(d, ggplot2::aes(.data$year, .data$est))
@@ -89,11 +93,12 @@ plot_trj_flacc <- function(x, type = c("SSB", "F", "Recruitment", "Catch", "SSB/
   }
   if ("Catch" %in% type) {
     f1 <- fl[[1]]; co <- data.frame(year = f1$data$years, quant = factor("Catch", levels = type), obs = rowSums(f1$data$C))
+    if (!spinup) co <- co[!co$year %in% flacc_spinup_years(f1), ]
     p <- p + ggplot2::geom_point(data = co, ggplot2::aes(.data$year, .data$obs), shape = 21, fill = "white", size = 1.4)
   }
   if (!is.null(truth)) {
     truth <- truth[truth$quant %in% type, ]; truth$quant <- factor(truth$quant, levels = type)
-    p <- p + ggplot2::geom_point(data = truth, ggplot2::aes(.data$year, .data$value), colour = "red", size = 1.1)
+    p <- p + ggplot2::geom_line(data = truth, ggplot2::aes(.data$year, .data$value), colour = "black", linewidth = 1, inherit.aes = FALSE)
   }
   if (refpts) {
     rp <- fl[[1]]$refpts
@@ -436,8 +441,8 @@ plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE, truth = NUL
 #' @param contours highest-density contours (needs MASS); `FALSE` for none.
 #' @export
 plot_kobe_flacc <- function(fit, year = max(fit$data$years), npoints = 2000, contours = c(0.5, 0.8, 0.95)) {
-  ts <- flacc_ts(fit)
-  trj <- data.frame(year = fit$data$years, stock = ts$est[ts$quant == "SSB/SSBmsy"], harvest = ts$est[ts$quant == "F/Fmsy"])
+  ts <- flacc_ts(fit)   # data years only (no spin-up)
+  trj <- data.frame(year = ts$year[ts$quant == "SSB/SSBmsy"], stock = ts$est[ts$quant == "SSB/SSBmsy"], harvest = ts$est[ts$quant == "F/Fmsy"])
   pt <- flacc_mvln(fit, year, npoints); names(pt)[1:2] <- c("stock", "harvest")
   zone <- ifelse(pt$stock >= 1 & pt$harvest <= 1, "green", ifelse(pt$stock < 1 & pt$harvest <= 1, "yellow",
                  ifelse(pt$stock >= 1 & pt$harvest > 1, "orange", "red")))

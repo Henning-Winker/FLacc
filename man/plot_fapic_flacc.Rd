@@ -4,7 +4,7 @@
 \alias{plot_fapic_flacc}
 \title{Apical F by fleet}
 \usage{
-plot_fapic_flacc(fit, groups = NULL, type = c("age", "length"))
+plot_fapic_flacc(fit, groups = NULL, type = c("age", "length"), spinup = FALSE)
 }
 \arguments{
 \item{fit}{a `flacc_fit`.}
@@ -12,6 +12,8 @@ plot_fapic_flacc(fit, groups = NULL, type = c("age", "length"))
 \item{groups}{optional named list of fleet groups.}
 
 \item{type}{`"age"` or `"length"`.}
+
+\item{spinup}{show the spin-up years before the first data year (default `FALSE`).}
 }
 \value{
 a ggplot (data as attribute `"fapic"`).

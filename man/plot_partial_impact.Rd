@@ -4,13 +4,15 @@
 \alias{plot_partial_impact}
 \title{Plot the partial impact of fleets on SSB}
 \usage{
-plot_partial_impact(x, refpts = NULL)
+plot_partial_impact(x, refpts = NULL, spinup = FALSE)
 }
 \arguments{
 \item{x}{output of [flacc_partial_impact()].}
 
 \item{refpts}{optional named vector of SSB reference points (e.g. `c(Btgt = , Bpa = , Blim = )`), drawn green,
 orange, red.}
+
+\item{spinup}{show the spin-up years before the first data year (default `FALSE`).}
 }
 \value{
 a ggplot.

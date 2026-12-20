@@ -10,7 +10,8 @@ plot_trj_flacc(
   refpts = TRUE,
   colour = "grey45",
   ncol = NULL,
-  truth = NULL
+  truth = NULL,
+  spinup = FALSE
 )
 }
 \arguments{
@@ -25,7 +26,9 @@ plot_trj_flacc(
 
 \item{ncol}{columns of panels.}
 
-\item{truth}{optional data frame `year, quant, value` drawn as points (e.g. operating model).}
+\item{truth}{optional data frame `year, quant, value` drawn as a black line (e.g. an operating model's truth).}
+
+\item{spinup}{show the spin-up years before the first data year (default `FALSE`).}
 }
 \description{
 Trajectories (as JABBA3 `jbplot_trj()`)

@@ -4,10 +4,12 @@
 \alias{flacc_ts}
 \title{Time series of a FLacc fit with 95% confidence intervals}
 \usage{
-flacc_ts(fit)
+flacc_ts(fit, spinup = FALSE)
 }
 \arguments{
 \item{fit}{a `flacc_fit`.}
+
+\item{spinup}{include the spin-up years (default `FALSE`: from the first data year).}
 }
 \value{
 data frame `year, quant, est, lci, uci`.

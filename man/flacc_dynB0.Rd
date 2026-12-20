@@ -17,7 +17,7 @@ flacc_dynB0(
   find_F = TRUE
 )
 
-plot_dynB0_flacc(x)
+plot_dynB0_flacc(x, spinup = FALSE)
 }
 \arguments{
 \item{fit}{a `flacc_fit`.}
@@ -37,6 +37,8 @@ plot_dynB0_flacc(x)
 \item{find_F}{solve for the matched F.}
 
 \item{x}{output of `flacc_dynB0()`, or a named list of them.}
+
+\item{spinup}{show the spin-up years before the first data year (default `FALSE`).}
 }
 \value{
 list: `ts` (year, fitted SSB, unfished SSB native and regulated, q, regulated q, regime), `B0`,

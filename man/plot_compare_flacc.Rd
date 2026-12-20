@@ -13,6 +13,7 @@ plot_compare_flacc(
   ci = TRUE,
   ncol = NULL,
   data = FALSE,
+  spinup = FALSE,
   ...
 )
 }
@@ -33,6 +34,8 @@ with an element `rep` (retro runs), `FLStock` / `FLStockR`, or paths of `.rds` f
 \item{ncol}{columns of panels.}
 
 \item{data}{return the series instead of the plot.}
+
+\item{spinup}{show the spin-up years of FLacc fits before their first data year (default `FALSE`).}
 
 \item{...}{unused (backward compatibility).}
 }

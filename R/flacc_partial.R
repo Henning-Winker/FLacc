@@ -47,9 +47,10 @@ flacc_fa_fleet <- function(fit, r = NULL, units = c("combined", "sex"), groups =
 #' @param fit a `flacc_fit`.
 #' @param groups optional named list of fleet groups.
 #' @param type `"age"` or `"length"`.
+#' @param spinup show the spin-up years before the first data year (default `FALSE`).
 #' @return a ggplot (data as attribute `"fapic"`).
 #' @export
-plot_fapic_flacc <- function(fit, groups = NULL, type = c("age", "length")) {
+plot_fapic_flacc <- function(fit, groups = NULL, type = c("age", "length"), spinup = FALSE) {
   type <- match.arg(type); d <- fit$data
   if (type == "age") {
     fa <- flacc_fa_fleet(fit, groups = groups)
@@ -60,6 +61,7 @@ plot_fapic_flacc <- function(fit, groups = NULL, type = c("age", "length")) {
       c(groups, stats::setNames(as.list(setdiff(d$fleets, unlist(groups))), setdiff(d$fleets, unlist(groups))))
     df <- do.call(rbind, lapply(names(gl), function(g) data.frame(fleet = g, year = d$years, F = rowSums(Fm[, gl[[g]], drop = FALSE]))))
   }
+  if (!spinup) df <- df[!df$year %in% flacc_spinup_years(fit), ]
   df$fleet <- factor(df$fleet, levels = unique(df$fleet))
   cols <- stats::setNames(flacc_sscol(nlevels(df$fleet)), levels(df$fleet))
   p <- ggplot2::ggplot(df, ggplot2::aes(.data$year, .data$F, colour = .data$fleet)) + ggplot2::geom_line(linewidth = 0.9) +
@@ -134,7 +136,7 @@ flacc_partial_impact <- function(fit, groups = NULL, order = NULL) {
     a <- ssb$SSB[ssb$set == names(sets)[i]]; b <- ssb$SSB[ssb$set == names(sets)[i + 1]]
     data.frame(year = d$years, fleet = order[i], impact = pmax(a - b, 0))
   }))
-  list(ssb = ssb, impact = imp, order = order, current = ssb$SSB[ssb$set == names(sets)[length(sets)]],
+  list(ssb = ssb, impact = imp, order = order, current = ssb$SSB[ssb$set == names(sets)[length(sets)]], spin_years = flacc_spinup_years(fit),
        max_rel_diff = max(abs(ssb$SSB[ssb$set == names(sets)[length(sets)]] / r$SSB - 1)))
 }
 
@@ -145,9 +147,14 @@ flacc_partial_impact <- function(fit, groups = NULL, order = NULL) {
 #' @param x output of [flacc_partial_impact()].
 #' @param refpts optional named vector of SSB reference points (e.g. `c(Btgt = , Bpa = , Blim = )`), drawn green,
 #'   orange, red.
+#' @param spinup show the spin-up years before the first data year (default `FALSE`).
 #' @return a ggplot.
 #' @export
-plot_partial_impact <- function(x, refpts = NULL) {
+plot_partial_impact <- function(x, refpts = NULL, spinup = FALSE) {
+  if (!spinup && length(x$spin_years)) {
+    k <- !x$ssb$year[x$ssb$set == x$ssb$set[1]] %in% x$spin_years
+    x$current <- x$current[k]; x$ssb <- x$ssb[!x$ssb$year %in% x$spin_years, ]; x$impact <- x$impact[!x$impact$year %in% x$spin_years, ]
+  }
   cur <- data.frame(year = unique(x$ssb$year), fleet = "current", impact = x$current)
   df <- rbind(cur, x$impact); lv <- c(rev(x$order), "current")
   df$fleet <- factor(df$fleet, levels = lv)
