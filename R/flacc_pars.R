@@ -14,6 +14,7 @@ flacc_par_rows <- function(nm, v, fit) {
   rows <- switch(nm,
     log_R0 = one("sr.R0", 1, exp(v), "log"),
     log_sigR = one("sr.sigR", 1, exp(v), "log"),
+    atanh_rho = one("sr.rho", 1, tanh(v), "atanh"),
     logit_h = one("sr.h", 1, h_from_logit(v, st$h.bounds %||% c(0.2, 1)), "logit (h bounds)"),
     log_rmult = do.call(rbind, lapply(seq_len(n), function(k) one(paste0("sr.regime.", k), k, exp(v[k]), "log"))),
     rdev = one("rec.dev", seq_len(n), mean(v), "log deviation"),
@@ -72,7 +73,7 @@ flacc_pars <- function(fit, est_only = FALSE, ...) {
     n <- length(pl[[nm]]); k <- sum(names(opt$par) == nm)
     if (nm %in% rnd) NULL else if (k == 0) factor(rep(NA, n)) else if (k == n) NULL else factor(c(seq_len(k), rep(NA, n - k)))
   })
-  core <- c("log_R0", "logit_h", "log_sigR", "Sm", "log_q", "log_dm", "log_linf", "log_k", "t0", "log_cvl", "log_F")
+  core <- c("log_R0", "logit_h", "log_sigR", "atanh_rho", "Sm", "log_q", "log_dm", "log_linf", "log_k", "t0", "log_cvl", "log_F")
   sdf <- if (!is.null(fit$sdrep)) sqrt(pmax(diag(fit$sdrep$cov.fixed), 0)) else NULL
   gr <- if (!is.null(fit$obj)) tryCatch(as.numeric(fit$obj$gr(opt$par)), error = function(e) rep(NA_real_, length(opt$par))) else rep(NA_real_, length(opt$par))
   out <- list()
@@ -119,6 +120,7 @@ flacc_pars <- function(fit, est_only = FALSE, ...) {
   }
   if (isTRUE(st$est_h) && length(st$h.prior) == 2 && is.finite(st$h.prior[2])) put("sr.h", pr_norm(st$h.prior[1], st$h.prior[2]))
   if (isTRUE(st$est_sigR) && length(st$sigR.prior) == 2 && is.finite(st$sigR.prior[2])) put("sr.sigR", pr_lnorm(st$sigR.prior[1], st$sigR.prior[2]))
+  if (isTRUE(st$est_rho) && length(st$rho.prior) == 2 && is.finite(st$rho.prior[2])) put("sr.rho", pr_norm(st$rho.prior[1], st$rho.prior[2]))
   if (!is.null(fit$pars_in$set)) { k <- match(fit$pars_in$name[fit$pars_in$set %in% TRUE], tb$name); tb$set[k[!is.na(k)]] <- TRUE }
   tb <- tb[, c("name", "block", "gear", "n", "value", "est", "lower", "upper", "se", "grad", "at_bound", "set", "prior",
                "internal", "internal_value", "lo", "hi", "transform", "i0")]
@@ -233,10 +235,12 @@ flacc_pars_apply <- function(pp, data, settings, sel_fixed = NULL, sel_init = NU
     if (est == "TRUE") {
       if (int == "logit_h") settings$est_h <- TRUE
       if (int == "log_sigR") settings$est_sigR <- TRUE
+      if (int == "atanh_rho") settings$est_rho <- TRUE
       gmap <- c(log_linf = "linf", log_k = "k", t0 = "t0", log_cvl = "cvl", log_L1 = "L1")
       if (int %in% names(gmap)) settings$est_growth <- unique(c(settings$est_growth, gmap[[int]]))
     }
     if (est == "FALSE" && int %in% c("logit_h", "log_sigR")) { if (int == "logit_h") settings$est_h <- FALSE else settings$est_sigR <- FALSE }
+    if (est == "FALSE" && int == "atanh_rho") { settings$est_rho <- FALSE; if (!is.na(x$value)) settings$rho_R <- x$value }
     # priors
     if (!is.null(pr)) {
       if (int == "log_q") { q <- settings$q; ng <- max(x$i0, if (is.null(q)) 0 else NROW(matrix(q, ncol = 3, byrow = !is.matrix(q))))
@@ -244,18 +248,19 @@ flacc_pars_apply <- function(pp, data, settings, sel_fixed = NULL, sel_init = NU
         qm[x$i0, ] <- c(pr$mu, pr$sd, 1); settings$q <- qm }
       else if (int == "logit_h") settings$h.prior <- c(pr$mu, pr$sd)
       else if (int == "log_sigR") settings$sigR.prior <- c(pr$mu, pr$sd)
+      else if (int == "atanh_rho") settings$rho.prior <- c(pr$mu, pr$sd)
       else if (int %in% c("log_linf", "log_k", "log_cvl")) settings[[c(log_linf = "linf.sd", log_k = "k.sd", log_cvl = "cvl.sd")[[int]]]] <- pr$sd
       else stop("par_set: priors on '", nm, "' are not available yet")
     }
     # values (start or fixed) on the internal scale
     if (x$n == 1 && !is.na(x$value)) {
-      iv <- switch(x$transform, log = log(x$value), "logit (h bounds)" = h_to_logit(x$value, settings$h.bounds %||% c(0.2, 1)), x$value)
+      iv <- switch(x$transform, log = log(x$value), atanh = atanh(x$value), "logit (h bounds)" = h_to_logit(x$value, settings$h.bounds %||% c(0.2, 1)), x$value)
       start[[int]] <- rbind(start[[int]], c(idx, iv))
       if (int == "logit_h" && est == "FALSE") settings$h.prior <- c(x$value, settings$h.prior[2] %||% NA)[1:2]
     }
-    if (est == "FALSE" && !int %in% c("logit_h", "log_sigR")) fix[[int]] <- c(fix[[int]], idx)
+    if (est == "FALSE" && !int %in% c("logit_h", "log_sigR", "atanh_rho")) fix[[int]] <- c(fix[[int]], idx)
     if (!is.na(x$lower) || !is.na(x$upper)) {
-      tr <- function(v) if (is.na(v)) NA_real_ else switch(x$transform, log = log(v), "logit (h bounds)" = h_to_logit(v, settings$h.bounds %||% c(0.2, 1)), v)
+      tr <- function(v) if (is.na(v)) NA_real_ else switch(x$transform, log = log(v), atanh = atanh(v), "logit (h bounds)" = h_to_logit(v, settings$h.bounds %||% c(0.2, 1)), v)
       bounds[[length(bounds) + 1]] <- list(internal = int, idx = idx, lo = tr(x$lower), hi = tr(x$upper))
     }
   }

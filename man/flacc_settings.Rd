@@ -63,6 +63,11 @@ indices, so the three packages can be set up alike.
   (deterministic recruitment from the stock-recruitment curve).
 * `est_sigR` (FALSE): estimate sigR (use with `rec_devs = "random"`; with penalised deviations the
   estimate collapses towards 0). `sigR.prior`: optional lognormal prior `c(median, log.sd)`.
+* `rho_R` (0): lag-1 autocorrelation of the recruitment deviations (AR1 with marginal SD sigR, conditional SD
+  sigR sqrt(1 - rho^2); Johnson et al. 2016). `est_rho` (FALSE): estimate it (atanh scale; start `rho_R`). Use it
+  with `rec_devs = "random"`: with penalised deviations the estimate is biased towards +-1 (Johnson et al. 2016),
+  where taking it afterwards from the estimated deviations is nearly unbiased ([flacc_rho()]). `rho.prior`: optional
+  normal prior on atanh(rho), `c(rho, sd)`.
 * `rec_years`: first and last year of the main deviations (default: second to last model year). A first year equal to
   the first model year adds a deviation to the initial age-0 numbers (as SS3 main devs from the start year).
   Years without information on recruitment (before the first length data of the recruited ages,

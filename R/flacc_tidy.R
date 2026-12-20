@@ -165,7 +165,7 @@ sel_bounds_natural <- function(b, sel_fun, n, scale) {
 
 # block of an internal parameter vector
 flacc_par_block <- function(nm) {
-  b <- c(log_R0 = "sr", log_sigR = "sr", logit_h = "sr", log_rmult = "sr", log_F = "F", log_Finit = "Finit", log_Fsp = "spinup",
+  b <- c(log_R0 = "sr", log_sigR = "sr", atanh_rho = "sr", logit_h = "sr", log_rmult = "sr", log_F = "F", log_Finit = "Finit", log_Fsp = "spinup",
          rdev = "rec.dev", rdev_init = "rec.init", log_rinit = "rec.init", Sm = "sel", sel_dev = "sel.dev", sel_off = "sel.off",
          log_dm = "dm", ret_par = "ret", ret_dev = "ret.dev", area_x = "area", area_dev = "area.dev", log_q = "q", log_sdi = "sdi",
          log_linf = "growth", log_k = "growth", t0 = "growth", log_L1 = "growth", log_cvl = "growth", log_cvl2 = "growth",

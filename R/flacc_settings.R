@@ -49,6 +49,11 @@
 #'   (deterministic recruitment from the stock-recruitment curve).
 #' * `est_sigR` (FALSE): estimate sigR (use with `rec_devs = "random"`; with penalised deviations the
 #'   estimate collapses towards 0). `sigR.prior`: optional lognormal prior `c(median, log.sd)`.
+#' * `rho_R` (0): lag-1 autocorrelation of the recruitment deviations (AR1 with marginal SD sigR, conditional SD
+#'   sigR sqrt(1 - rho^2); Johnson et al. 2016). `est_rho` (FALSE): estimate it (atanh scale; start `rho_R`). Use it
+#'   with `rec_devs = "random"`: with penalised deviations the estimate is biased towards +-1 (Johnson et al. 2016),
+#'   where taking it afterwards from the estimated deviations is nearly unbiased ([flacc_rho()]). `rho.prior`: optional
+#'   normal prior on atanh(rho), `c(rho, sd)`.
 #' * `rec_years`: first and last year of the main deviations (default: second to last model year). A first year equal to
 #'   the first model year adds a deviation to the initial age-0 numbers (as SS3 main devs from the start year).
 #'   Years without information on recruitment (before the first length data of the recruited ages,
@@ -316,7 +321,7 @@ flacc_settings <- function(...) {
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, q_group = NULL, var_group = NULL, par_bounds = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
-            rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, rec_years = NULL, early_devs = 0,
+            rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, est_rho = FALSE, rho.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
@@ -342,6 +347,10 @@ flacc_settings <- function(...) {
   s$cvl_pattern <- match.arg(s$cvl_pattern, c("length", "age"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
     warning("est_sigR with penalised deviations: sigR tends to collapse; use rec_devs = 'random'", call. = FALSE)
+  if (isTRUE(s$est_rho) && s$rec_devs != "random")
+    warning("est_rho with ", s$rec_devs, " deviations: the estimate is biased towards +-1 (Johnson et al. 2016); ",
+            "use rec_devs = 'random', or flacc_rho() on a fit with rho_R = 0", call. = FALSE)
+  if (abs(s$rho_R %||% 0) >= 1) stop("rho_R must be between -1 and 1")
   if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
   for (g in names(s$sel_tv)) {
     lk <- s$sel_tv[[g]]$link %||% 23
