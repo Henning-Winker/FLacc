@@ -18,12 +18,6 @@ suppressPackageStartupMessages({
   library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)
   library(ggplot2); library(data.table); library(patchwork)
 })
-timed <- function(expr) {   # wall time of a fit: building, fitting and the Hessian
-  t0 <- Sys.time(); x <- expr; x$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs")); x
-}
-ss3_seconds <- function(rep) {   # SS3's own run time, from the report header ("0 hours, 5 minutes, 3 seconds.")
-  sum(as.numeric(regmatches(rep$RunTime, gregexpr("[0-9]+", rep$RunTime))[[1]]) * c(3600, 60, 1))
-}
 th <- theme_bw(base_size = 10) + theme(panel.grid.minor = element_blank())
 ```
 
@@ -118,8 +112,8 @@ The selectivity parameters that SS3 estimates are estimated (SS3's fixed ones st
 so are the random-walk deviations of the fishery logistic.
 
 ```{r}
-f2 <- timed(fit_flacc_input(inp, settings = bio))
-wall_base <- f2$wall
+#| cache: true
+f2 <- fit_flacc_input(inp, settings = bio)
 f2
 ```
 
@@ -169,7 +163,7 @@ f3$maxgrad_free
 
 ```{r}
 fits <- list("SS3 approximation" = f1, "base" = f2, "FLicc forms at age" = f3)
-dq <- function(l) rep$derived_quants[l, "Value"]
+dq <- rep$derived_quants[, "Value", drop = FALSE]   # SS3 derived quantities
 ny <- length(d$years)
 
 tab <- rbindlist(lapply(names(fits), function(m) {
@@ -178,8 +172,8 @@ tab <- rbindlist(lapply(names(fits), function(m) {
              SSB0 = round(f$report$SSB0), SSB2025 = round(f$report$SSB[ny]), F2025 = round(flacc_fbar(f)$Fbar[ny], 4),
              Fmsy = round(attr(f$refpts, "table")$Fbar[1], 3), seconds = round(f$time[["total"]], 1))
 }))
-tab <- rbind(data.table(model = "SS3", SSB0 = round(dq("SSB_Virgin")), SSB2025 = round(dq("SSB_2025")),
-                        F2025 = round(dq("F_2025"), 4), Fmsy = round(dq("annF_MSY"), 3), seconds = 32), tab, fill = TRUE)
+tab <- rbind(data.table(model = "SS3", SSB0 = round(dq["SSB_Virgin", 1]), SSB2025 = round(dq["SSB_2025", 1]),
+                        F2025 = round(dq["F_2025", 1], 4), Fmsy = round(dq["annF_MSY", 1], 3), seconds = 32), tab, fill = TRUE)
 knitr::kable(tab)
 ```
 
@@ -300,6 +294,44 @@ knitr::kable(attr(rpt, "table")[attr(rpt, "table")$quantity %in% c("Fmsy", "F0.1
 
 # FLR outputs
 
+## Results and forecasts
+
+### Results
+
+```{r}
+#| fig-height: 6
+plot(f2)                           # stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy
+plot_kobe_flacc(f2)
+plot_sel_flacc(f2, at = "age")
+plot_fapic_flacc(f2)
+plot_eqcurves_flacc(f2)
+```
+
+Dynamic B0 (the stock without fishing, with the same recruitment), the SSB lost to each fleet:
+
+```{r}
+#| fig-height: 5
+plot_dynB0_flacc(flacc_dynB0(f2))
+plot_partial_impact(flacc_partial_impact(f2))
+```
+
+### Forecasts
+
+Ten years at constant F as fractions of Fmsy, recruitment from the stock-recruitment relationship with
+autocorrelated deviations, 500 draws from the estimates and their covariance:
+
+```{r}
+#| cache: true
+pj <- flacc_project(f2, fmsy = c(0, 0.5, 0.75, 1, 1.25), nyears = 10)
+```
+
+```{r}
+#| fig-height: 6
+plot_flacc_projection(pj)
+flacc_fwdtable(pj)
+plot_flacc_kobematrix(flacc_kobematrix(pj))
+```
+
 ## FLStockR with iterations
 
 `flacc2FLStockR()` gives an `FLStockR` (FLStock with reference points). Iterations are parameter draws from the
@@ -345,7 +377,7 @@ The base model with the Hessian (as SS3 runs by default). FLacc: building, fitti
 
 ```{r}
 rt <- data.table(stock = "sol_274", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
-                 seconds = round(c(fread("data/sol_274/ss3_runtimes.csv")[run == "fit_hess", seconds], wall_base), 1), machine = c("this machine", "this machine"))
+                 seconds = round(c(fread("data/sol_274/ss3_runtimes.csv")[run == "fit_hess", seconds], f2$time[["total"]]), 1), machine = c("this machine", "this machine"))
 rt[, ratio := round(seconds[1] / seconds, 1)][]
 ```
 

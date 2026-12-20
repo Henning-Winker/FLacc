@@ -1,16 +1,18 @@
 project:
   type: website
   output-dir: ../docs            # GitHub Pages: serve /docs from the main branch
-  execute-dir: project           # R paths (data/..., fits/...) are relative to guide/
+  execute-dir: project           # R paths (data/...) are relative to guide/
   render:
     - "*.qmd"
-    - "data-limited/*.qmd"
+    - "input/*.qmd"
+    - "model/*.qmd"
+    - "data-moderate/*.qmd"
     - "age-based/*.qmd"
     - "integrated/*.qmd"
     - "reference/*.qmd"
 
 execute:
-  freeze: auto                   # re-run a page only when its source changes; fits are also kept in fits/
+  freeze: auto                   # re-run a page only when its source changes
   echo: true
   warning: false
   message: false
@@ -38,8 +40,12 @@ website:
     left:
       - text: "Start"
         href: index.qmd
-      - text: "Data-limited"
-        href: data-limited/index.qmd
+      - text: "Input data"
+        href: input/index.qmd
+      - text: "Building a model"
+        href: model/index.qmd
+      - text: "Data-moderate"
+        href: data-moderate/index.qmd
       - text: "Age-based"
         href: age-based/index.qmd
       - text: "Integrated (SS3)"
@@ -50,13 +56,28 @@ website:
       - icon: github
         href: https://github.com/henning-winker/flacc
   sidebar:
-    - id: data-limited
-      title: "Data-limited"
+    - id: input
+      title: "Input data"
       contents:
-        - data-limited/index.qmd
-        - data-limited/emperor.qmd
-        - data-limited/snapper.qmd
-        - data-limited/rabbitfish.qmd
+        - input/index.qmd
+        - input/basic.qmd
+        - input/ssdl.qmd
+        - input/flr.qmd
+        - input/ss3.qmd
+    - id: model
+      title: "Building a FLacc model"
+      contents:
+        - model/index.qmd
+        - model/settings.qmd
+        - model/fleets.qmd
+        - model/parameters.qmd
+    - id: data-moderate
+      title: "Data-moderate"
+      contents:
+        - data-moderate/index.qmd
+        - data-moderate/emperor.qmd
+        - data-moderate/snapper.qmd
+        - data-moderate/rabbitfish.qmd
     - id: age-based
       title: "Age-based"
       contents:
@@ -74,7 +95,6 @@ website:
       title: "Reference"
       contents:
         - reference/index.qmd
-        - reference/settings.qmd
   page-footer:
     left: "FLacc user guide · Henning Winker"
     right: "Built with [Quarto](https://quarto.org)"

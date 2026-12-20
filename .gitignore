@@ -4,3 +4,4 @@
 *.tar.gz
 guide/fits/
 guide/.quarto/
+guide/**/*_cache/

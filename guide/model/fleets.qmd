@@ -1,0 +1,44 @@
+---
+title: "The fleet table"
+subtitle: "Choices made once per fleet, gear or index"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(ggplot2)
+library(data.table)
+```
+
+```{r}
+em <- readRDS("data/emperor.rds")
+dat <- do.call(flacc_data, em$inputs)
+st <- list(ngtg = 1)
+```
+
+```{r}
+fl <- flacc_fleets(dat, st)
+fl
+```
+
+| Column | Rows | Meaning (setting it replaces) |
+|---|---|---|
+| `catch_sd` | fleets | SD of log catch (`catch.sd`) |
+| `F_method` | fleets | `"parameter"` or `"hybrid"` (`F_method`) |
+| `sel` | gears | selectivity form (`sel_fun` in the data) |
+| `lambda_lfd`, `ess_mult` | gears | composition likelihood weight, sample-size multiplier (`lambda.lfd`, `var_adj$lfd`) |
+| `dm_fixed` | gears | Dirichlet-multinomial theta fixed (`dm_fixed`) |
+| `comp_part` | gears | part of the catch sampled: retained, discard, total (`comp_part`) |
+| `lambda_index`, `se_add` | indices | index likelihood weight, added SE (`lambda`, `var_adj$index`) |
+| `q_group`, `var_group` | indices | indices sharing catchability or observation variance (`q_group`, `var_group`) |
+
+`fleet_set(fl, rows, column = value, ...)` changes cells; rows are names or one regular expression:
+
+```{r}
+fl2 <- fleet_set(fl, "cpue_.*", q_group = "cpue", lambda_index = 0.5)
+fl2 <- fleet_set(fl2, "gillnet", catch_sd = 0.1)
+```
+
+Only cells that differ from what the settings already give are written, so an unchanged table changes nothing.
+
+A fitted model uses the table with `fit_flacc(dat, st, fleets = fl2)`, or `update_flacc(fit, fleets = fl2)`.

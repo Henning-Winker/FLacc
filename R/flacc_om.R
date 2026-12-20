@@ -26,7 +26,7 @@ flacc2flr <- function(fit, nsim = 1, seed = 1) {
     if (is.null(fit$sdrep)) stop("draws need a fit with sdreport (se = TRUE)")
     set.seed(seed)
     V <- fit$sdrep$cov.fixed; mu <- fit$opt$par
-    L <- tryCatch(chol(V), error = function(e) chol(V + diag(1e-8, nrow(V))))
+    L <- chol_draws(V)
     for (i in 2:nsim) pars[[i]] <- as.numeric(mu + crossprod(L, stats::rnorm(length(mu))))
   }
   one <- function(x) {

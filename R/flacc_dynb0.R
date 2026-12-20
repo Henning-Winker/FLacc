@@ -86,16 +86,18 @@ flacc_dynB0 <- function(fit, rec = c("stars", "trailing", "native"), rec_window 
     Ftgt <- if (fn(hi) < 0) stats::uniroot(fn, c(0, hi), tol = 1e-8)$root else NA_real_
   }
   list(ts = data.frame(year = yrs, SSB = r$SSB, SSB0_native = ss_nat, SSB0_dyn = ss_reg, q = q, q_reg = qreg, regime = reg),
-       rec = rec, B0 = B0, Btgt = Btgt, Ftgt = Ftgt, frac = frac, ref_years = yrs[iy],
+       rec = rec, B0 = B0, Btgt = Btgt, Ftgt = Ftgt, frac = frac, ref_years = yrs[iy], spin_years = flacc_spinup_years(fit),
        regimes = if (rec == "stars") regimes else NULL, rec_window = if (rec == "trailing") rec_window else NULL,
        B0_native = mean(ss_nat[iy]), SSB0_eq = r$SSB0, check = check)
 }
 
 #' @rdname flacc_dynB0
 #' @param x output of `flacc_dynB0()`, or a named list of them.
+#' @param spinup show the spin-up years before the first data year (default `FALSE`).
 #' @export
-plot_dynB0_flacc <- function(x) {
+plot_dynB0_flacc <- function(x, spinup = FALSE) {
   if (!is.null(x$ts)) x <- list(x)
+  if (!spinup) x <- lapply(x, function(o) { o$ts <- o$ts[!o$ts$year %in% o$spin_years, ]; o })
   if (is.null(names(x))) names(x) <- vapply(x, `[[`, "", "rec")
   d <- do.call(rbind, lapply(names(x), function(n) { o <- x[[n]]$ts
     rbind(data.frame(year = o$year, SSB = o$SSB0_dyn, series = n), if (n == names(x)[1])

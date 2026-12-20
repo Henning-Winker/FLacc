@@ -44,8 +44,9 @@ fitlist_flacc <- function(x) {
 #' use their point estimates.
 #' @param fit a `flacc_fit`.
 #' @return data frame `year, quant, est, lci, uci`.
+#' @param spinup include the spin-up years (default `FALSE`: from the first data year).
 #' @export
-flacc_ts <- function(fit) {
+flacc_ts <- function(fit, spinup = FALSE) {
   r <- fit$report; yrs <- fit$data$years; ny <- length(yrs); rp <- fit$refpts
   ci <- function(nm, est) {
     if (is.null(fit$sdrep)) return(cbind(est, NA, NA))
@@ -58,6 +59,8 @@ flacc_ts <- function(fit) {
   out <- rbind(mk("SSB", ssb), mk("F", f), mk("Recruitment", ci("log_R", r$R)),
                mk("Catch", cbind(rowSums(r$Cpred), NA, NA)), mk("SSB/SSB0", ci("log_dep", r$SSB / r$SSB0)))
   if (!is.null(rp)) out <- rbind(out, mk("SSB/SSBmsy", ssb / rp[["SSBmsy"]]), mk("F/Fmsy", f / rp[["Fmsy"]]))
+  if (!spinup) out <- out[!out$year %in% flacc_spinup_years(fit), ]
+  rownames(out) <- NULL
   out
 }
 
@@ -69,12 +72,13 @@ flacc_ts <- function(fit) {
 #' @param refpts draw reference levels (SSBmsy/SSB0 on SSB/SSB0, 1 on the MSY ratios, `spr_ref`).
 #' @param colour ribbon colour for a single fit.
 #' @param ncol columns of panels.
-#' @param truth optional data frame `year, quant, value` drawn as points (e.g. operating model).
+#' @param truth optional data frame `year, quant, value` drawn as a black line (e.g. an operating model's truth).
+#' @param spinup show the spin-up years before the first data year (default `FALSE`).
 #' @export
 plot_trj_flacc <- function(x, type = c("SSB", "F", "Recruitment", "Catch", "SSB/SSBmsy", "F/Fmsy"), refpts = TRUE,
-                           colour = "grey45", ncol = NULL, truth = NULL) {
+                           colour = "grey45", ncol = NULL, truth = NULL, spinup = FALSE) {
   fl <- fitlist_flacc(x)
-  d <- do.call(rbind, lapply(names(fl), function(n) { t <- flacc_ts(fl[[n]]); t$run <- n; t[t$quant %in% type, ] }))
+  d <- do.call(rbind, lapply(names(fl), function(n) { t <- flacc_ts(fl[[n]], spinup = spinup); t$run <- n; t[t$quant %in% type, ] }))
   d$quant <- factor(d$quant, levels = type); d$run <- factor(d$run, levels = names(fl))
   dr <- d[is.finite(d$lci) & is.finite(d$uci), ]
   p <- ggplot2::ggplot(d, ggplot2::aes(.data$year, .data$est))
@@ -89,11 +93,12 @@ plot_trj_flacc <- function(x, type = c("SSB", "F", "Recruitment", "Catch", "SSB/
   }
   if ("Catch" %in% type) {
     f1 <- fl[[1]]; co <- data.frame(year = f1$data$years, quant = factor("Catch", levels = type), obs = rowSums(f1$data$C))
+    if (!spinup) co <- co[!co$year %in% flacc_spinup_years(f1), ]
     p <- p + ggplot2::geom_point(data = co, ggplot2::aes(.data$year, .data$obs), shape = 21, fill = "white", size = 1.4)
   }
   if (!is.null(truth)) {
     truth <- truth[truth$quant %in% type, ]; truth$quant <- factor(truth$quant, levels = type)
-    p <- p + ggplot2::geom_point(data = truth, ggplot2::aes(.data$year, .data$value), colour = "red", size = 1.1)
+    p <- p + ggplot2::geom_line(data = truth, ggplot2::aes(.data$year, .data$value), colour = "black", linewidth = 1, inherit.aes = FALSE)
   }
   if (refpts) {
     rp <- fl[[1]]$refpts
@@ -170,18 +175,31 @@ plot_index_flacc <- function(x, log = FALSE, colour = "dodgerblue", years = c("o
 
 #' Index residuals by year (as JABBA3 `jbplot_residuals()`)
 #'
-#' Log residuals of all indices coloured by index, a boxplot per year, a loess smoother and the RMSE.
+#' Log residuals of all indices coloured by index, a boxplot per year, a loess smoother and the RMSE. A fit without
+#' an index shows the residuals of mean length instead, standardised by gear.
 #' @param fit a `flacc_fit`.
+#' @param what `"auto"` (indices, or mean length when there is no index), `"index"` or `"mlen"`.
 #' @export
-plot_resid_flacc <- function(fit) {
-  d <- index_df_flacc(fit); d <- d[is.finite(d$residual), ]
-  ni <- length(unique(d$index))
+plot_resid_flacc <- function(fit, what = c("auto", "index", "mlen")) {
+  what <- match.arg(what)
+  if (what == "auto") what <- if (length(fit$data$indices)) "index" else "mlen"
+  if (what == "index") {
+    d <- index_df_flacc(fit); d <- data.frame(year = d$year, residual = d$residual, series = d$index)
+    ylab <- "log residual"; sub <- function(r) sprintf("RMSE = %.1f%%", 100 * sqrt(mean(r^2)))
+  } else {   # no index: residuals of mean length, standardised by gear (observed - expected) / SD
+    z <- mlen_df_flacc(fit); z <- z[is.finite(z$resid), ]
+    sdg <- tapply(z$resid, z$gear, stats::sd); d <- data.frame(year = z$year, residual = z$resid / sdg[z$gear], series = z$gear)
+    ylab <- "standardised residual of mean length"; sub <- function(r) sprintf("RMSE = %.2f SD", sqrt(mean(r^2)))
+  }
+  d <- d[is.finite(d$residual), ]
+  if (!nrow(d)) stop("no residuals to plot")
+  ni <- length(unique(d$series))
   ggplot2::ggplot(d, ggplot2::aes(.data$year, .data$residual)) + ggplot2::geom_hline(yintercept = 0, linetype = 2) +
     ggplot2::geom_boxplot(ggplot2::aes(group = .data$year), fill = "grey90", colour = "grey60", outlier.shape = NA, width = 0.7) +
-    ggplot2::geom_line(ggplot2::aes(colour = .data$index), alpha = 0.6) + ggplot2::geom_point(ggplot2::aes(colour = .data$index), size = 1.6) +
+    ggplot2::geom_line(ggplot2::aes(colour = .data$series), alpha = 0.6) + ggplot2::geom_point(ggplot2::aes(colour = .data$series), size = 1.6) +
     ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "black", linewidth = 0.9) +
     ggplot2::scale_colour_manual(values = flacc_cols(max(ni, 2))[seq_len(ni)]) + scale_x_year_flacc() +
-    ggplot2::labs(x = "Year", y = "log residual", subtitle = sprintf("RMSE = %.1f%%", 100 * sqrt(mean(d$residual^2)))) +
+    ggplot2::labs(x = "Year", y = ylab, colour = NULL, subtitle = sub(d$residual)) +
     theme_flacc()
 }
 
@@ -423,8 +441,8 @@ plot_sel_flacc <- function(fit, at = c("length", "age"), lfd = TRUE, truth = NUL
 #' @param contours highest-density contours (needs MASS); `FALSE` for none.
 #' @export
 plot_kobe_flacc <- function(fit, year = max(fit$data$years), npoints = 2000, contours = c(0.5, 0.8, 0.95)) {
-  ts <- flacc_ts(fit)
-  trj <- data.frame(year = fit$data$years, stock = ts$est[ts$quant == "SSB/SSBmsy"], harvest = ts$est[ts$quant == "F/Fmsy"])
+  ts <- flacc_ts(fit)   # data years only (no spin-up)
+  trj <- data.frame(year = ts$year[ts$quant == "SSB/SSBmsy"], stock = ts$est[ts$quant == "SSB/SSBmsy"], harvest = ts$est[ts$quant == "F/Fmsy"])
   pt <- flacc_mvln(fit, year, npoints); names(pt)[1:2] <- c("stock", "harvest")
   zone <- ifelse(pt$stock >= 1 & pt$harvest <= 1, "green", ifelse(pt$stock < 1 & pt$harvest <= 1, "yellow",
                  ifelse(pt$stock >= 1 & pt$harvest > 1, "orange", "red")))

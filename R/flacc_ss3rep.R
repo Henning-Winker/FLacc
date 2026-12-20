@@ -285,7 +285,28 @@ flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
     class = c("flacc_ss3rep", "list"))
 }
 
+#' A FLacc fit, or a retrospective, as SS3 report(s) for ss3diags2
+#'
+#' As [flacc2ss3rep_annual()], with seasons, areas, linked gears and retention added where the model has them. Given
+#' the result of [flacc_retro()], returns the list of reports of the peels that fitted (named by their last year),
+#' ready for `ss3diags2::ss3_mohn()`, `ss3_retro()`, `ss3_hindcast()` and `ss3_scorecard()`.
+#' @param fit a `flacc_fit`, or a `flacc_retro` (list of peels).
+#' @param peel_years years whose observations were excluded from the fit (set by [flacc_retro()]).
+#' @return a `flacc_ss3rep`, or a list of them for a retrospective.
+#' @examples
+#' \dontrun{
+#' ro <- flacc_retro(fit, peels = 0:5)
+#' rr <- flacc2ss3rep(ro)
+#' ss3diags2::ss3_mohn(rr)
+#' }
+#' @export
 flacc2ss3rep <- function(fit, peel_years = fit$peel_years) {
+  if (inherits(fit, "flacc_retro")) {   # a retrospective: one report per peel that fitted, named by its end year
+    ok <- vapply(fit, function(f) !is.null(f) && !is.null(f$report), TRUE)
+    if (any(!ok)) message("flacc2ss3rep: ", sum(!ok), " of ", length(fit), " peels did not fit and are left out (",
+                          paste(names(fit)[!ok], collapse = ", "), ")")
+    return(lapply(fit[ok], flacc2ss3rep))
+  }
   out <- flacc2ss3rep_annual(fit, peel_years)
   s <- fit$setup
   if ((s$nse %||% 1) > 1 || !is.null(s$area) || any(!is.na(s$comp_link %||% NA)) || !is.null(s$ret$f))
@@ -356,8 +377,14 @@ flacc_ss3rep_struct <- function(fit, out, peel_years = NULL) {
   if (nrow(ghost)) ghost$Fleet <- -ghost$Fleet
   if (!is.null(ld)) ld <- ld[!(ld$Yr %in% peel_years), ]
   # catch (retained; dead = retained + discards x discard mortality) and discards by season
-  Cs <- d$C_season %||% array(d$C, c(ny, 1, length(d$fleets)))
   Cp <- r$Cps %||% array(r$Cpred, c(ny, 1, length(d$fleets)))
+  Cs <- d$C_season %||% {
+    if (dim(Cp)[2] == 1) array(d$C, c(ny, 1, length(d$fleets)))
+    else {   # seasonal model with annual catch: the observed catch split by the predicted seasonal shares
+      sh <- sweep(Cp, c(1, 3), pmax(apply(Cp, c(1, 3), sum), 1e-12), "/")
+      sweep(sh, c(1, 3), matrix(d$C, ny, length(d$fleets)), "*")
+    }
+  }
   Dp <- r$Dps %||% (if (!is.null(r$Dpred)) array(r$Dpred, c(ny, 1, length(d$fleets))) else array(0, dim(Cp)))
   csd <- flacc_catch_sd(fit$settings$catch.sd, d$fleets)
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(nse), function(q)

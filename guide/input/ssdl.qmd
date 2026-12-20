@@ -1,0 +1,66 @@
+---
+title: "SS-DL files"
+subtitle: "The csv files of the SS-DL tool: read_ssdl() and write_ssdl()"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(ggplot2)
+```
+
+The SS-DL tool (Stock Synthesis Data-Limited) keeps a stock's data in four csv files: catches, lengths, an index and
+the life history. FLacc reads them with `read_ssdl()` and writes them with `write_ssdl()`; FLaccApp reads the same
+files. This is the easiest start for a data-limited or data-moderate stock. The example is the emperor of the
+[data-moderate tab](../data-moderate/emperor.qmd), stored as SS-DL files in `data/ssdl_emperor/`.
+
+## The files
+
+Each file is a plain table; the first lines show the layout.
+
+```{r}
+dir <- "data/ssdl_emperor"
+read.csv(file.path(dir, "Catches.csv"))[1:3, ]            # year, then one column per fleet (t)
+read.csv(file.path(dir, "Lengths.csv"), check.names = FALSE)[1:3, 1:10]   # year, month, fleet, sex, n, then bins
+read.csv(file.path(dir, "Index.csv"))[1:3, ]              # year, month, fleet, value, CV
+```
+
+| File | Columns |
+|---|---|
+| Catches | Year, then one column per fleet |
+| Lengths | Year, Month, Fleet, Sex (0 unsexed, 1 females, 2 males, 3 both as SS3), Nsamps, then the length bins |
+| Ages | as Lengths; `Lbin_low = -1` gives age compositions, otherwise conditional age-at-length (age-length samples) |
+| Index | Year, Month, Fleet, Index, CV, Label (fleet numbers beyond the catch fleets are surveys) |
+| Life history | Parameter, Female, Male: growth, M, maturity, weight-length, steepness |
+
+## Read them
+
+`read_ssdl()` reads the files and returns the inputs and the `flacc_data()` object. Parameters missing from the life
+history file (here steepness, recruitment SD and maximum age) are given as arguments:
+
+```{r}
+x <- read_ssdl(file.path(dir, "Catches.csv"), file.path(dir, "Lengths.csv"),
+               index = file.path(dir, "Index.csv"), lh = file.path(dir, "Life history file.csv"),
+               h = 0.647, sigR = 0.466, tmax = 23)
+names(x)
+x$data
+```
+
+## Plot the data
+
+```{r}
+#| fig-height: 7
+plot(x$data)
+```
+
+## Write them
+
+`write_ssdl()` writes the four files from the inputs, e.g. after cutting years or adding a fleet:
+
+```{r}
+out <- file.path(tempdir(), "emperor_ssdl")
+write_ssdl(x$inputs, out)
+list.files(out)
+```
+
+The same files as FLR objects: see [FLR objects](flr.qmd).

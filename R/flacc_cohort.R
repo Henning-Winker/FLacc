@@ -15,17 +15,23 @@
 #' Age assignment from the model's growth is reliable while cohorts are separated in length; read older ages with
 #' care.
 #' @param fit a `flacc_fit` with a survey index that has length compositions (gear of the same name).
-#' @param index name or number of the index (default: the first).
+#' @param index name or number of the index (default: the first index with length compositions of the same name).
 #' @param ages first ages of the steps a -> a+1.
 #' @param periods breaks (years) for period summaries, e.g. `c(2005, 2015)`; `NULL`: none.
 #' @return list: `cohort` (one row per year and age: observed and expected decline `Zobs`, `Zexp`, their difference
 #'   `D`, model Z and M at age, period, SSB), `summary` (mean and SE of `D` by age, and by period), `index`, `numbers`
 #'   (observed and expected survey numbers at age by year).
 #' @export
-flacc_cohort <- function(fit, index = 1, ages = 1:4, periods = NULL) {
+flacc_cohort <- function(fit, index = NULL, ages = 1:4, periods = NULL) {
+  if (!length(fit$data$indices)) stop("the cohort check needs a survey index with length compositions; this fit has no index")
   r <- fit$report; s <- fit$setup; d <- fit$data
   yrs <- d$years; ny <- length(yrs); na <- s$na; a0 <- 0:(na - 1)
-  k <- if (is.character(index)) match(index, vapply(d$indices, `[[`, "", "name")) else index
+  inames <- vapply(d$indices, `[[`, "", "name")
+  if (is.null(index)) {
+    index <- which(inames %in% names(d$comps))[1]
+    if (is.na(index)) stop("the cohort check needs a survey index with length compositions of the same name; none in this fit")
+  }
+  k <- if (is.character(index)) match(index, inames) else index
   ix <- d$indices[[k]]; nm <- ix$name; tau <- ix$tau %||% 0
   cm <- d$comps[[nm]]; if (is.null(cm)) stop("index '", nm, "' has no length compositions of the same name")
   j <- match(ix$sel %||% nm, d$gears)

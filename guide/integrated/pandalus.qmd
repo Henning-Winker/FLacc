@@ -31,15 +31,6 @@ suppressPackageStartupMessages({
   library(FLCore); library(ggplotFL); library(FLRef); library(FLacc); library(ss3diags2)
   library(ggplot2); library(data.table)
 })
-gdir <- "fits/pra_3a4a"; dir.create(gdir, recursive = TRUE, showWarnings = FALSE)
-keep <- function(name, expr) {   # fit once and keep: saved to the guide folder and read back on the next knit
-  fl <- file.path(gdir, paste0(name, ".rds"))
-  if (file.exists(fl) && !identical(Sys.getenv("REFIT"), "true")) return(readRDS(fl))
-  x <- expr
-  strip <- function(z) { if (inherits(z, "flacc_fit")) z$obj <- NULL; z }
-  y <- if (inherits(x, "flacc_fit")) strip(x) else if (is.list(x) && !isS4(x)) structure(lapply(x, strip), class = class(x)) else x
-  saveRDS(y, fl); x
-}
 ```
 
 # The SS3 run
@@ -75,7 +66,7 @@ b$data
 
 ```{r}
 #| fig-height: 9
-plot_data_flacc(b$data)
+plot(b$data)
 ```
 
 The fleet table has one row per fleet, survey and sample gear (fleet × season × partition); the first rows:
@@ -124,12 +115,10 @@ selectivity and retention by fleet with the retention deviations, initial F by s
 the fleets with F as parameters (the others hybrid) and the survey catchabilities:
 
 ```{r}
-fit <- keep("fit", {
-  t0 <- Sys.time()
-  f <- fit_flacc(b$data, settings = st, sel_init = b$sel_init, start = b$start,
+#| cache: true
+fit <- fit_flacc(b$data, settings = st, sel_init = b$sel_init, start = b$start,
                  control = list(iter.max = 3000, eval.max = 6000), newton = 2, se = TRUE)
-  f$wall <- as.numeric(difftime(Sys.time(), t0, units = "secs")); f })   # building, fitting and the Hessian
-c(parameters = length(fit$opt$par), seconds_with_Hessian = round(fit$wall), seconds_fit = round(fit$time[["total"]]),
+c(parameters = length(fit$opt$par), seconds_with_Hessian = round(fit$time[["total"]]),
   convergence = fit$opt$convergence, max_gradient = signif(fit$maxgrad, 2), Hessian_pd = fit$sdrep$pdHess)
 ```
 
@@ -266,8 +255,12 @@ model refitted (catch kept), so each peel also predicts the removed observations
 starts from the full fit (`fast = TRUE`: a quick search finished with Newton steps).
 
 ```{r}
-ro <- keep("retro", flacc_retro(fit, peels = 0:5, fast = TRUE, cores = 2))
-rr <- lapply(Filter(Negate(is.null), ro), flacc2ss3rep)
+#| cache: true
+ro <- flacc_retro(fit, peels = 0:5, fast = TRUE, cores = 2)
+```
+
+```{r}
+rr <- flacc2ss3rep(ro)        # one SS3-like report per peel, for ss3diags2
 ss3_mohn(rr)[peel == "Combined"]
 
 ```
@@ -293,14 +286,50 @@ for this stock is the F that keeps SSB at 30% of SSB0 (forecast option "MSY: set
 rpts <- flacc_refpts(fit)
 Ft <- rpts[["F_SB30"]]; pb <- flacc_prbrp(fit, Fseq = c(0, Ft))
 Req <- FLacc:::eq_recruit(pb$SBPR[2], "bevholt", fit$report$R0, fit$report$SSB0, fit$report$h %||% fit$data$biol$h)
-q3 <- function(k) dq[k, "Value"]
 knitr::kable(data.table(quantity = c("SSB0", "SSB at Btgt (30% SSB0)", "SPR at Btgt", "retained yield at Btgt"),
   FLacc = signif(c(fit$report$SSB0, Req * pb$SBPR[2], pb$SBPR[2] / pb$SBPR[1], Req * pb$YPR[2]), 5),
-  SS3 = signif(c(q3("SSB_Virgin"), q3("SSB_MSY"), q3("SPR_Btgt"), q3("Ret_Catch_MSY")), 5)), format.args = list(scientific = FALSE, big.mark = ","))
+  SS3 = signif(c(dq["SSB_Virgin", "Value"], dq["SSB_MSY", "Value"], dq["SPR_Btgt", "Value"], dq["Ret_Catch_MSY", "Value"]), 5)), format.args = list(scientific = FALSE, big.mark = ","))
 ```
 
 SPR and SSB at the target agree; the retained yield is about 1% higher in FLacc, which takes selectivity, retention
 and the fleets' F shares of the last three years where SS3 averages over its benchmark years.
+# Results and forecasts
+
+## Results
+
+```{r}
+#| fig-height: 6
+plot(fit)                           # stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy
+plot_kobe_flacc(fit)
+plot_sel_flacc(fit)
+plot_eqcurves_flacc(fit)
+```
+
+Dynamic B0 (the stock without fishing, with the same recruitment). F at age by fleet and the SSB lost to each fleet
+are not yet available for seasonal models.
+
+```{r}
+#| fig-height: 5
+plot_dynB0_flacc(flacc_dynB0(fit))
+```
+
+## Forecasts
+
+Ten years at constant F as fractions of Fmsy, recruitment from the stock-recruitment relationship with
+autocorrelated deviations, 500 draws from the estimates and their covariance:
+
+```{r}
+#| cache: true
+pj <- flacc_project(fit, fmsy = c(0, 0.5, 0.75, 1, 1.25), nyears = 10)
+```
+
+```{r}
+#| fig-height: 6
+plot_flacc_projection(pj)
+flacc_fwdtable(pj)
+plot_flacc_kobematrix(flacc_kobematrix(pj))
+```
+
 # FLStockR
 
 `flacc2FLStockR()` turns the fit into an FLStockR (FLRef): numbers, M and F by age and year (seasons, sexes and
@@ -311,7 +340,8 @@ M by age are FLR's annual aggregates over seasons, sexes and areas (from surviva
 Fbar differ from the model's input M and its own Fbar by a few percent:
 
 ```{r}
-stk <- keep("stk", flacc2FLStockR(fit, nsim = 100, seasons = FALSE, name = "pra"))
+#| cache: true
+stk <- flacc2FLStockR(fit, nsim = 100, seasons = FALSE, name = "pra")
 flacc_flr_check(stk, fit)
 
 ```
@@ -324,7 +354,8 @@ takes FLStocks, with intervals from the iterations; F is taken over SS3's ages 1
 Fbar ages:
 
 ```{r}
-stk30 <- keep("stk30", flacc2FLStockR(fit, nsim = 100, seasons = FALSE, target = 0.3, name = "pra"))
+#| cache: true
+stk30 <- flacc2FLStockR(fit, nsim = 100, seasons = FALSE, target = 0.3, name = "pra")
 
 ```
 ```{r compare-stk, fig.height = 6}
@@ -338,7 +369,7 @@ The base model with the Hessian (as SS3 runs by default), both on this machine (
 
 ```{r}
 rt <- data.table(stock = "pra_3a4a", model = c("SS3 (with Hessian)", "FLacc (with Hessian)"),
-                 seconds = round(c(as.numeric(readLines("data/pra_3a4a/ss3_runtime.txt")), fit$wall), 1),
+                 seconds = round(c(as.numeric(readLines("data/pra_3a4a/ss3_runtime.txt")), fit$time[["total"]]), 1),
                  machine = c("this machine", "this machine"))
 rt[, ratio := round(seconds[1] / seconds, 1)][]
 ```

@@ -13,7 +13,7 @@ sizes, indices, weights at age, maturity and the stock-recruitment settings.
 | [Central Baltic herring](herring.qmd) | her.27.25-2932 (ICES) | catch at age and acoustic surveys |
 | [Pacific hake](pacific-hake.qmd) | US-Canada | time-varying selectivity at age; acoustic survey; strong recruitment variability |
 
-Age-based pages are less data-limited than the reef examples but simpler in structure than the integrated ones: there
+Age-based pages are richer in data than the reef examples but simpler in structure than the integrated ones: there
 are no length compositions, and weights at age are given rather than modelled from growth.
 
 The same three objects (settings, fleet table, parameter table) apply: `flacc_fleets(fit)` and `flacc_pars(fit)` show

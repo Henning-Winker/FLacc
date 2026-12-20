@@ -1,0 +1,72 @@
+---
+title: "Building a FLacc model"
+subtitle: "The elements of a model, how they fit together, and where each choice goes"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(ggplot2)
+```
+
+A FLacc model is built from four elements, each made by one function:
+
+| Element | Function | Holds |
+|---|---|---|
+| Data | `flacc_data()` ([Input data](../input/index.qmd)) | catch, compositions, indices, age-length samples, life history |
+| Settings | a named list (`flacc_settings()` lists them) | model-wide choices: growth groups, seasons, initial state, recruitment, likelihoods |
+| Fleet table | `flacc_fleets()`, changed with `fleet_set()` | choices per fleet, gear and index: selectivity form, weights, catchability groups |
+| Parameter table | `flacc_pars()`, changed with `par_set()` | per parameter: start value, estimated or fixed, bounds, priors |
+
+The rule for where a choice goes: if it is made once for the whole model it is a **setting**; once per fleet, gear or
+index, a **fleet-table column**; for one estimable parameter, a **parameter-table row**. Only the data are needed; the
+rest have defaults.
+
+## The model
+
+FLacc is an age-structured model with length-based observations, by year (and season):
+
+- **Population.** Numbers at age by sex, from recruitment (Beverton-Holt with steepness and annual deviations) and
+  natural mortality; growth by von Bertalanffy with variation in length at age, optionally split into growth-type
+  groups so that fishing removes fast growers first (as FLicc).
+- **Fishing.** Each fleet has a selectivity at length (logistic, dome-shaped, double-sided) and a fishing mortality
+  by year, estimated as parameters or solved from the catch (hybrid method).
+- **Observations.** Catch by fleet (lognormal), length compositions by gear (multinomial or Dirichlet-multinomial),
+  indices (lognormal, with catchability), and age-length samples, age compositions and discards where given.
+- **Reference points.** SSB0, MSY quantities and SPR from the estimated selectivity and biology.
+
+## From data to fit
+
+The emperor of the [data-moderate tab](../data-moderate/emperor.qmd):
+
+```{r}
+em <- readRDS("data/emperor.rds")
+dat <- do.call(flacc_data, em$inputs)
+st <- list(ngtg = 1)               # settings: one growth group
+flacc_spec(dat, st)                # what will be estimated
+```
+
+```{r}
+#| cache: true
+fit <- fit_flacc(dat, st)
+```
+
+```{r}
+flacc_check(fit)                   # convergence: gradient, Hessian, bounds
+flacc_status(fit)                  # last-year status
+```
+
+```{r}
+#| fig-height: 6
+plot(fit)                          # stock status by year
+```
+
+A change is a refit with `update_flacc()`: new settings, fleet table or parameter table, starting from the fit:
+
+```{r}
+#| eval: false
+fit2 <- update_flacc(fit, settings = list(est_h = TRUE), start = "fit")
+```
+
+The next pages go through the [settings](settings.qmd), the [fleet table](fleets.qmd) and the
+[parameter table](parameters.qmd).

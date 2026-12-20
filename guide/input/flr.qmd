@@ -1,0 +1,89 @@
+---
+title: "FLR objects"
+subtitle: "FLQuants, FLIndices and FLPar into flacc_data(), and converting SS-DL files to FLR and back"
+---
+
+```{r}
+#| message: false
+library(FLacc)
+library(FLCore)
+library(ggplotFL)
+library(ggplot2)
+```
+
+FLacc takes FLR objects directly: catch and lengths as `FLQuants`, indices as `FLIndices`, the life history as an
+`FLPar`. This is the natural route for stocks that already live in FLR (ICES, GFCM, FLicc users). `ssdl_to_flr()` and
+`flr_to_ssdl()` convert between SS-DL files and FLR objects, and both give the same model. The example is the
+emperor from the [SS-DL page](ssdl.qmd).
+
+```{r}
+dir <- "data/ssdl_emperor"
+x <- read_ssdl(file.path(dir, "Catches.csv"), file.path(dir, "Lengths.csv"),
+               index = file.path(dir, "Index.csv"), lh = file.path(dir, "Life history file.csv"),
+               h = 0.647, sigR = 0.466, tmax = 23)
+```
+
+## SS-DL to FLR
+
+`ssdl_to_flr()` turns the inputs into FLR objects and keeps the other `flacc_data()` arguments (selectivity forms,
+index timing, sample size caps) as they are:
+
+```{r}
+fl <- ssdl_to_flr(x)
+sapply(fl[c("catch", "lfd", "indices", "lhpar")], class)
+fl$catch[[1]][, ac(2021:2025)]                  # an FLQuant by year, one per fleet
+dim(fl$lfd[[1]])                               # length x year x unit (unique, or F and M)
+index.var(fl$indices[[1]])[, ac(2021:2025)]    # the SE of the log index
+range(fl$indices[[1]])[c("startf", "endf")]    # survey timing as a fraction of the year
+fl$lhpar
+```
+
+FLR objects plot with `ggplotFL`, for example the catch by fleet:
+
+```{r}
+#| fig-height: 3
+plot(fl$catch) + labs(y = "Catch (t)")
+```
+
+`flacc_data()` takes the FLR objects directly, so a stock kept in FLR needs no csv files at all:
+
+```{r}
+d_flr <- do.call(flacc_data, unclass(fl))
+```
+
+Both routes give the same model: the objective at the start values is identical.
+
+```{r}
+b1 <- fit_flacc(x$data, list(ngtg = 1), build_only = TRUE)
+b2 <- fit_flacc(d_flr, list(ngtg = 1), build_only = TRUE)
+c(objective_ssdl = b1$obj$fn(b1$p0), objective_flr = b2$obj$fn(b1$p0))
+```
+
+## FLR to SS-DL
+
+`flr_to_ssdl()` writes the four SS-DL files from FLR objects, for example to run the same data in the SS-DL tool or in
+FLaccApp:
+
+```{r}
+out <- file.path(tempdir(), "emperor_ssdl")
+flr_to_ssdl(fl, out)
+list.files(out)
+```
+
+## Building FLR inputs from scratch
+
+For a stock already in FLR, the inputs are the usual objects. A minimal sketch with one fleet and one survey:
+
+```{r}
+#| eval: false
+catch <- FLQuants(fleet1 = catch(stk))                    # FLQuant of catch (t) by year
+lfd   <- FLQuants(fleet1 = lfd_fleet1)                    # FLQuant, len x year (x unit = F, M for sexed data)
+idx   <- FLIndices(survey = FLIndexBiomass(index = idx_q))
+index.var(idx$survey)[] <- 0.2                            # SE of the log index
+range(idx$survey)[c("startf", "endf")] <- 0.5             # mid-year survey
+lh    <- FLPar(M = 0.3, linf = 60, k = 0.2, t0 = -0.1, L50 = 32, L95 = 37, a = 1e-5, b = 3.04)
+dat   <- flacc_data(catch = catch, lfd = lfd, indices = idx, index.sel = c(survey = "fleet1"),
+                    lhpar = lh, sel_fun = c(fleet1 = "logistic"))
+```
+
+The other `flacc_data()` arguments are explained on the [R objects](basic.qmd) page.

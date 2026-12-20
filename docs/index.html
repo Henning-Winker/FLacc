@@ -125,8 +125,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Start</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="./data-limited/index.html"> 
-<span class="menu-text">Data-limited</span></a>
+    <a class="nav-link" href="./input/index.html"> 
+<span class="menu-text">Input data</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./model/index.html"> 
+<span class="menu-text">Building a model</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./data-moderate/index.html"> 
+<span class="menu-text">Data-moderate</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./age-based/index.html"> 
@@ -199,14 +207,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <p>FLacc is an integrated, age-structured stock assessment model written in <a href="https://cran.r-project.org/package=RTMB">RTMB</a>. It fits catches, abundance indices, length and age compositions and age-length samples, with one or two sexes, annual or seasonal dynamics, several fleets and areas. The same model covers a wide range of data situations:</p>
 <ul>
-<li><strong>Data-limited</strong>: catch and length compositions, with or without an index. FLacc grows out of the FLicc catch-curve model, and a FLicc assessment carries over directly; with a catch series it becomes an age-structured production model with length data, as the ASPM of Hilborn (1990) and Punt (1991-1993) from which Stock Synthesis grew.</li>
+<li><strong>Data-moderate</strong>: catch and length compositions, with or without an index. FLacc grows out of the FLicc catch-curve model, and a FLicc assessment carries over directly; with a catch series it becomes an age-structured production model with length data, as the ASPM of Hilborn (1990) and Punt (1991-1993) from which Stock Synthesis grew.</li>
 <li><strong>Age-based</strong>: catch-at-age assessments with surveys, with empirical weights at age.</li>
 <li><strong>Integrated</strong>: the structure of Stock Synthesis assessments (seasons, sexes, discards and retention, time-varying selectivity), converted from an SS3 run and compared with it.</li>
 </ul>
 <p>Fits take seconds, which makes it practical to try alternative structures, run diagnostics and ensembles.</p>
 <section id="how-the-guide-is-organised" class="level2">
 <h2 class="anchored" data-anchor-id="how-the-guide-is-organised">How the guide is organised</h2>
-<p>The tabs go from fewer data to more structure:</p>
+<p>The first two tabs explain the tools; the example tabs then go from fewer data to more structure:</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -217,7 +225,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
-<td><a href="./data-limited/index.html">Data-limited</a></td>
+<td><a href="./input/index.html">Input data</a></td>
+<td>R objects, SS-DL files, FLR objects, SS3 reports</td>
+<td>reading each format into <code>flacc_data()</code>, converting between them, <code>plot(dat)</code></td>
+</tr>
+<tr class="even">
+<td><a href="./model/index.html">Building a model</a></td>
+<td>the emperor</td>
+<td>the elements of a model; settings, the fleet table and the parameter table; <code>plot(fit)</code></td>
+</tr>
+<tr class="odd">
+<td><a href="./data-moderate/index.html">Data-moderate</a></td>
 <td>emperor, snapper, rabbitfish (simulated, with the truth known)</td>
 <td>data, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons</td>
 </tr>
@@ -234,11 +252,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><a href="./reference/index.html">Reference</a></td>
 <td></td>
-<td>settings, the fleet and parameter tables, functions by task</td>
+<td>functions by task</td>
 </tr>
 </tbody>
 </table>
-<p>Each page runs top to bottom in R. Fits are stored the first time they run (in <code>guide/fits/</code>), so the pages render quickly afterwards.</p>
+<p>Each page runs top to bottom in R and uses FLacc’s own functions only, so any chunk can be copied into a session as it is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (<code>#| cache: true</code>), which does not change the code.</p>
 </section>
 <section id="installation" class="level2">
 <h2 class="anchored" data-anchor-id="installation">Installation</h2>
@@ -748,7 +766,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>It fits catches, abundance indices, length and age compositions and age-length samples, with one or two sexes, annual or</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>seasonal dynamics, several fleets and areas. The same model covers a wide range of data situations:</span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Data-limited**: catch and length compositions, with or without an index. FLacc grows out of the FLicc catch-curve</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Data-moderate**: catch and length compositions, with or without an index. FLacc grows out of the FLicc catch-curve</span>
 <span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>  model, and a FLicc assessment carries over directly; with a catch series it becomes an age-structured production</span>
 <span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  model with length data, as the ASPM of Hilborn (1990) and Punt (1991-1993) from which Stock Synthesis grew.</span>
 <span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Age-based**: catch-at-age assessments with surveys, with empirical weights at age.</span>
@@ -759,46 +777,49 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="fu">## How the guide is organised</span></span>
 <span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>The tabs go from fewer data to more structure:</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>The first two tabs explain the tools; the example tabs then go from fewer data to more structure:</span>
 <span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>| Tab | Examples | What you learn |</span>
 <span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Data-limited</span><span class="co">](data-limited/index.qmd)</span> | emperor, snapper, rabbitfish (simulated, with the truth known) | data, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons |</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Age-based</span><span class="co">](age-based/index.qmd)</span> | North Sea sole, Baltic herring, Pacific hake | age compositions, weights at age, comparison with the assessment of record |</span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Integrated (SS3)</span><span class="co">](integrated/index.qmd)</span> | Pandalus, black-bellied anglerfish | converting an SS3 run, reproducing it, then refitting |</span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Reference</span><span class="co">](reference/index.qmd)</span> | | settings, the fleet and parameter tables, functions by task |</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>Each page runs top to bottom in R. Fits are stored the first time they run (in <span class="in">`guide/fits/`</span>), so the pages render</span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>quickly afterwards.</span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="fu">## Installation</span></span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"RTMB"</span>, <span class="st">"data.table"</span>, <span class="st">"ggplot2"</span>, <span class="st">"patchwork"</span>))</span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"FLCore"</span>, <span class="st">"ggplotFL"</span>, <span class="st">"FLRef"</span>), <span class="at">repos =</span> <span class="fu">c</span>(<span class="st">"https://flr.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span>))</span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"henning-winker/flacc"</span>)</span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="fu">## A model in three objects</span></span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
-<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> catch, <span class="at">lfd =</span> lfd, <span class="at">indices =</span> indices, <span class="at">lhpar =</span> lhpar, <span class="at">sel_fun =</span> sel_fun)  <span class="co"># the data</span></span>
-<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>st  <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>)                                       <span class="co"># settings: model-wide switches</span></span>
-<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>fl  <span class="ot">&lt;-</span> <span class="fu">fleet_set</span>(<span class="fu">flacc_fleets</span>(dat, st), <span class="st">"cpue"</span>, <span class="at">lambda_index =</span> <span class="fl">0.5</span>)   <span class="co"># fleet table: per fleet, gear, index</span></span>
-<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>pp  <span class="ot">&lt;-</span> <span class="fu">par_set</span>(<span class="fu">flacc_pars</span>(dat, <span class="at">settings =</span> st), <span class="st">"sel.LLS.mode"</span>, <span class="at">value =</span> <span class="dv">60</span>, <span class="at">lo =</span> <span class="dv">30</span>, <span class="at">hi =</span> <span class="dv">80</span>)  <span class="co"># parameter table</span></span>
-<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st, <span class="at">fleets =</span> fl, <span class="at">pars =</span> pp)</span>
-<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Settings** hold the choices made once for the model (growth groups, seasons, recruitment, initial state).</span>
-<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **fleet table** holds what is chosen once per fleet, gear or index (catch SD, F method, selectivity form,</span>
-<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>  likelihood weights, shared catchability).</span>
-<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **parameter table** lists every estimable parameter by name on its natural scale, with its value, whether it is</span>
-<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>  estimated, bounds and prior.</span>
-<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_spec(dat, st)`</span> prints what will be estimated; <span class="in">`flacc_pars(fit)`</span> and <span class="in">`flacc_fleets(fit)`</span> show the tables of a fit.</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Input data</span><span class="co">](input/index.qmd)</span> | R objects, SS-DL files, FLR objects, SS3 reports | reading each format into <span class="in">`flacc_data()`</span>, converting between them, <span class="in">`plot(dat)`</span> |</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Building a model</span><span class="co">](model/index.qmd)</span> | the emperor | the elements of a model; settings, the fleet table and the parameter table; <span class="in">`plot(fit)`</span> |</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Data-moderate</span><span class="co">](data-moderate/index.qmd)</span> | emperor, snapper, rabbitfish (simulated, with the truth known) | data, fleet and parameter tables, diagnostics; short series with a spin-up; two sexes and age-length keys; seasons |</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Age-based</span><span class="co">](age-based/index.qmd)</span> | North Sea sole, Baltic herring, Pacific hake | age compositions, weights at age, comparison with the assessment of record |</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Integrated (SS3)</span><span class="co">](integrated/index.qmd)</span> | Pandalus, black-bellied anglerfish | converting an SS3 run, reproducing it, then refitting |</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Reference</span><span class="co">](reference/index.qmd)</span> | | functions by task |</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>Each page runs top to bottom in R and uses FLacc's own functions only, so any chunk can be copied into a session as it</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>is. The longer chunks (fits, retrospectives, forecasts) are cached by Quarto (<span class="in">`#| cache: true`</span>), which does not</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>change the code.</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="fu">## Installation</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"RTMB"</span>, <span class="st">"data.table"</span>, <span class="st">"ggplot2"</span>, <span class="st">"patchwork"</span>))</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"FLCore"</span>, <span class="st">"ggplotFL"</span>, <span class="st">"FLRef"</span>), <span class="at">repos =</span> <span class="fu">c</span>(<span class="st">"https://flr.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span>))</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">"henning-winker/flacc"</span>)</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="fu">## A model in three objects</span></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> catch, <span class="at">lfd =</span> lfd, <span class="at">indices =</span> indices, <span class="at">lhpar =</span> lhpar, <span class="at">sel_fun =</span> sel_fun)  <span class="co"># the data</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>st  <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>)                                       <span class="co"># settings: model-wide switches</span></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a>fl  <span class="ot">&lt;-</span> <span class="fu">fleet_set</span>(<span class="fu">flacc_fleets</span>(dat, st), <span class="st">"cpue"</span>, <span class="at">lambda_index =</span> <span class="fl">0.5</span>)   <span class="co"># fleet table: per fleet, gear, index</span></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>pp  <span class="ot">&lt;-</span> <span class="fu">par_set</span>(<span class="fu">flacc_pars</span>(dat, <span class="at">settings =</span> st), <span class="st">"sel.LLS.mode"</span>, <span class="at">value =</span> <span class="dv">60</span>, <span class="at">lo =</span> <span class="dv">30</span>, <span class="at">hi =</span> <span class="dv">80</span>)  <span class="co"># parameter table</span></span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st, <span class="at">fleets =</span> fl, <span class="at">pars =</span> pp)</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>**Settings** hold the choices made once for the model (growth groups, seasons, recruitment, initial state).</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **fleet table** holds what is chosen once per fleet, gear or index (catch SD, F method, selectivity form,</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>  likelihood weights, shared catchability).</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>The **parameter table** lists every estimable parameter by name on its natural scale, with its value, whether it is</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>  estimated, bounds and prior.</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_spec(dat, st)`</span> prints what will be estimated; <span class="in">`flacc_pars(fit)`</span> and <span class="in">`flacc_fleets(fit)`</span> show the tables of a fit.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

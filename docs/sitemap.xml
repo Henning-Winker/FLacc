@@ -1,59 +1,91 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://henning-winker.github.io/flacc/reference/settings.html</loc>
-    <lastmod>2026-12-19T17:18:22.372Z</lastmod>
+    <loc>https://henning-winker.github.io/flacc/reference/index.html</loc>
+    <lastmod>2026-12-20T11:37:18.310Z</lastmod>
   </url>
   <url>
-    <loc>https://henning-winker.github.io/flacc/integrated/pandalus.html</loc>
-    <lastmod>2026-12-19T21:07:13.353Z</lastmod>
+    <loc>https://henning-winker.github.io/flacc/model/parameters.html</loc>
+    <lastmod>2026-12-20T11:37:18.309Z</lastmod>
   </url>
   <url>
-    <loc>https://henning-winker.github.io/flacc/integrated/anglerfish.html</loc>
-    <lastmod>2026-12-19T21:21:39.112Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/data-limited/snapper.html</loc>
-    <lastmod>2026-12-19T17:36:45.220Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/data-limited/index.html</loc>
-    <lastmod>2026-12-19T17:13:55.308Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/age-based/sole.html</loc>
-    <lastmod>2026-12-19T17:17:52.799Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/age-based/index.html</loc>
-    <lastmod>2026-12-19T17:17:58.588Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/age-based/herring.html</loc>
-    <lastmod>2026-12-19T17:17:45.399Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/age-based/pacific-hake.html</loc>
-    <lastmod>2026-12-19T21:07:13.352Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/data-limited/emperor.html</loc>
-    <lastmod>2026-12-19T21:07:13.353Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/data-limited/rabbitfish.html</loc>
-    <lastmod>2026-12-19T21:07:13.353Z</lastmod>
-  </url>
-  <url>
-    <loc>https://henning-winker.github.io/flacc/index.html</loc>
-    <lastmod>2026-12-19T21:19:52.456Z</lastmod>
+    <loc>https://henning-winker.github.io/flacc/model/fleets.html</loc>
+    <lastmod>2026-12-20T11:37:18.309Z</lastmod>
   </url>
   <url>
     <loc>https://henning-winker.github.io/flacc/integrated/index.html</loc>
-    <lastmod>2026-12-19T21:19:52.458Z</lastmod>
+    <lastmod>2026-12-20T10:02:58.905Z</lastmod>
   </url>
   <url>
-    <loc>https://henning-winker.github.io/flacc/reference/index.html</loc>
-    <lastmod>2026-12-19T17:18:08.484Z</lastmod>
+    <loc>https://henning-winker.github.io/flacc/input/ssdl.html</loc>
+    <lastmod>2026-12-20T11:36:08.132Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/input/index.html</loc>
+    <lastmod>2026-12-20T11:35:22.613Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/input/basic.html</loc>
+    <lastmod>2026-12-20T11:35:52.481Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/data-moderate/snapper.html</loc>
+    <lastmod>2026-12-19T17:36:45.220Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/data-moderate/index.html</loc>
+    <lastmod>2026-12-20T10:02:58.904Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/age-based/sole.html</loc>
+    <lastmod>2026-12-20T11:37:40.290Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/age-based/index.html</loc>
+    <lastmod>2026-12-20T10:02:58.907Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/age-based/herring.html</loc>
+    <lastmod>2026-12-20T11:37:40.289Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/age-based/pacific-hake.html</loc>
+    <lastmod>2026-12-20T11:37:46.426Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/data-moderate/emperor.html</loc>
+    <lastmod>2026-12-20T11:37:46.420Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/data-moderate/rabbitfish.html</loc>
+    <lastmod>2026-12-20T11:37:46.421Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/index.html</loc>
+    <lastmod>2026-12-20T11:37:36.276Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/input/flr.html</loc>
+    <lastmod>2026-12-20T11:36:08.132Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/input/ss3.html</loc>
+    <lastmod>2026-12-20T11:36:20.301Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/integrated/anglerfish.html</loc>
+    <lastmod>2026-12-20T11:37:46.423Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/integrated/pandalus.html</loc>
+    <lastmod>2026-12-20T11:37:46.424Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/model/index.html</loc>
+    <lastmod>2026-12-20T11:36:42.693Z</lastmod>
+  </url>
+  <url>
+    <loc>https://henning-winker.github.io/flacc/model/settings.html</loc>
+    <lastmod>2026-12-20T11:37:29.850Z</lastmod>
   </url>
 </urlset>

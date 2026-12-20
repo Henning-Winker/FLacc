@@ -31,6 +31,11 @@
 #' its own selectivity, F, R0 and recruitment deviations; growth, M and maturity are fixed.
 #'
 #' @param rep an `r4ss::SS_output()` list, or the path of an `.rds` holding one.
+#' @param retention `TRUE` (default): SS3 logistic retention (pattern 1) by fleet, with random-walk deviations of the
+#'   inflection, is read into `settings$retention`; retained, discard and whole-catch length samples are kept apart
+#'   (discard and whole-catch samples as gears `<fleet>_disc`, `<fleet>_whole` linked to the fleet), and SS3's discard
+#'   amounts are fitted (SS3's normal likelihood). `FALSE`: the older approximation (retained lengths read as whole
+#'   catch, discards dropped).
 #' @param sel how selectivity is set up: `"ss3"` (default) estimates what SS3 estimates and fixes
 #'   what SS3 fixes, starting from SS3's values; `"fixed"` fixes every parameter at SS3's values
 #'   (isolates differences in structure other than selectivity); `"estimated"` estimates all,
@@ -51,7 +56,7 @@
 #'   recruitment and F by year for comparison ([flacc_vs_ss3()]).
 #' @export
 ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
-                            comp_error = c("mn", "dm"), verbose = TRUE) {
+                            comp_error = c("mn", "dm"), retention = TRUE, verbose = TRUE) {
   sel <- match.arg(sel); sel_form <- match.arg(sel_form); comp_error <- match.arg(comp_error)
   if (is.character(rep)) rep <- readRDS(rep)
   notes <- character(0); note <- function(...) notes <<- c(notes, paste0(...))
@@ -91,25 +96,62 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   lb <- if (is.null(lb) || !nrow(lb)) data.frame() else lb[!is.na(lb$Yr) & lb$Yr %in% years, ]
   ack <- intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(lb))
   acl <- ss3_addtocomp(lb, ack); lb <- acl$d
-  if (nrow(lb) && any(lb$Part == 1)) { note("discard length compositions dropped (retained and whole catch kept)"); lb <- lb[lb$Part != 1, ] }
-  if (nrow(lb) && any(lb$Part == 2)) note("retained-catch length compositions read as whole catch (no retention in FLacc)")
+  # SS3 logistic retention (pattern 1) by fleet: inflection, width, asymptote (logit), discard mortality, deviations
+  ret_ss3 <- list(); p <- rep$parameters
+  if (retention) for (f in fish) {
+    lab <- function(x) paste0(x, "_", fnames[f], "(", f, ")")
+    ii <- match(lab("Retain_L_infl"), p$Label); iw <- match(lab("Retain_L_width"), p$Label)
+    if (is.na(ii) || is.na(iw)) next
+    ia <- match(lab("Retain_L_asymptote_logit"), p$Label)
+    asym <- if (is.na(ia) || p$Value[ia] > 20) 1 else stats::plogis(p$Value[ia])
+    im <- match(lab("Retain_L_maleoffset"), p$Label)
+    if (!is.na(im) && abs(p$Value[im]) > 1e-8) note("fleet ", fnames[f], ": SS3 male retention offset ", signif(p$Value[im], 3), " not represented")
+    idm <- match(lab("DiscMort_L_infl"), p$Label)
+    if (!is.na(idm)) note("fleet ", fnames[f], ": SS3 discard mortality at length not represented (all discards die)")
+    dvl <- which(startsWith(p$Label, paste0(lab("Retain_L_infl"), "_DEV")) & grepl("_DEV(rwalk|add|mult)_[0-9]+$", p$Label))
+    dev <- NULL
+    if (length(dvl)) {
+      dse <- p$Value[match(paste0(lab("Retain_L_infl"), "_dev_se"), p$Label)]
+      dev <- list(years = as.integer(sub(".*_", "", p$Label[dvl])), se = if (is.finite(dse)) dse else 1,
+                  rw = grepl("rwalk", p$Label[dvl[1]]), start = p$Value[dvl])
+      dev$start <- dev$start[dev$years %in% years]; dev$years <- dev$years[dev$years %in% years]
+      if (!length(dev$years)) dev <- NULL
+    }
+    est <- c(isTRUE(p$Phase[ii] > 0), isTRUE(p$Phase[iw] > 0))
+    ret_ss3[[fnames[f]]] <- list(infl = p$Value[ii], width = p$Value[iw], asym = asym, dmort = 1, est = est, dev = dev)
+    note("fleet ", fnames[f], ": SS3 retention (inflection ", round(p$Value[ii], 2), ", width ", round(p$Value[iw], 2),
+         if (!is.null(dev)) paste0("; ", if (dev$rw) "random walk" else "deviations", " ", paste(range(dev$years), collapse = "-")), ")")
+  }
+  rfl <- names(ret_ss3)
+  # gear of each length sample: retained (and whole catch of fleets without retention) under the fleet's name;
+  # discards and whole catch of retention fleets as linked gears
+  if (nrow(lb)) {
+    fn_r <- fnames[lb$Fleet]; isr <- fn_r %in% rfl
+    if (any(lb$Part == 1 & !isr)) { note("discard length compositions of fleets without SS3 retention dropped"); lb <- lb[!(lb$Part == 1 & !isr), ]; fn_r <- fnames[lb$Fleet]; isr <- fn_r %in% rfl }
+    if (!retention && any(lb$Part == 2)) note("retained-catch length compositions read as whole catch (retention = FALSE)")
+    lb$gear <- ifelse(isr & lb$Part == 1, paste0(fn_r, "_disc"), ifelse(isr & lb$Part == 0, paste0(fn_r, "_whole"), fn_r))
+  }
   if (nrow(lb)) {
     lb$N <- lb$Obs * ncol_n(lb)
     if (comp_error == "mn" && "Nsamp_DM" %in% names(lb) && any(is.finite(lb$Nsamp_DM))) note("Dirichlet-multinomial in SS3: its effective sample sizes used with the multinomial")
     lb$unit <- if (nsex == 1) "U" else ifelse(lb$Sexes == 0, "U", ifelse(lb$Sex == 1, "F", "M"))
   }
-  lfd <- list(); timing <- list()
-  for (f in sort(unique(lb$Fleet))) {
-    d <- lb[lb$Fleet == f, ]
+  lfd <- list(); timing <- list(); link_gears <- character(0)
+  for (gn in if (nrow(lb)) unique(lb$gear[order(lb$Fleet, lb$Part)]) else character(0)) {   # none for age-only reports
+    d <- lb[lb$gear == gn, ]; f <- d$Fleet[1]
     un <- intersect(c("F", "M", "U"), unique(d$unit))
     a <- array(0, c(nlb, ny, length(un)), dimnames = list(len = lbin, year = years, unit = un))
     ii <- cbind(match(d$Bin, lbin), match(d$Yr, years), match(d$unit, un))
     ok <- stats::complete.cases(ii)
     for (k in which(ok)) a[ii[k, 1], ii[k, 2], ii[k, 3]] <- a[ii[k, 1], ii[k, 2], ii[k, 3]] + d$N[k]
     dn <- dimnames(a)
-    lfd[[fnames[f]]] <- FLCore::FLQuant(array(a, c(dim(a), 1, 1, 1)), dimnames = list(len = dn$len, year = dn$year, unit = dn$unit), units = "cm")
-    timing[[fnames[f]]] <- if (f %in% surv) (stats::median(d$Month) - 1) / 12 else "continuous"
+    lfd[[gn]] <- FLCore::FLQuant(array(a, c(dim(a), 1, 1, 1)), dimnames = list(len = dn$len, year = dn$year, unit = dn$unit), units = "cm")
+    timing[[gn]] <- if (f %in% surv) (stats::median(d$Month) - 1) / 12 else "continuous"
+    if (gn != fnames[f]) link_gears <- c(link_gears, gn)
   }
+  # a retention fleet whose samples are all discards or whole catch still needs its own gear (its selectivity)
+  for (g in rfl) if (!g %in% names(lfd) && any(paste0(g, c("_disc", "_whole")) %in% names(lfd))) {
+    lfd[[g]] <- lfd[[intersect(paste0(g, c("_whole", "_disc")), names(lfd))[1]]] * 0; timing[[g]] <- "continuous" }
   # gears with SS3 age-based selectivity (age patterns 12, 20) and no length data: empty length compositions on SS3's
   # population bins, so they are gears with selectivity at age (catch, indices and age compositions)
   lbz <- if (nrow(lb)) lbin else rep$lbinspop
@@ -123,7 +165,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     timing[[fnames[f]]] <- if (f %in% surv) (stats::median(mo) - 1) / 12 else "continuous"
     note("fleet ", fnames[f], ": no length data; selectivity at age (SS3 age pattern)")
   }
-  gears <- names(lfd)
+  gears <- setdiff(names(lfd), link_gears)
   # selectivity shape and mirrors from SS3's end-year length selectivity
   # selectivity of the retained catch (SS3 "Keep" = size selectivity x retention), as FLacc fits retained catch
   ss_all <- rep$sizeselex
@@ -163,7 +205,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       next
     }
     sc <- selcurve(f); sl <- selcurve(f, keep = FALSE)
-    retained <- !is.null(sl) && max(abs(sl - sc)) > 0.05
+    if (g %in% rfl) sc <- sl          # retention modelled: SS3's whole-catch (size) selectivity
+    retained <- !(g %in% rfl) && !is.null(sl) && max(abs(sl - sc)) > 0.05
     sz <- if (sel_form == "ss3" && !retained) ss3_sel_age(rep$parameters, g, f, "size") else NULL
     if (!is.null(sz)) {
       sel_fun[g] <- sz$sel_fun; sel_ss3[[g]] <- sz$pars; sel_fix[[g]] <- sz$pars[sz$fixed]; sel_src[g] <- "SS3 size parameters"
@@ -193,6 +236,14 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     ac <- agecurve(f)
     if (!is.null(ac) && min(ac[-1]) < 0.99) note("fleet ", g, ": age-based selectivity in SS3 not represented")
   }
+  # linked sample gears (discards, whole catch of retention fleets): predicted through their fleet; their own
+  # selectivity parameters are not used (mapped off in fit_flacc), the form is the fleet's
+  comp_fleet <- list(); comp_part <- list()
+  for (gn in link_gears) {
+    pf <- sub("_(disc|whole)$", "", gn); sel_fun[gn] <- sel_fun[[pf]]; sel_ss3[[gn]] <- sel_ss3[[pf]]
+    comp_fleet[[gn]] <- pf; comp_part[[gn]] <- if (grepl("_disc$", gn)) "discard" else "total"
+  }
+  for (g in rfl) if (g %in% gears) comp_part[[g]] <- "retained"
   # catch fleets without length data whose selectivity mirrors a gear's (SS3 size pattern 5; same curve for both
   # sexes): their catch is added to that gear's fleet (the same dynamics as two fleets with one selectivity)
   for (f in fish) {
@@ -379,6 +430,12 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
              sdi.est = FALSE, catch_wt = "selected")
   note("catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3")
   if (length(sel_tv)) st$sel_tv <- sel_tv
+  if (length(ret_ss3)) {
+    rr <- ret_ss3[names(ret_ss3) %in% names(catch)]
+    if (sel == "fixed") rr <- lapply(rr, function(r) { r$est <- c(FALSE, FALSE); r })   # the SS3 approximation
+    st$retention <- rr; st$discard_lik <- "normal"
+  }
+  if (length(comp_fleet)) { st$comp_fleet <- comp_fleet; st$comp_part <- comp_part }
   # sequential hermaphroditism (SS3 Herma_Trans by age): rates of the changing sex, per season; pooled to the year when
   # the seasons are summed (1 - (1 - rate)^nseasons), else applied at the start of every season
   egh <- rep$endgrowth
@@ -539,10 +596,19 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   ss3 <- data.frame(year = ssb$Yr, SSB = ssb$SpawnBio, R = rec$Recruit_0[match(ssb$Yr, rec$Yr)],
                     SSB0 = sum(ts$SpawnBio[ts$Era == "VIRG"], na.rm = TRUE))
   data <- flacc_data(catch = catch, lfd = FLCore::FLQuants(lfd), indices = if (length(indices)) indices else NULL,
-                     lhpar = lhpar, at_age = aa, sel_fun = sel_fun, surveys = setdiff(gears, fnames[fish]), timing = timing,
+                     lhpar = lhpar, at_age = aa, sel_fun = sel_fun[names(lfd)], surveys = setdiff(names(lfd), fnames[fish]), timing = timing,
                      index.sel = index.sel, index.units = index.units, index.time = index.time,
                      years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
                      age_bins = if (!is.null(alk) || !is.null(caa)) agebin else NULL, wtatage = wtatage)
+  # SS3's discard amounts (biomass) of the retention fleets, fitted with SS3's normal likelihood (SD = Std_use)
+  if (length(st$retention) && is.data.frame(rep$discard) && nrow(rep$discard)) {
+    dsc <- rep$discard; dsc <- dsc[dsc$Yr %in% years & fnames[dsc$Fleet] %in% names(st$retention) & (dsc$Use %||% 1) > 0, ]
+    if (nrow(dsc)) {
+      sdu <- if ("Std_use" %in% names(dsc)) dsc$Std_use else dsc$Std_in * dsc$Obs
+      data$discards <- data.frame(year = dsc$Yr, fleet = fnames[dsc$Fleet], obs = dsc$Obs, cv = sdu / dsc$Obs)
+      note("discards: ", nrow(dsc), " observations of ", paste(unique(fnames[dsc$Fleet]), collapse = ", "), " (SS3 normal likelihood, SD as SS3 used)")
+    }
+  }
   # start values at SS3's estimates (R0, recruitment and initial-age deviations, steepness): FLacc starts near SS3's
   # optimum (fit_flacc_input() uses them unless start values are given)
   start_ss3 <- list(log_R0 = pv("SR_LN(R0)", NA))
