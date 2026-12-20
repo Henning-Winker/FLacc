@@ -17,13 +17,15 @@ one <- function(i) {
     do.call(flacc_data, a)
   }
   pooled <- FLQuants(lapply(sn$lfd, function(q) if (dim(q)[3] > 1) { u <- unitSums(q); dimnames(u)$unit <- "unique"; u } else q))
-  dats <- list(`two sexes + ALK` = mk(sn$lfd, list(F = lhF, M = lhM), sn$alk),
-               `two sexes + ALK, no index` = mk(sn$lfd, list(F = lhF, M = lhM), sn$alk, index = FALSE),
-               `two sexes` = mk(sn$lfd, list(F = lhF, M = lhM)),
+  dats <- list(`two sexes + ALK, growth estimated` = mk(sn$lfd, list(F = lhF, M = lhM), sn$alk),
+               `two sexes, growth known` = mk(sn$lfd, list(F = lhF, M = lhM)),
                `pooled, female growth` = mk(pooled, lhF),
-               `C+L, two sexes + ALK` = mk(sn$lfd[c("traps", "gillnet", "linefish")], list(F = lhF, M = lhM), sn$alk, index = FALSE))
-  if (nzchar(ONLY)) dats <- dats[strsplit(ONLY, ";")[[1]]]
-  fits <- lapply(dats, function(d) tryCatch(suppressWarnings(suppressMessages(fit_flacc(d, list(ngtg = 1)))), error = function(e) NULL))
+               `catch + length, two sexes + ALK` = mk(sn$lfd[c("traps", "gillnet", "linefish")], list(F = lhF, M = lhM), sn$alk, index = FALSE))
+  sets <- list(list(ngtg = 1, F_method = "parameter", est_growth = c("linf", "k")), list(ngtg = 1, F_method = "parameter"),
+               list(ngtg = 1, F_method = "parameter"), list(ngtg = 1, F_method = "parameter", est_growth = c("linf", "k")))
+  names(sets) <- names(dats)
+  if (nzchar(ONLY)) { dats <- dats[strsplit(ONLY, ";")[[1]]]; sets <- sets[names(dats)] }
+  fits <- lapply(names(dats), function(k) tryCatch(suppressWarnings(suppressMessages(fit_flacc(dats[[k]], sets[[k]]))), error = function(e) NULL)); names(fits) <- names(dats)
   fits <- Filter(Negate(is.null), fits)
   s <- flacc_status(fits, truth = sn$truth); s$iter <- i; s
 }

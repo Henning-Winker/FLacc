@@ -214,8 +214,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-        
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#the-simulation" id="toc-the-simulation" class="nav-link active" data-scroll-target="#the-simulation">The simulation</a></li>
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a></li>
+  <li><a href="#the-two-sex-model" id="toc-the-two-sex-model" class="nav-link" data-scroll-target="#the-two-sex-model">The two-sex model</a></li>
+  <li><a href="#alternatives" id="toc-alternatives" class="nav-link" data-scroll-target="#alternatives">Alternatives</a></li>
+  <li><a href="#comparison" id="toc-comparison" class="nav-link" data-scroll-target="#comparison">Comparison</a></li>
+  <li><a href="#diagnostics" id="toc-diagnostics" class="nav-link" data-scroll-target="#diagnostics">Diagnostics</a>
+  <ul class="collapse">
+  <li><a href="#fits-and-residuals" id="toc-fits-and-residuals" class="nav-link" data-scroll-target="#fits-and-residuals">Fits and residuals</a></li>
+  <li><a href="#retrospective-analysis-and-hindcasts" id="toc-retrospective-analysis-and-hindcasts" class="nav-link" data-scroll-target="#retrospective-analysis-and-hindcasts">Retrospective analysis and hindcasts</a></li>
+  </ul></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results">Results</a></li>
+  <li><a href="#forecasts" id="toc-forecasts" class="nav-link" data-scroll-target="#forecasts">Forecasts</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/data-moderate/snapper.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
@@ -223,7 +240,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">Snapper: two sexes and age-length keys</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">In preparation</p>
+<p class="subtitle lead">Sexual growth dimorphism, sexed and unsexed lengths, and age-length samples, in a simulated reef snapper</p>
 </div>
 
 
@@ -240,38 +257,589 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-Note
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>This page is being prepared. It will fit a two-sex reef snapper (<em>Lutjanus bohar</em>) with sexual growth dimorphism (males reach about 70% of the female asymptotic length), unsexed trap and gillnet lengths, sexed linefish and survey lengths, and age-length samples from the linefish catch, and compare:</p>
-<ul>
-<li>the two-sex model with and without the age-length samples,</li>
-<li>a pooled one-sex model with female growth (the usual practice),</li>
-<li>the full series and a catch + length series.</li>
-</ul>
-<p>The simulation behind it is being checked: its catch, index and length samples must be consistent with its own dynamics before the comparison with the truth means anything.</p>
-</div>
-</div>
-<p>Meanwhile, the settings for a two-sex model in FLacc are only in the life history: give <code>lhpar</code> as a list by sex,</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>lhpar <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">F =</span> <span class="fu">list</span>(<span class="at">linf =</span> <span class="fl">71.4</span>, <span class="at">k =</span> <span class="fl">0.21</span>, <span class="at">t0 =</span> <span class="sc">-</span><span class="fl">0.1</span>, <span class="at">M =</span> <span class="fl">0.325</span>, <span class="at">L50 =</span> <span class="fl">34.5</span>, <span class="at">L95 =</span> <span class="fl">39.7</span>, <span class="at">a =</span> <span class="fl">1e-5</span>, <span class="at">b =</span> <span class="fl">3.04</span>,</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>                       <span class="at">s =</span> <span class="fl">0.68</span>, <span class="at">sigR =</span> <span class="fl">0.44</span>, <span class="at">tmax =</span> <span class="dv">16</span>),</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>              <span class="at">M =</span> <span class="fu">list</span>(<span class="at">linf =</span> <span class="fl">50.0</span>, <span class="at">k =</span> <span class="fl">0.30</span>, <span class="at">t0 =</span> <span class="sc">-</span><span class="fl">0.1</span>, <span class="at">M =</span> <span class="fl">0.325</span>, <span class="at">a =</span> <span class="fl">1e-5</span>, <span class="at">b =</span> <span class="fl">3.04</span>))</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> catch, <span class="at">lfd =</span> lfd, <span class="at">indices =</span> indices, <span class="at">lhpar =</span> lhpar, <span class="at">sel_fun =</span> sel_fun,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>                  <span class="at">alk =</span> alk)          <span class="co"># age-length samples: data frame of age, len, sex, n, year, gear</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLCore)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ss3diags2)    <span class="co"># diagnostics: retrospective, hindcasts, scorecard</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(data.table)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
-<p>Sexed length compositions are <code>FLQuant</code>s with units <code>F</code> and <code>M</code>; unsexed ones have one unit and are predicted as the sum over sexes.</p>
+<p>Many snappers grow differently by sex: here males reach about 70% of the female asymptotic length. A one-sex model fitted to pooled lengths reads the small males as fish that died young. This page fits the two-sex model of FLacc, uses age-length samples to estimate growth by sex, and compares it with the usual pooled model with female growth.</p>
+<section id="the-simulation" class="level2">
+<h2 class="anchored" data-anchor-id="the-simulation">The simulation</h2>
+<p>The data come from the sex-structured reef snapper (<em>Lutjanus bohar</em>) of the FLicc paper, simulated with FLOSS (<code>om_sex()</code>, 15 growth groups per sex):</p>
+<ul>
+<li><strong>Females:</strong> von Bertalanffy Linf 71.4 cm, k 0.21, t0 −0.1; M 0.325; maturity at length L50 34.5, L95 48.8 cm.</li>
+<li><strong>Males:</strong> Linf 50.0 cm (0.7 × female), k 0.30, the same M; not in the spawning biomass.</li>
+<li><strong>Stock-recruitment:</strong> Beverton-Holt, steepness 0.68, recruitment SD 0.5, recruits split 50:50.</li>
+<li><strong>Fishing:</strong> traps (dome-shaped), gillnet (dome-shaped) and linefish (logistic) share one apical F, which rises from 1970, peaks near F at 20% SPR in the late 1990s and stays near F at 47% SPR from about 2003.</li>
+</ul>
+<p><code>dev/snapper_guide_data.R</code> builds the operating model and draws the data of one simulated stock:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Data</th>
+<th>Years</th>
+<th>Sample</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Catch by fleet</td>
+<td>1970-2025</td>
+<td>CV 0.1</td>
+</tr>
+<tr class="even">
+<td>Survey biomass index</td>
+<td>2001-2025</td>
+<td>start of year, CV 0.25</td>
+</tr>
+<tr class="odd">
+<td>Survey lengths, sexed</td>
+<td>2001-2025</td>
+<td>300 a year</td>
+</tr>
+<tr class="even">
+<td>Linefish lengths, sexed</td>
+<td>2011-2025</td>
+<td>300 a year</td>
+</tr>
+<tr class="odd">
+<td>Gillnet lengths, unsexed</td>
+<td>2016-2025</td>
+<td>300 a year</td>
+</tr>
+<tr class="even">
+<td>Trap lengths, unsexed</td>
+<td>2021-2025</td>
+<td>200 a year</td>
+</tr>
+<tr class="odd">
+<td>Aged fish from the linefish catch, sexed</td>
+<td>2021-2025</td>
+<td>200 a year, by quarter of capture</td>
+</tr>
+</tbody>
+</table>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>sn <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/snapper.rds"</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(sn)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "catch"      "index"      "lfd"        "alk"        "lh"        </span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [6] "survey_sel" "truth"      "sel"        "about"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
+<section id="data" class="level2">
+<h2 class="anchored" data-anchor-id="data">Data</h2>
+<p>The life history goes in by sex, <code>list(F = , M = )</code>. Growth and M are the true values here; the age-length samples are used to estimate growth below.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>lhF <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">as.list</span>(sn<span class="sc">$</span>lh<span class="sc">$</span>F), <span class="at">s =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>s, <span class="at">sigR =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>sigR, <span class="at">tmax =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>tmax)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>lhM <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">as.list</span>(sn<span class="sc">$</span>lh<span class="sc">$</span>M), <span class="at">s =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>s, <span class="at">sigR =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>sigR, <span class="at">tmax =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>tmax)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">rbind</span>(<span class="at">female =</span> <span class="fu">unlist</span>(lhF[<span class="fu">c</span>(<span class="st">"linf"</span>, <span class="st">"k"</span>, <span class="st">"t0"</span>, <span class="st">"M"</span>, <span class="st">"L50"</span>, <span class="st">"L95"</span>)]),</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">male =</span> <span class="fu">unlist</span>(lhM[<span class="fu">c</span>(<span class="st">"linf"</span>, <span class="st">"k"</span>, <span class="st">"t0"</span>, <span class="st">"M"</span>, <span class="st">"L50"</span>, <span class="st">"L95"</span>)])), <span class="dv">3</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;          linf     k   t0     M    L50    L95</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; female 71.426 0.212 -0.1 0.325 34.509 48.794</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; male   49.998 0.300 -0.1 0.325 34.509 44.509</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>Sexed length compositions are <code>FLQuant</code>s with units <code>F</code> and <code>M</code>; unsexed ones have the single unit <code>unique</code> and are predicted as the sum over sexes:</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(sn<span class="sc">$</span>lfd, <span class="cf">function</span>(q) <span class="fu">paste</span>(<span class="fu">dimnames</span>(q)<span class="sc">$</span>unit, <span class="at">collapse =</span> <span class="st">"+"</span>))</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    traps  gillnet linefish   survey </span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; "unique" "unique"    "F+M"    "F+M"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>The age-length samples are one row per aged fish: gear, year, age, length class, sex and the time of year of capture:</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(sn<span class="sc">$</span>alk, <span class="dv">3</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       gear year age len sex timing</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 linefish 2021   3  36   F  0.375</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 linefish 2021   2  32   F  0.625</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 linefish 2021   7  52   F  0.875</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(sn<span class="sc">$</span>alk<span class="sc">$</span>sex, sn<span class="sc">$</span>alk<span class="sc">$</span>year)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    </span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     2021 2022 2023 2024 2025</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   F  117  108  124  121  120</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   M   83   92   76   79   80</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> sn<span class="sc">$</span>lfd, <span class="at">lhpar =</span> <span class="fu">list</span>(<span class="at">F =</span> lhF, <span class="at">M =</span> lhM), <span class="at">alk =</span> sn<span class="sc">$</span>alk,</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>                  <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>, <span class="at">survey =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                  <span class="at">surveys =</span> <span class="st">"survey"</span>,</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>                  <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>, <span class="at">survey =</span> <span class="dv">0</span>),</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>                  <span class="at">indices =</span> <span class="fu">list</span>(<span class="at">survey =</span> sn<span class="sc">$</span>index), <span class="at">index.sel =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="st">"survey"</span>), <span class="at">index.time =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="dv">0</span>))</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>dat</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc data: 1970 - 2025 | 3 fleet(s): traps, gillnet, linefish </span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   lengths traps (fleet) - 5 years, sel_fun dsnormal , timing continuous  </span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   lengths gillnet (fleet) - 10 years, sel_fun normal , timing continuous  </span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   lengths linefish (fleet) - 15 years, sel_fun logistic , timing continuous  </span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   lengths survey (survey) - 25 years, sel_fun logistic , timing point 0 </span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   index survey - 25 years, sel survey , biomass , time 0 </span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   age-length samples: 10 keys, 1000 fish</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   ages 0-16, 51 length bins, two sexes (sexed lengths: linefish, survey)</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(dat)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-7-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="the-two-sex-model" class="level2">
+<h2 class="anchored" data-anchor-id="the-two-sex-model">The two-sex model</h2>
+<p>Two sexes need no setting: they follow from the life history by sex. Growth by sex is estimated from the age-length samples (<code>est_growth</code>), and F is estimated as a parameter by fleet and year, which converges more cleanly here than the hybrid method:</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">F_method =</span> <span class="st">"parameter"</span>, <span class="at">est_growth =</span> <span class="fu">c</span>(<span class="st">"linf"</span>, <span class="st">"k"</span>))</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_spec</span>(dat, st)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc model: 239 estimated fixed-effect parameters </span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    block estimated random</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        F       168      0</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   growth         4      0</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        q         1      0</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  rec.dev        55      0</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      sdi         1      0</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      sel         9      0</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       sr         1      0</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; - F: parameter, parameter, parameter (traps, gillnet, linefish)</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_check</span>(fit)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc checks: 2 finding(s)</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - convergence : max gradient (0.011) -&gt; gradient not near 0; refit with more Newton steps </span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_linf ~ log_k (-0.955) -&gt; strongly confounded: fix one or add a prior</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fit, <span class="at">truth =</span> sn<span class="sc">$</span>truth)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   model     years spinup SSB/SSB0 SSB/SSBmsy F/Fmsy truth error max gradient</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   fit 1970-2025      0    0.396       1.29  0.721 0.381   +4%        0.011</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   seconds</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    13.4</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>The age-length samples recover the growth of both sexes (true Linf 71.4 and 50.0 cm, k 0.21 and 0.30):</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>pp <span class="ot">&lt;-</span> <span class="fu">flacc_pars</span>(fit)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>pp[<span class="fu">grepl</span>(<span class="st">"^growth"</span>, pp<span class="sc">$</span>name), <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"value"</span>, <span class="st">"se"</span>)]</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;           name   value      se</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  growth.linf.F 71.0200 0.00844</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  growth.linf.M 50.0800 0.00671</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     growth.k.F  0.2156 0.01180</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     growth.k.M  0.3028 0.01070</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    growth.t0.F -0.1000      NA</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    growth.t0.M -0.1000      NA</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    growth.cv.F  0.1000      NA</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    growth.cv.M  0.1000      NA</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vb_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-12-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="alternatives" class="level2">
+<h2 class="anchored" data-anchor-id="alternatives">Alternatives</h2>
+<p>Three alternatives, each one line:</p>
+<ul>
+<li><strong>two sexes without the age-length samples</strong>, growth fixed at the true values;</li>
+<li><strong>pooled sexes with female growth</strong>: the sexed lengths summed, one sex with the female life history (the usual practice when sexes are not separated);</li>
+<li><strong>catch + length</strong>: the two-sex model with the age-length samples but without the survey (index and survey lengths).</li>
+</ul>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dat_noalk <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> sn<span class="sc">$</span>lfd, <span class="at">lhpar =</span> <span class="fu">list</span>(<span class="at">F =</span> lhF, <span class="at">M =</span> lhM),</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>                        <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>, <span class="at">survey =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>                        <span class="at">surveys =</span> <span class="st">"survey"</span>,</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>                        <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>, <span class="at">survey =</span> <span class="dv">0</span>),</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>                        <span class="at">indices =</span> <span class="fu">list</span>(<span class="at">survey =</span> sn<span class="sc">$</span>index), <span class="at">index.sel =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="st">"survey"</span>), <span class="at">index.time =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="dv">0</span>))</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>fit_noalk <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat_noalk, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">F_method =</span> <span class="st">"parameter"</span>))</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>lfd_pooled <span class="ot">&lt;-</span> <span class="fu">FLQuants</span>(<span class="fu">lapply</span>(sn<span class="sc">$</span>lfd, <span class="cf">function</span>(q) {</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">dim</span>(q)[<span class="dv">3</span>] <span class="sc">==</span> <span class="dv">1</span>) <span class="fu">return</span>(q)</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  u <span class="ot">&lt;-</span> <span class="fu">unitSums</span>(q); <span class="fu">dimnames</span>(u)<span class="sc">$</span>unit <span class="ot">&lt;-</span> <span class="st">"unique"</span>; u</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>dat_pooled <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> lfd_pooled, <span class="at">lhpar =</span> lhF,</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>                         <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>, <span class="at">survey =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>                         <span class="at">surveys =</span> <span class="st">"survey"</span>,</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>                         <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>, <span class="at">survey =</span> <span class="dv">0</span>),</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>                         <span class="at">indices =</span> <span class="fu">list</span>(<span class="at">survey =</span> sn<span class="sc">$</span>index), <span class="at">index.sel =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="st">"survey"</span>), <span class="at">index.time =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="dv">0</span>))</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>fit_pooled <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat_pooled, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">F_method =</span> <span class="st">"parameter"</span>))</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>dat_cl <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> sn<span class="sc">$</span>lfd[<span class="fu">c</span>(<span class="st">"traps"</span>, <span class="st">"gillnet"</span>, <span class="st">"linefish"</span>)], <span class="at">lhpar =</span> <span class="fu">list</span>(<span class="at">F =</span> lhF, <span class="at">M =</span> lhM),</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>                     <span class="at">alk =</span> sn<span class="sc">$</span>alk, <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>                     <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>))</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat_cl, st)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
+<section id="comparison" class="level2">
+<h2 class="anchored" data-anchor-id="comparison">Comparison</h2>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">two sexes + ALK</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">two sexes, no ALK</span><span class="st">`</span> <span class="ot">=</span> fit_noalk, <span class="st">`</span><span class="at">pooled, female growth</span><span class="st">`</span> <span class="ot">=</span> fit_pooled,</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>             <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl)</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>truth <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">year =</span> sn<span class="sc">$</span>truth<span class="sc">$</span>year, <span class="at">quant =</span> <span class="st">"SSB/SSB0"</span>, <span class="at">value =</span> sn<span class="sc">$</span>truth<span class="sc">$</span>B_B0)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(fits, <span class="at">type =</span> <span class="st">"SSB/SSB0"</span>, <span class="at">truth =</span> truth)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-15-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fits, <span class="at">truth =</span> sn<span class="sc">$</span>truth)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                   model     years spinup SSB/SSB0 SSB/SSBmsy F/Fmsy truth error</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1       two sexes + ALK 1970-2025      0    0.396      1.290  0.721 0.381   +4%</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2     two sexes, no ALK 1970-2025      0    0.430      1.400  0.649 0.381  +13%</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 pooled, female growth 1970-2025      0    0.175      0.557  1.490 0.381  -54%</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4        catch + length 1970-2025      0    0.418      1.370  0.684 0.381  +10%</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   max gradient seconds</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1        0.011    13.4</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2        0.016     8.3</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3        0.019     2.9</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4        0.230    12.8</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>The pooled model with female growth is far too pessimistic: the small males look like fish that died before reaching the female sizes, so it estimates much higher mortality from fishing. The two-sex models with the survey track the truth.</p>
+<p>One simulated stock can be lucky or unlucky. Over 10 stocks drawn from the same simulation (<code>dev/snapper_guide_check.R</code>), the error in the last-year SSB/SSB0 was:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Median error</th>
+<th>Mean error</th>
+<th>10-90% range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Two sexes + age-length samples, growth estimated</td>
+<td>0%</td>
+<td>+2%</td>
+<td>−14% to +29%</td>
+</tr>
+<tr class="even">
+<td>Two sexes, growth known, no age-length samples</td>
+<td>−5%</td>
+<td>−2%</td>
+<td>−18% to +14%</td>
+</tr>
+<tr class="odd">
+<td>Pooled sexes, female growth</td>
+<td>−61%</td>
+<td>−60%</td>
+<td>−70% to −51%</td>
+</tr>
+<tr class="even">
+<td>Catch + length (no survey), two sexes, growth estimated</td>
+<td>+46%</td>
+<td>+51%</td>
+<td>+29% to +88%</td>
+</tr>
+</tbody>
+</table>
+<p>The two-sex model is unbiased, with growth known or estimated from the age-length samples. The pooled model with female growth is pessimistic in every stock, as in the FLicc paper (−26% to −42% in SPR). Without the survey the model has no information on the stock’s scale other than the catch, and estimating growth as well makes it clearly optimistic: here the index matters more than the age-length samples.</p>
+</section>
+<section id="diagnostics" class="level2">
+<h2 class="anchored" data-anchor-id="diagnostics">Diagnostics</h2>
+<p>For the two-sex model with the age-length samples.</p>
+<section id="fits-and-residuals" class="level3">
+<h3 class="anchored" data-anchor-id="fits-and-residuals">Fits and residuals</h3>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_index_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-17-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_runs_flacc</span>(fit, <span class="st">"index"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-17-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-18-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_runs_flacc</span>(fit, <span class="st">"mlen"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-18-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_comps_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-18-3.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_resid_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-18-4.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The sex ratio at length in the sexed samples, observed and predicted:</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sexratio_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-19-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="retrospective-analysis-and-hindcasts" class="level3">
+<h3 class="anchored" data-anchor-id="retrospective-analysis-and-hindcasts">Retrospective analysis and hindcasts</h3>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">flacc_retro</span>(fit, <span class="at">peels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span>, <span class="at">fast =</span> <span class="cn">TRUE</span>, <span class="at">cores =</span> <span class="dv">2</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>rr <span class="ot">&lt;-</span> <span class="fu">flacc2ss3rep</span>(ro)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(rr)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant     peel         rho       fcrho</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;   &lt;char&gt;       &lt;num&gt;       &lt;num&gt;</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined -0.08874279 -0.09614511</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined  0.10784691  0.12505366</span></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_retro</span>(<span class="fu">ss3_retro</span>(rr))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-21-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_hcxval</span>(<span class="fu">ss3_hindcast</span>(rr))           <span class="co"># index</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-21-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_hcxval</span>(<span class="fu">ss3_hindcast</span>(rr, <span class="st">"len"</span>))    <span class="co"># mean length</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-21-3.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_scorecard</span>(<span class="fu">list</span>(<span class="at">snapper =</span> <span class="fu">flacc2ss3rep</span>(fit)), <span class="at">retro =</span> <span class="fu">list</span>(<span class="at">snapper =</span> rr), <span class="at">quant =</span> <span class="st">"len"</span>)</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $table</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Key: &lt;model&gt;</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model Runs index: survey Retro SSB rho Forecast SSB rho MASE index: survey</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt;              &lt;int&gt;         &lt;int&gt;            &lt;int&gt;              &lt;int&gt;</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: snapper                  1             1                1                  1</span></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE index: joint MASE len: traps MASE len: gillnet MASE len: linefish</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                &lt;int&gt;           &lt;int&gt;             &lt;int&gt;              &lt;int&gt;</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                 1               1                 1                  1</span></span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE len: survey MASE len: joint OSA len: traps OSA len: gillnet</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;               &lt;int&gt;           &lt;int&gt;          &lt;int&gt;            &lt;int&gt;</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                1               1              1                0</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    OSA len: linefish | F OSA len: linefish | M OSA len: survey | F</span></span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                    &lt;int&gt;                 &lt;int&gt;               &lt;int&gt;</span></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                     0                     1                   0</span></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    OSA len: survey | M</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                  &lt;int&gt;</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                   0</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $values</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       model             criterion       value  pass</span></span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;char&gt;                &lt;char&gt;       &lt;num&gt; &lt;int&gt;</span></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1: snapper    Runs index: survey  0.58400000     1</span></span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2: snapper         Retro SSB rho -0.08874279     1</span></span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3: snapper      Forecast SSB rho -0.09614511     1</span></span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4: snapper    MASE index: survey  0.80826662     1</span></span>
+<span id="cb28-27"><a href="#cb28-27" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5: snapper     MASE index: joint  0.80826662     1</span></span>
+<span id="cb28-28"><a href="#cb28-28" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6: snapper       MASE len: traps  0.73004318     1</span></span>
+<span id="cb28-29"><a href="#cb28-29" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7: snapper     MASE len: gillnet  0.98960240     1</span></span>
+<span id="cb28-30"><a href="#cb28-30" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8: snapper    MASE len: linefish  0.54581985     1</span></span>
+<span id="cb28-31"><a href="#cb28-31" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9: snapper      MASE len: survey  0.49703721     1</span></span>
+<span id="cb28-32"><a href="#cb28-32" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10: snapper       MASE len: joint  0.61944391     1</span></span>
+<span id="cb28-33"><a href="#cb28-33" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11: snapper        OSA len: traps  0.93100000     1</span></span>
+<span id="cb28-34"><a href="#cb28-34" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12: snapper      OSA len: gillnet  0.02800000     0</span></span>
+<span id="cb28-35"><a href="#cb28-35" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13: snapper OSA len: linefish | F  0.01800000     0</span></span>
+<span id="cb28-36"><a href="#cb28-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14: snapper OSA len: linefish | M  0.23700000     1</span></span>
+<span id="cb28-37"><a href="#cb28-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15: snapper   OSA len: survey | F  0.00900000     0</span></span>
+<span id="cb28-38"><a href="#cb28-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16: snapper   OSA len: survey | M  0.01100000     0</span></span>
+<span id="cb28-39"><a href="#cb28-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb28-40"><a href="#cb28-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $osa</span></span>
+<span id="cb28-41"><a href="#cb28-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model  quant            panel     N   mean    SD QQ RMSE    AD     p</span></span>
+<span id="cb28-42"><a href="#cb28-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt; &lt;char&gt;           &lt;fctr&gt; &lt;int&gt;  &lt;num&gt; &lt;num&gt;   &lt;num&gt; &lt;num&gt; &lt;num&gt;</span></span>
+<span id="cb28-43"><a href="#cb28-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: snapper    len   traps | unique   133 -0.015 1.014   0.090 0.296 0.931</span></span>
+<span id="cb28-44"><a href="#cb28-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: snapper    len gillnet | unique   296  0.051 0.827   0.191 3.184 0.028</span></span>
+<span id="cb28-45"><a href="#cb28-45" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3: snapper    len     linefish | F   624  0.037 0.906   0.119 3.424 0.018</span></span>
+<span id="cb28-46"><a href="#cb28-46" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4: snapper    len     linefish | M   414  0.024 0.937   0.103 1.310 0.237</span></span>
+<span id="cb28-47"><a href="#cb28-47" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5: snapper    len       survey | F   914  0.054 0.906   0.116 4.335 0.009</span></span>
+<span id="cb28-48"><a href="#cb28-48" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6: snapper    len       survey | M   589 -0.037 0.849   0.158 4.389 0.011</span></span>
+<span id="cb28-49"><a href="#cb28-49" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    result outside 1.96 (%)</span></span>
+<span id="cb28-50"><a href="#cb28-50" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;            &lt;num&gt;</span></span>
+<span id="cb28-51"><a href="#cb28-51" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:   PASS              6.0</span></span>
+<span id="cb28-52"><a href="#cb28-52" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:   FAIL              2.0</span></span>
+<span id="cb28-53"><a href="#cb28-53" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3:   FAIL              4.2</span></span>
+<span id="cb28-54"><a href="#cb28-54" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4:   PASS              2.7</span></span>
+<span id="cb28-55"><a href="#cb28-55" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5:   FAIL              3.4</span></span>
+<span id="cb28-56"><a href="#cb28-56" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6:   FAIL              1.9</span></span>
+<span id="cb28-57"><a href="#cb28-57" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb28-58"><a href="#cb28-58" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $mohn</span></span>
+<span id="cb28-59"><a href="#cb28-59" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       model  quant     peel         rho       fcrho</span></span>
+<span id="cb28-60"><a href="#cb28-60" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      &lt;char&gt; &lt;char&gt;   &lt;char&gt;       &lt;num&gt;       &lt;num&gt;</span></span>
+<span id="cb28-61"><a href="#cb28-61" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1: snapper    SSB     2024 -0.04118370 -0.05705888</span></span>
+<span id="cb28-62"><a href="#cb28-62" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2: snapper    SSB     2023 -0.02674104 -0.03514026</span></span>
+<span id="cb28-63"><a href="#cb28-63" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3: snapper    SSB     2022 -0.10117290 -0.09269306</span></span>
+<span id="cb28-64"><a href="#cb28-64" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4: snapper    SSB     2021 -0.15051471 -0.16407676</span></span>
+<span id="cb28-65"><a href="#cb28-65" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5: snapper    SSB     2020 -0.12410161 -0.13175659</span></span>
+<span id="cb28-66"><a href="#cb28-66" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6: snapper    SSB Combined -0.08874279 -0.09614511</span></span>
+<span id="cb28-67"><a href="#cb28-67" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7: snapper      F     2024  0.05489681  0.07228253</span></span>
+<span id="cb28-68"><a href="#cb28-68" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8: snapper      F     2023  0.03636317  0.04368255</span></span>
+<span id="cb28-69"><a href="#cb28-69" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9: snapper      F     2022  0.10756039  0.10363184</span></span>
+<span id="cb28-70"><a href="#cb28-70" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10: snapper      F     2021  0.19088908  0.23241341</span></span>
+<span id="cb28-71"><a href="#cb28-71" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11: snapper      F     2020  0.14952510  0.17325797</span></span>
+<span id="cb28-72"><a href="#cb28-72" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12: snapper      F Combined  0.10784691  0.12505366</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(fit)                           <span class="co"># stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-22-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_kobe_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-22-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-22-3.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_fapic_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-22-4.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_eqcurves_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-22-5.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_dynB0_flacc</span>(<span class="fu">flacc_dynB0</span>(fit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-23-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_partial_impact</span>(<span class="fu">flacc_partial_impact</span>(fit))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-23-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="forecasts" class="level2">
+<h2 class="anchored" data-anchor-id="forecasts">Forecasts</h2>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>pj <span class="ot">&lt;-</span> <span class="fu">flacc_project</span>(fit, <span class="at">fmsy =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.5</span>, <span class="fl">0.75</span>, <span class="dv">1</span>, <span class="fl">1.25</span>), <span class="at">nyears =</span> <span class="dv">10</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_projection</span>(pj)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-25-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_fwdtable</span>(pj)</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       Basis Catch 2026 F/Fmsy 2026 Fbar 2026 SSB/SSBmsy 2027 SSB/SSB0 2027</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    0 Fmsy          0        0.00     0.000           1.332         0.410</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2  0.5 Fmsy         56        0.50     0.089           1.220         0.375</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy         83        0.75     0.133           1.168         0.360</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy        108        1.00     0.178           1.118         0.344</span></span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy        132        1.25     0.222           1.071         0.330</span></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   SSB change % P(SSB&gt;Blim) % P(SSB&gt;Bpa) % P(SSB&gt;SSBmsy) %</span></span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1          8.1           100        100.0            93.8</span></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2         -0.9           100        100.0            88.0</span></span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3         -5.2           100        100.0            81.0</span></span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4         -9.2           100         99.8            72.8</span></span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5        -13.1           100         99.8            64.4</span></span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="snapper_files/figure-html/unnamed-chunk-25-2.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+</figure>
+</div>
+</div>
+</div>
 
 
 <!-- -->
 
+</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
@@ -754,37 +1322,271 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="sourceCode" id="cb2" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Snapper: two sexes and age-length keys"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "In preparation"</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-note}</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>This page is being prepared. It will fit a two-sex reef snapper (*Lutjanus bohar*) with sexual growth dimorphism</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>(males reach about 70% of the female asymptotic length), unsexed trap and gillnet lengths, sexed linefish and survey</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>lengths, and age-length samples from the linefish catch, and compare:</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>the two-sex model with and without the age-length samples,</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>a pooled one-sex model with female growth (the usual practice),</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="ss">* </span>the full series and a catch + length series.</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>The simulation behind it is being checked: its catch, index and length samples must be consistent with its own</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>dynamics before the comparison with the truth means anything.</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>Meanwhile, the settings for a two-sex model in FLacc are only in the life history: give <span class="in">`lhpar`</span> as a list by sex,</span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>lhpar <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">F =</span> <span class="fu">list</span>(<span class="at">linf =</span> <span class="fl">71.4</span>, <span class="at">k =</span> <span class="fl">0.21</span>, <span class="at">t0 =</span> <span class="sc">-</span><span class="fl">0.1</span>, <span class="at">M =</span> <span class="fl">0.325</span>, <span class="at">L50 =</span> <span class="fl">34.5</span>, <span class="at">L95 =</span> <span class="fl">39.7</span>, <span class="at">a =</span> <span class="fl">1e-5</span>, <span class="at">b =</span> <span class="fl">3.04</span>,</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>                       <span class="at">s =</span> <span class="fl">0.68</span>, <span class="at">sigR =</span> <span class="fl">0.44</span>, <span class="at">tmax =</span> <span class="dv">16</span>),</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>              <span class="at">M =</span> <span class="fu">list</span>(<span class="at">linf =</span> <span class="fl">50.0</span>, <span class="at">k =</span> <span class="fl">0.30</span>, <span class="at">t0 =</span> <span class="sc">-</span><span class="fl">0.1</span>, <span class="at">M =</span> <span class="fl">0.325</span>, <span class="at">a =</span> <span class="fl">1e-5</span>, <span class="at">b =</span> <span class="fl">3.04</span>))</span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> catch, <span class="at">lfd =</span> lfd, <span class="at">indices =</span> indices, <span class="at">lhpar =</span> lhpar, <span class="at">sel_fun =</span> sel_fun,</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>                  <span class="at">alk =</span> alk)          <span class="co"># age-length samples: data frame of age, len, sex, n, year, gear</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>Sexed length compositions are <span class="in">`FLQuant`</span>s with units <span class="in">`F`</span> and <span class="in">`M`</span>; unsexed ones have one unit and are predicted as the</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>sum over sexes.</span>
+<div class="sourceCode" id="cb39" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Snapper: two sexes and age-length keys"</span></span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Sexual growth dimorphism, sexed and unsexed lengths, and age-length samples, in a simulated reef snapper"</span></span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLCore)</span>
+<span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ss3diags2)    <span class="co"># diagnostics: retrospective, hindcasts, scorecard</span></span>
+<span id="cb39-14"><a href="#cb39-14" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(data.table)</span>
+<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-16"><a href="#cb39-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-17"><a href="#cb39-17" aria-hidden="true" tabindex="-1"></a>Many snappers grow differently by sex: here males reach about 70% of the female asymptotic length. A one-sex model fitted</span>
+<span id="cb39-18"><a href="#cb39-18" aria-hidden="true" tabindex="-1"></a>to pooled lengths reads the small males as fish that died young. This page fits the two-sex model of FLacc, uses</span>
+<span id="cb39-19"><a href="#cb39-19" aria-hidden="true" tabindex="-1"></a>age-length samples to estimate growth by sex, and compares it with the usual pooled model with female growth.</span>
+<span id="cb39-20"><a href="#cb39-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-21"><a href="#cb39-21" aria-hidden="true" tabindex="-1"></a><span class="fu">## The simulation</span></span>
+<span id="cb39-22"><a href="#cb39-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-23"><a href="#cb39-23" aria-hidden="true" tabindex="-1"></a>The data come from the sex-structured reef snapper (*Lutjanus bohar*) of the FLicc paper, simulated with FLOSS</span>
+<span id="cb39-24"><a href="#cb39-24" aria-hidden="true" tabindex="-1"></a>(<span class="in">`om_sex()`</span>, 15 growth groups per sex):</span>
+<span id="cb39-25"><a href="#cb39-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-26"><a href="#cb39-26" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Females:** von Bertalanffy Linf 71.4 cm, k 0.21, t0 −0.1; M 0.325; maturity at length L50 34.5, L95 48.8 cm.</span>
+<span id="cb39-27"><a href="#cb39-27" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Males:** Linf 50.0 cm (0.7 × female), k 0.30, the same M; not in the spawning biomass.</span>
+<span id="cb39-28"><a href="#cb39-28" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Stock-recruitment:** Beverton-Holt, steepness 0.68, recruitment SD 0.5, recruits split 50:50.</span>
+<span id="cb39-29"><a href="#cb39-29" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Fishing:** traps (dome-shaped), gillnet (dome-shaped) and linefish (logistic) share one apical F, which</span>
+<span id="cb39-30"><a href="#cb39-30" aria-hidden="true" tabindex="-1"></a>  rises from 1970, peaks near F at 20% SPR in the late 1990s and stays near F at 47% SPR from about 2003.</span>
+<span id="cb39-31"><a href="#cb39-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-32"><a href="#cb39-32" aria-hidden="true" tabindex="-1"></a><span class="in">`dev/snapper_guide_data.R`</span> builds the operating model and draws the data of one simulated stock:</span>
+<span id="cb39-33"><a href="#cb39-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-34"><a href="#cb39-34" aria-hidden="true" tabindex="-1"></a>| Data | Years | Sample |</span>
+<span id="cb39-35"><a href="#cb39-35" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb39-36"><a href="#cb39-36" aria-hidden="true" tabindex="-1"></a>| Catch by fleet | 1970-2025 | CV 0.1 |</span>
+<span id="cb39-37"><a href="#cb39-37" aria-hidden="true" tabindex="-1"></a>| Survey biomass index | 2001-2025 | start of year, CV 0.25 |</span>
+<span id="cb39-38"><a href="#cb39-38" aria-hidden="true" tabindex="-1"></a>| Survey lengths, sexed | 2001-2025 | 300 a year |</span>
+<span id="cb39-39"><a href="#cb39-39" aria-hidden="true" tabindex="-1"></a>| Linefish lengths, sexed | 2011-2025 | 300 a year |</span>
+<span id="cb39-40"><a href="#cb39-40" aria-hidden="true" tabindex="-1"></a>| Gillnet lengths, unsexed | 2016-2025 | 300 a year |</span>
+<span id="cb39-41"><a href="#cb39-41" aria-hidden="true" tabindex="-1"></a>| Trap lengths, unsexed | 2021-2025 | 200 a year |</span>
+<span id="cb39-42"><a href="#cb39-42" aria-hidden="true" tabindex="-1"></a>| Aged fish from the linefish catch, sexed | 2021-2025 | 200 a year, by quarter of capture |</span>
+<span id="cb39-43"><a href="#cb39-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-46"><a href="#cb39-46" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-47"><a href="#cb39-47" aria-hidden="true" tabindex="-1"></a>sn <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"data/snapper.rds"</span>)</span>
+<span id="cb39-48"><a href="#cb39-48" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(sn)</span>
+<span id="cb39-49"><a href="#cb39-49" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-50"><a href="#cb39-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-51"><a href="#cb39-51" aria-hidden="true" tabindex="-1"></a><span class="fu">## Data</span></span>
+<span id="cb39-52"><a href="#cb39-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-53"><a href="#cb39-53" aria-hidden="true" tabindex="-1"></a>The life history goes in by sex, <span class="in">`list(F = , M = )`</span>. Growth and M are the true values here; the age-length samples</span>
+<span id="cb39-54"><a href="#cb39-54" aria-hidden="true" tabindex="-1"></a>are used to estimate growth below.</span>
+<span id="cb39-55"><a href="#cb39-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-58"><a href="#cb39-58" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-59"><a href="#cb39-59" aria-hidden="true" tabindex="-1"></a>lhF <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">as.list</span>(sn<span class="sc">$</span>lh<span class="sc">$</span>F), <span class="at">s =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>s, <span class="at">sigR =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>sigR, <span class="at">tmax =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>tmax)</span>
+<span id="cb39-60"><a href="#cb39-60" aria-hidden="true" tabindex="-1"></a>lhM <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">as.list</span>(sn<span class="sc">$</span>lh<span class="sc">$</span>M), <span class="at">s =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>s, <span class="at">sigR =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>sigR, <span class="at">tmax =</span> sn<span class="sc">$</span>lh<span class="sc">$</span>tmax)</span>
+<span id="cb39-61"><a href="#cb39-61" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">rbind</span>(<span class="at">female =</span> <span class="fu">unlist</span>(lhF[<span class="fu">c</span>(<span class="st">"linf"</span>, <span class="st">"k"</span>, <span class="st">"t0"</span>, <span class="st">"M"</span>, <span class="st">"L50"</span>, <span class="st">"L95"</span>)]),</span>
+<span id="cb39-62"><a href="#cb39-62" aria-hidden="true" tabindex="-1"></a>            <span class="at">male =</span> <span class="fu">unlist</span>(lhM[<span class="fu">c</span>(<span class="st">"linf"</span>, <span class="st">"k"</span>, <span class="st">"t0"</span>, <span class="st">"M"</span>, <span class="st">"L50"</span>, <span class="st">"L95"</span>)])), <span class="dv">3</span>)</span>
+<span id="cb39-63"><a href="#cb39-63" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-64"><a href="#cb39-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-65"><a href="#cb39-65" aria-hidden="true" tabindex="-1"></a>Sexed length compositions are <span class="in">`FLQuant`</span>s with units <span class="in">`F`</span> and <span class="in">`M`</span>; unsexed ones have the single unit <span class="in">`unique`</span> and are</span>
+<span id="cb39-66"><a href="#cb39-66" aria-hidden="true" tabindex="-1"></a>predicted as the sum over sexes:</span>
+<span id="cb39-67"><a href="#cb39-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-70"><a href="#cb39-70" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-71"><a href="#cb39-71" aria-hidden="true" tabindex="-1"></a><span class="fu">sapply</span>(sn<span class="sc">$</span>lfd, <span class="cf">function</span>(q) <span class="fu">paste</span>(<span class="fu">dimnames</span>(q)<span class="sc">$</span>unit, <span class="at">collapse =</span> <span class="st">"+"</span>))</span>
+<span id="cb39-72"><a href="#cb39-72" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-73"><a href="#cb39-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-74"><a href="#cb39-74" aria-hidden="true" tabindex="-1"></a>The age-length samples are one row per aged fish: gear, year, age, length class, sex and the time of year of capture:</span>
+<span id="cb39-75"><a href="#cb39-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-78"><a href="#cb39-78" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-79"><a href="#cb39-79" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(sn<span class="sc">$</span>alk, <span class="dv">3</span>)</span>
+<span id="cb39-80"><a href="#cb39-80" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(sn<span class="sc">$</span>alk<span class="sc">$</span>sex, sn<span class="sc">$</span>alk<span class="sc">$</span>year)</span>
+<span id="cb39-81"><a href="#cb39-81" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-82"><a href="#cb39-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-85"><a href="#cb39-85" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-86"><a href="#cb39-86" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> sn<span class="sc">$</span>lfd, <span class="at">lhpar =</span> <span class="fu">list</span>(<span class="at">F =</span> lhF, <span class="at">M =</span> lhM), <span class="at">alk =</span> sn<span class="sc">$</span>alk,</span>
+<span id="cb39-87"><a href="#cb39-87" aria-hidden="true" tabindex="-1"></a>                  <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>, <span class="at">survey =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb39-88"><a href="#cb39-88" aria-hidden="true" tabindex="-1"></a>                  <span class="at">surveys =</span> <span class="st">"survey"</span>,</span>
+<span id="cb39-89"><a href="#cb39-89" aria-hidden="true" tabindex="-1"></a>                  <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>, <span class="at">survey =</span> <span class="dv">0</span>),</span>
+<span id="cb39-90"><a href="#cb39-90" aria-hidden="true" tabindex="-1"></a>                  <span class="at">indices =</span> <span class="fu">list</span>(<span class="at">survey =</span> sn<span class="sc">$</span>index), <span class="at">index.sel =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="st">"survey"</span>), <span class="at">index.time =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="dv">0</span>))</span>
+<span id="cb39-91"><a href="#cb39-91" aria-hidden="true" tabindex="-1"></a>dat</span>
+<span id="cb39-92"><a href="#cb39-92" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-93"><a href="#cb39-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-96"><a href="#cb39-96" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-97"><a href="#cb39-97" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb39-98"><a href="#cb39-98" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(dat)</span>
+<span id="cb39-99"><a href="#cb39-99" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-100"><a href="#cb39-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-101"><a href="#cb39-101" aria-hidden="true" tabindex="-1"></a><span class="fu">## The two-sex model</span></span>
+<span id="cb39-102"><a href="#cb39-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-103"><a href="#cb39-103" aria-hidden="true" tabindex="-1"></a>Two sexes need no setting: they follow from the life history by sex. Growth by sex is estimated from the age-length</span>
+<span id="cb39-104"><a href="#cb39-104" aria-hidden="true" tabindex="-1"></a>samples (<span class="in">`est_growth`</span>), and F is estimated as a parameter by fleet and year, which converges more cleanly here than</span>
+<span id="cb39-105"><a href="#cb39-105" aria-hidden="true" tabindex="-1"></a>the hybrid method:</span>
+<span id="cb39-106"><a href="#cb39-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-109"><a href="#cb39-109" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-110"><a href="#cb39-110" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">F_method =</span> <span class="st">"parameter"</span>, <span class="at">est_growth =</span> <span class="fu">c</span>(<span class="st">"linf"</span>, <span class="st">"k"</span>))</span>
+<span id="cb39-111"><a href="#cb39-111" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_spec</span>(dat, st)</span>
+<span id="cb39-112"><a href="#cb39-112" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-113"><a href="#cb39-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-116"><a href="#cb39-116" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-117"><a href="#cb39-117" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb39-118"><a href="#cb39-118" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st)</span>
+<span id="cb39-119"><a href="#cb39-119" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-120"><a href="#cb39-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-123"><a href="#cb39-123" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-124"><a href="#cb39-124" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_check</span>(fit)</span>
+<span id="cb39-125"><a href="#cb39-125" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fit, <span class="at">truth =</span> sn<span class="sc">$</span>truth)</span>
+<span id="cb39-126"><a href="#cb39-126" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-127"><a href="#cb39-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-128"><a href="#cb39-128" aria-hidden="true" tabindex="-1"></a>The age-length samples recover the growth of both sexes (true Linf 71.4 and 50.0 cm, k 0.21 and 0.30):</span>
+<span id="cb39-129"><a href="#cb39-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-132"><a href="#cb39-132" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-133"><a href="#cb39-133" aria-hidden="true" tabindex="-1"></a>pp <span class="ot">&lt;-</span> <span class="fu">flacc_pars</span>(fit)</span>
+<span id="cb39-134"><a href="#cb39-134" aria-hidden="true" tabindex="-1"></a>pp[<span class="fu">grepl</span>(<span class="st">"^growth"</span>, pp<span class="sc">$</span>name), <span class="fu">c</span>(<span class="st">"name"</span>, <span class="st">"value"</span>, <span class="st">"se"</span>)]</span>
+<span id="cb39-135"><a href="#cb39-135" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-136"><a href="#cb39-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-139"><a href="#cb39-139" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-140"><a href="#cb39-140" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb39-141"><a href="#cb39-141" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_vb_flacc</span>(fit)</span>
+<span id="cb39-142"><a href="#cb39-142" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-143"><a href="#cb39-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-144"><a href="#cb39-144" aria-hidden="true" tabindex="-1"></a><span class="fu">## Alternatives</span></span>
+<span id="cb39-145"><a href="#cb39-145" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-146"><a href="#cb39-146" aria-hidden="true" tabindex="-1"></a>Three alternatives, each one line:</span>
+<span id="cb39-147"><a href="#cb39-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-148"><a href="#cb39-148" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**two sexes without the age-length samples**, growth fixed at the true values;</span>
+<span id="cb39-149"><a href="#cb39-149" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**pooled sexes with female growth**: the sexed lengths summed, one sex with the female life history (the usual</span>
+<span id="cb39-150"><a href="#cb39-150" aria-hidden="true" tabindex="-1"></a>  practice when sexes are not separated);</span>
+<span id="cb39-151"><a href="#cb39-151" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**catch + length**: the two-sex model with the age-length samples but without the survey (index and survey</span>
+<span id="cb39-152"><a href="#cb39-152" aria-hidden="true" tabindex="-1"></a>  lengths).</span>
+<span id="cb39-153"><a href="#cb39-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-156"><a href="#cb39-156" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-157"><a href="#cb39-157" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb39-158"><a href="#cb39-158" aria-hidden="true" tabindex="-1"></a>dat_noalk <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> sn<span class="sc">$</span>lfd, <span class="at">lhpar =</span> <span class="fu">list</span>(<span class="at">F =</span> lhF, <span class="at">M =</span> lhM),</span>
+<span id="cb39-159"><a href="#cb39-159" aria-hidden="true" tabindex="-1"></a>                        <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>, <span class="at">survey =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb39-160"><a href="#cb39-160" aria-hidden="true" tabindex="-1"></a>                        <span class="at">surveys =</span> <span class="st">"survey"</span>,</span>
+<span id="cb39-161"><a href="#cb39-161" aria-hidden="true" tabindex="-1"></a>                        <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>, <span class="at">survey =</span> <span class="dv">0</span>),</span>
+<span id="cb39-162"><a href="#cb39-162" aria-hidden="true" tabindex="-1"></a>                        <span class="at">indices =</span> <span class="fu">list</span>(<span class="at">survey =</span> sn<span class="sc">$</span>index), <span class="at">index.sel =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="st">"survey"</span>), <span class="at">index.time =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="dv">0</span>))</span>
+<span id="cb39-163"><a href="#cb39-163" aria-hidden="true" tabindex="-1"></a>fit_noalk <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat_noalk, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">F_method =</span> <span class="st">"parameter"</span>))</span>
+<span id="cb39-164"><a href="#cb39-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-165"><a href="#cb39-165" aria-hidden="true" tabindex="-1"></a>lfd_pooled <span class="ot">&lt;-</span> <span class="fu">FLQuants</span>(<span class="fu">lapply</span>(sn<span class="sc">$</span>lfd, <span class="cf">function</span>(q) {</span>
+<span id="cb39-166"><a href="#cb39-166" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">dim</span>(q)[<span class="dv">3</span>] <span class="sc">==</span> <span class="dv">1</span>) <span class="fu">return</span>(q)</span>
+<span id="cb39-167"><a href="#cb39-167" aria-hidden="true" tabindex="-1"></a>  u <span class="ot">&lt;-</span> <span class="fu">unitSums</span>(q); <span class="fu">dimnames</span>(u)<span class="sc">$</span>unit <span class="ot">&lt;-</span> <span class="st">"unique"</span>; u</span>
+<span id="cb39-168"><a href="#cb39-168" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb39-169"><a href="#cb39-169" aria-hidden="true" tabindex="-1"></a>dat_pooled <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> lfd_pooled, <span class="at">lhpar =</span> lhF,</span>
+<span id="cb39-170"><a href="#cb39-170" aria-hidden="true" tabindex="-1"></a>                         <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>, <span class="at">survey =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb39-171"><a href="#cb39-171" aria-hidden="true" tabindex="-1"></a>                         <span class="at">surveys =</span> <span class="st">"survey"</span>,</span>
+<span id="cb39-172"><a href="#cb39-172" aria-hidden="true" tabindex="-1"></a>                         <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>, <span class="at">survey =</span> <span class="dv">0</span>),</span>
+<span id="cb39-173"><a href="#cb39-173" aria-hidden="true" tabindex="-1"></a>                         <span class="at">indices =</span> <span class="fu">list</span>(<span class="at">survey =</span> sn<span class="sc">$</span>index), <span class="at">index.sel =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="st">"survey"</span>), <span class="at">index.time =</span> <span class="fu">c</span>(<span class="at">survey =</span> <span class="dv">0</span>))</span>
+<span id="cb39-174"><a href="#cb39-174" aria-hidden="true" tabindex="-1"></a>fit_pooled <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat_pooled, <span class="fu">list</span>(<span class="at">ngtg =</span> <span class="dv">1</span>, <span class="at">F_method =</span> <span class="st">"parameter"</span>))</span>
+<span id="cb39-175"><a href="#cb39-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-176"><a href="#cb39-176" aria-hidden="true" tabindex="-1"></a>dat_cl <span class="ot">&lt;-</span> <span class="fu">flacc_data</span>(<span class="at">catch =</span> sn<span class="sc">$</span>catch, <span class="at">lfd =</span> sn<span class="sc">$</span>lfd[<span class="fu">c</span>(<span class="st">"traps"</span>, <span class="st">"gillnet"</span>, <span class="st">"linefish"</span>)], <span class="at">lhpar =</span> <span class="fu">list</span>(<span class="at">F =</span> lhF, <span class="at">M =</span> lhM),</span>
+<span id="cb39-177"><a href="#cb39-177" aria-hidden="true" tabindex="-1"></a>                     <span class="at">alk =</span> sn<span class="sc">$</span>alk, <span class="at">sel_fun =</span> <span class="fu">c</span>(<span class="at">traps =</span> <span class="st">"dsnormal"</span>, <span class="at">gillnet =</span> <span class="st">"normal"</span>, <span class="at">linefish =</span> <span class="st">"logistic"</span>),</span>
+<span id="cb39-178"><a href="#cb39-178" aria-hidden="true" tabindex="-1"></a>                     <span class="at">timing =</span> <span class="fu">list</span>(<span class="at">traps =</span> <span class="st">"continuous"</span>, <span class="at">gillnet =</span> <span class="st">"continuous"</span>, <span class="at">linefish =</span> <span class="st">"continuous"</span>))</span>
+<span id="cb39-179"><a href="#cb39-179" aria-hidden="true" tabindex="-1"></a>fit_cl <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat_cl, st)</span>
+<span id="cb39-180"><a href="#cb39-180" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-181"><a href="#cb39-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-182"><a href="#cb39-182" aria-hidden="true" tabindex="-1"></a><span class="fu">## Comparison</span></span>
+<span id="cb39-183"><a href="#cb39-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-186"><a href="#cb39-186" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-187"><a href="#cb39-187" aria-hidden="true" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="st">`</span><span class="at">two sexes + ALK</span><span class="st">`</span> <span class="ot">=</span> fit, <span class="st">`</span><span class="at">two sexes, no ALK</span><span class="st">`</span> <span class="ot">=</span> fit_noalk, <span class="st">`</span><span class="at">pooled, female growth</span><span class="st">`</span> <span class="ot">=</span> fit_pooled,</span>
+<span id="cb39-188"><a href="#cb39-188" aria-hidden="true" tabindex="-1"></a>             <span class="st">`</span><span class="at">catch + length</span><span class="st">`</span> <span class="ot">=</span> fit_cl)</span>
+<span id="cb39-189"><a href="#cb39-189" aria-hidden="true" tabindex="-1"></a>truth <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">year =</span> sn<span class="sc">$</span>truth<span class="sc">$</span>year, <span class="at">quant =</span> <span class="st">"SSB/SSB0"</span>, <span class="at">value =</span> sn<span class="sc">$</span>truth<span class="sc">$</span>B_B0)</span>
+<span id="cb39-190"><a href="#cb39-190" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-191"><a href="#cb39-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-194"><a href="#cb39-194" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-195"><a href="#cb39-195" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4.5</span></span>
+<span id="cb39-196"><a href="#cb39-196" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_trj_flacc</span>(fits, <span class="at">type =</span> <span class="st">"SSB/SSB0"</span>, <span class="at">truth =</span> truth)</span>
+<span id="cb39-197"><a href="#cb39-197" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-198"><a href="#cb39-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-201"><a href="#cb39-201" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-202"><a href="#cb39-202" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fits, <span class="at">truth =</span> sn<span class="sc">$</span>truth)</span>
+<span id="cb39-203"><a href="#cb39-203" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-204"><a href="#cb39-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-205"><a href="#cb39-205" aria-hidden="true" tabindex="-1"></a>The pooled model with female growth is far too pessimistic: the small males look like fish that died before reaching</span>
+<span id="cb39-206"><a href="#cb39-206" aria-hidden="true" tabindex="-1"></a>the female sizes, so it estimates much higher mortality from fishing. The two-sex models with the survey track the</span>
+<span id="cb39-207"><a href="#cb39-207" aria-hidden="true" tabindex="-1"></a>truth.</span>
+<span id="cb39-208"><a href="#cb39-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-209"><a href="#cb39-209" aria-hidden="true" tabindex="-1"></a>One simulated stock can be lucky or unlucky. Over 10 stocks drawn from the same simulation (<span class="in">`dev/snapper_guide_check.R`</span>),</span>
+<span id="cb39-210"><a href="#cb39-210" aria-hidden="true" tabindex="-1"></a>the error in the last-year SSB/SSB0 was:</span>
+<span id="cb39-211"><a href="#cb39-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-212"><a href="#cb39-212" aria-hidden="true" tabindex="-1"></a>| Model | Median error | Mean error | 10-90% range |</span>
+<span id="cb39-213"><a href="#cb39-213" aria-hidden="true" tabindex="-1"></a>|---|---|---|---|</span>
+<span id="cb39-214"><a href="#cb39-214" aria-hidden="true" tabindex="-1"></a>| Two sexes + age-length samples, growth estimated | 0% | +2% | −14% to +29% |</span>
+<span id="cb39-215"><a href="#cb39-215" aria-hidden="true" tabindex="-1"></a>| Two sexes, growth known, no age-length samples | −5% | −2% | −18% to +14% |</span>
+<span id="cb39-216"><a href="#cb39-216" aria-hidden="true" tabindex="-1"></a>| Pooled sexes, female growth | −61% | −60% | −70% to −51% |</span>
+<span id="cb39-217"><a href="#cb39-217" aria-hidden="true" tabindex="-1"></a>| Catch + length (no survey), two sexes, growth estimated | +46% | +51% | +29% to +88% |</span>
+<span id="cb39-218"><a href="#cb39-218" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-219"><a href="#cb39-219" aria-hidden="true" tabindex="-1"></a>The two-sex model is unbiased, with growth known or estimated from the age-length samples. The pooled model with</span>
+<span id="cb39-220"><a href="#cb39-220" aria-hidden="true" tabindex="-1"></a>female growth is pessimistic in every stock, as in the FLicc paper (−26% to −42% in SPR). Without the survey the</span>
+<span id="cb39-221"><a href="#cb39-221" aria-hidden="true" tabindex="-1"></a>model has no information on the stock's scale other than the catch, and estimating growth as well makes it clearly</span>
+<span id="cb39-222"><a href="#cb39-222" aria-hidden="true" tabindex="-1"></a>optimistic: here the index matters more than the age-length samples.</span>
+<span id="cb39-223"><a href="#cb39-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-224"><a href="#cb39-224" aria-hidden="true" tabindex="-1"></a><span class="fu">## Diagnostics</span></span>
+<span id="cb39-225"><a href="#cb39-225" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-226"><a href="#cb39-226" aria-hidden="true" tabindex="-1"></a>For the two-sex model with the age-length samples.</span>
+<span id="cb39-227"><a href="#cb39-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-228"><a href="#cb39-228" aria-hidden="true" tabindex="-1"></a><span class="fu">### Fits and residuals</span></span>
+<span id="cb39-229"><a href="#cb39-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-232"><a href="#cb39-232" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-233"><a href="#cb39-233" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb39-234"><a href="#cb39-234" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_index_flacc</span>(fit)</span>
+<span id="cb39-235"><a href="#cb39-235" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_runs_flacc</span>(fit, <span class="st">"index"</span>)</span>
+<span id="cb39-236"><a href="#cb39-236" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-237"><a href="#cb39-237" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-240"><a href="#cb39-240" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-241"><a href="#cb39-241" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb39-242"><a href="#cb39-242" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span>
+<span id="cb39-243"><a href="#cb39-243" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_runs_flacc</span>(fit, <span class="st">"mlen"</span>)</span>
+<span id="cb39-244"><a href="#cb39-244" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_comps_flacc</span>(fit)</span>
+<span id="cb39-245"><a href="#cb39-245" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_resid_flacc</span>(fit)</span>
+<span id="cb39-246"><a href="#cb39-246" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-247"><a href="#cb39-247" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-248"><a href="#cb39-248" aria-hidden="true" tabindex="-1"></a>The sex ratio at length in the sexed samples, observed and predicted:</span>
+<span id="cb39-249"><a href="#cb39-249" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-252"><a href="#cb39-252" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-253"><a href="#cb39-253" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb39-254"><a href="#cb39-254" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sexratio_flacc</span>(fit)</span>
+<span id="cb39-255"><a href="#cb39-255" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-256"><a href="#cb39-256" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-257"><a href="#cb39-257" aria-hidden="true" tabindex="-1"></a><span class="fu">### Retrospective analysis and hindcasts</span></span>
+<span id="cb39-258"><a href="#cb39-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-261"><a href="#cb39-261" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-262"><a href="#cb39-262" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb39-263"><a href="#cb39-263" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">flacc_retro</span>(fit, <span class="at">peels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span>, <span class="at">fast =</span> <span class="cn">TRUE</span>, <span class="at">cores =</span> <span class="dv">2</span>)</span>
+<span id="cb39-264"><a href="#cb39-264" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-265"><a href="#cb39-265" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-268"><a href="#cb39-268" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-269"><a href="#cb39-269" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb39-270"><a href="#cb39-270" aria-hidden="true" tabindex="-1"></a>rr <span class="ot">&lt;-</span> <span class="fu">flacc2ss3rep</span>(ro)</span>
+<span id="cb39-271"><a href="#cb39-271" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(rr)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
+<span id="cb39-272"><a href="#cb39-272" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_retro</span>(<span class="fu">ss3_retro</span>(rr))</span>
+<span id="cb39-273"><a href="#cb39-273" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_hcxval</span>(<span class="fu">ss3_hindcast</span>(rr))           <span class="co"># index</span></span>
+<span id="cb39-274"><a href="#cb39-274" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_hcxval</span>(<span class="fu">ss3_hindcast</span>(rr, <span class="st">"len"</span>))    <span class="co"># mean length</span></span>
+<span id="cb39-275"><a href="#cb39-275" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_scorecard</span>(<span class="fu">list</span>(<span class="at">snapper =</span> <span class="fu">flacc2ss3rep</span>(fit)), <span class="at">retro =</span> <span class="fu">list</span>(<span class="at">snapper =</span> rr), <span class="at">quant =</span> <span class="st">"len"</span>)</span>
+<span id="cb39-276"><a href="#cb39-276" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-277"><a href="#cb39-277" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-278"><a href="#cb39-278" aria-hidden="true" tabindex="-1"></a><span class="fu">## Results</span></span>
+<span id="cb39-279"><a href="#cb39-279" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-282"><a href="#cb39-282" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-283"><a href="#cb39-283" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb39-284"><a href="#cb39-284" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(fit)                           <span class="co"># stock status: SSB, F, recruitment, catch, SSB/SSBmsy, F/Fmsy</span></span>
+<span id="cb39-285"><a href="#cb39-285" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_kobe_flacc</span>(fit)</span>
+<span id="cb39-286"><a href="#cb39-286" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_sel_flacc</span>(fit)</span>
+<span id="cb39-287"><a href="#cb39-287" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_fapic_flacc</span>(fit)</span>
+<span id="cb39-288"><a href="#cb39-288" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_eqcurves_flacc</span>(fit)</span>
+<span id="cb39-289"><a href="#cb39-289" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-290"><a href="#cb39-290" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-293"><a href="#cb39-293" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-294"><a href="#cb39-294" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 5</span></span>
+<span id="cb39-295"><a href="#cb39-295" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_dynB0_flacc</span>(<span class="fu">flacc_dynB0</span>(fit))</span>
+<span id="cb39-296"><a href="#cb39-296" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_partial_impact</span>(<span class="fu">flacc_partial_impact</span>(fit))</span>
+<span id="cb39-297"><a href="#cb39-297" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-298"><a href="#cb39-298" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-299"><a href="#cb39-299" aria-hidden="true" tabindex="-1"></a><span class="fu">## Forecasts</span></span>
+<span id="cb39-300"><a href="#cb39-300" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-303"><a href="#cb39-303" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-304"><a href="#cb39-304" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb39-305"><a href="#cb39-305" aria-hidden="true" tabindex="-1"></a>pj <span class="ot">&lt;-</span> <span class="fu">flacc_project</span>(fit, <span class="at">fmsy =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.5</span>, <span class="fl">0.75</span>, <span class="dv">1</span>, <span class="fl">1.25</span>), <span class="at">nyears =</span> <span class="dv">10</span>)</span>
+<span id="cb39-306"><a href="#cb39-306" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb39-307"><a href="#cb39-307" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-310"><a href="#cb39-310" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb39-311"><a href="#cb39-311" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb39-312"><a href="#cb39-312" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_projection</span>(pj)</span>
+<span id="cb39-313"><a href="#cb39-313" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_fwdtable</span>(pj)</span>
+<span id="cb39-314"><a href="#cb39-314" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj))</span>
+<span id="cb39-315"><a href="#cb39-315" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
@@ -795,7 +1597,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/data-moderate/snapper.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/data-moderate/snapper.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>Built with <a href="https://quarto.org">Quarto</a></p>
 </div>
