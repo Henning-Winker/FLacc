@@ -49,9 +49,9 @@ snapper_data <- function(i) {
   # survey: start of year, logistic selectivity of the reef OEM (relative to Linf), biomass index and sexed lengths
   ssel <- reef_oem()$survey$sel; ssel$L50 <- ssel$L50 * lhF$linf; ssel$L95 <- ssel$L95 * lhF$linf
   svy <- 2001:2025
-  ex <- lfd_sex(om, fleet = NULL, survey_sel = ssel, n = Inf, sexed = TRUE, years = svy, timing = 0, iter = i)
-  ib <- vapply(as.character(svy), function(y) sum(ex[, y, "F"] * om$lh$F$a * mid^om$lh$F$b) +
-                                            sum(ex[, y, "M"] * om$lh$M$a * mid^om$lh$M$b), 0)
+  # biomass index: absolute selected numbers at length from the morphs (lfd_sex(n = Inf) gives proportions) x weight
+  ib <- vapply(as.character(svy), function(y) sum(vapply(c("F", "M"), function(s)
+    sum(FLOSS:::gtg_sex_len(om, s, y, i, lens, fleet = NULL, survey_sel = ssel, timing = 0) * om$lh[[s]]$a * mid^om$lh[[s]]$b), 0)), 0)
   iv <- ib * exp(stats::rnorm(length(ib), 0, 0.25) - 0.25^2 / 2)
   index <- data.frame(year = svy, value = iv / mean(iv), se = sqrt(log(1 + 0.25^2)))
   des <- list(traps = list(y = 2021:2025, n = 200, sexed = FALSE), gillnet = list(y = 2016:2025, n = 300, sexed = FALSE),
