@@ -40,7 +40,17 @@ fwd_one_draw <- function(p, fit, re, sel.years, rec.years, shares, target) {
   r <- tryCatch(obj$report(p), error = function(e) NULL)
   if (is.null(r) || !all(is.finite(r$SSB))) return(NULL)
   pl <- if (re) obj$env$parList(par = p) else obj$env$parList(p)
-  tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, pl$rdev, target), error = function(e) NULL)
+  d <- tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, pl$rdev, target), error = function(e) NULL)
+  if (!is.null(d) && !fwd_draw_ok(d)) d <- NULL
+  d
+}
+
+# a draw can be projected: finite numbers, biology, selectivity, stock-recruitment and reference points (a draw with a
+# finite SSB can still have, e.g., non-finite numbers at age or catch weights, which stop the catch solver)
+fwd_draw_ok <- function(d) {
+  v <- c(d$N1, d$vz, d$M, d$wt, d$mat, d$cwt, d$yw, d$wb, d$R0, d$S0, d$mR, d$gm, d$sigR, d$rp)
+  if (d$sr == "bevholt") v <- c(v, d$h)
+  length(v) > 0 && all(is.finite(v))
 }
 
 # per-recruit equilibrium for combined selectivity vz (per unit of summed apical F)
@@ -137,9 +147,12 @@ fwd_step <- function(F, N, d, ia, ra, ages) {
 }
 
 fwd_solveC <- function(C, N, d, ia, ra, ages, Fmax = 10) {
+  if (!is.finite(C)) return(NA_real_)
   if (C <= 0) return(0)
   f <- function(F) fwd_step(F, N, d, ia, ra, ages)$C - C
-  if (f(Fmax) < 0) return(Fmax)
+  fmax <- f(Fmax)
+  if (!is.finite(fmax)) return(NA_real_)     # non-finite state of this draw: the projection stops the draw
+  if (fmax < 0) return(Fmax)
   stats::uniroot(f, c(0, Fmax), tol = 1e-8)$root
 }
 
@@ -352,7 +365,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
     }
     q <- c("SSB", "SSB/SSB0", "SSB/SSBmsy", "Rec", "Catch", "F", "Fbar", "F/Fmsy", "B")
     out <- stats::setNames(lapply(q, function(k) matrix(NA_real_, nd, np, dimnames = list(NULL, py))), q)
-    Sup <- numeric(nd)
+    Sup <- numeric(nd); nstop <- 0L
     for (i in seq_len(nd)) {
       d <- dr[[i]]; N <- d$N1; rp <- d$rp
       Fsq <- mean(utils::tail(rowSums(d$Fyear), nsq))
@@ -360,6 +373,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
         S <- sum(N * d$wt * d$mat)
         Rt <- (if (rec == "sr") fwd_srf(S, d) else d$gm) * exp(devs[i, t] - bias_v[i])
         N[d$age0] <- Rt * d$wb; S <- sum(N * d$wt * d$mat)
+        if (!is.finite(S)) { nstop <- nstop + 1L; break }   # non-finite state: the rest of this draw stays NA
         if (!is.null(upto) && t == upto) { Sup[i] <- S; break }
         v <- cc$value[t]
         st0 <- fwd_step(1, N, d, ia, ra, ages)
@@ -367,6 +381,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
                     HCR = v * rp[["Fmsy"]] * min(1, S / (btr * rp[["SSBmsy"]])), Fadv = v * fadv * d1$rp[["Fmsy"]],
                     Catch = fwd_solveC(v * impl[i, t], N, d, ia, ra, ages), Csq = fwd_solveC(v * Csq_obs * impl[i, t], N, d, ia, ra, ages))
         if (!cc$quant[t] %in% c("Catch", "Csq")) F <- F * impl[i, t]
+        if (!is.finite(F)) { nstop <- nstop + 1L; break }
         stp <- fwd_step(F, N, d, ia, ra, ages)
         out$SSB[i, t] <- S; out$`SSB/SSB0`[i, t] <- S / rp[["SSB0"]]; out$`SSB/SSBmsy`[i, t] <- S / rp[["SSBmsy"]]
         out$Rec[i, t] <- Rt; out$Catch[i, t] <- stp$C; out$F[i, t] <- F; out$Fbar[i, t] <- stp$Fbar
@@ -375,6 +390,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
       }
     }
     if (!is.null(upto)) return(Sup)
+    if (nstop) message("flacc_fwd: ", nstop, " of ", nd, " draws stopped early (non-finite state); their later years are NA")
     attr(out, "fadv") <- fadv
     out
   }
@@ -393,7 +409,7 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
     if (nrow(m) == 1) z[] <- rep(m[1, ], each = 3); if (mle) z[2, ] <- m[1, ]; z }
   mk <- function(lst, yy, scen) do.call(rbind, lapply(names(lst), function(k) { z <- qs(lst[[k]], yy, scen == "history")
     data.frame(scenario = scen, year = yy, quant = k, est = z[2, ], lci = z[1, ], uci = z[3, ],
-               p.above = if (k %in% c("SSB/SSBmsy", "F/Fmsy")) colMeans(matrix(lst[[k]], ncol = length(yy)) > 1) else NA) }))
+               p.above = if (k %in% c("SSB/SSBmsy", "F/Fmsy")) colMeans(matrix(lst[[k]], ncol = length(yy)) > 1, na.rm = TRUE) else NA) }))
   ts <- do.call(rbind, lapply(names(iter), function(sc) mk(iter[[sc]], py, sc)))
   hist <- mk(hq, yrs, "history")
   rpm <- apply(do.call(rbind, lapply(dr, function(d) d$rp)), 2, stats::median)
@@ -570,7 +586,7 @@ flacc_kobematrix <- function(proj, years = NULL, btgt = 1, ftgt = 1, bthr = 0.5,
   if (anyNA(j)) stop("years not in the projection: ", paste(years[is.na(j)], collapse = ", "))
   B <- if (is.null(proj$target)) "SSBmsy" else "Btgt"; Fn <- if (is.null(proj$target)) "Fmsy" else "Ftgt"
   one <- function(f) {
-    m <- t(vapply(proj$iter, function(it) colMeans(f(it$`SSB/SSBmsy`[, j, drop = FALSE], it$`F/Fmsy`[, j, drop = FALSE] - 1e-8)),
+    m <- t(vapply(proj$iter, function(it) colMeans(f(it$`SSB/SSBmsy`[, j, drop = FALSE], it$`F/Fmsy`[, j, drop = FALSE] - 1e-8), na.rm = TRUE),
                   numeric(length(j))))
     m <- if (percent) round(100 * m) else round(m, 3)
     out <- data.frame(scenario = names(proj$iter), matrix(m, nrow = length(proj$iter)), check.names = FALSE)
