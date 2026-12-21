@@ -82,7 +82,7 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target =
             mat = as.numeric(r$mat_v %||% s$mat_v), cwt = as.numeric(r$cwt_v %||% s$cwt_v),
             na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos, sc = s$sc,
             sr = st$sr %||% "bevholt", h = r$h %||% fit$data$biol$h, R0 = r$R0, S0 = r$SSB0, mR = mR, rtype = rtype,
-            gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, sigR = r$sigR %||% s$sigR, rdev = as.numeric(rdev %||% 0),
+            gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, sigR = r$sigR %||% s$sigR, rho = as.numeric(r$rhoR %||% 0), rdev = as.numeric(rdev %||% 0),
             R = as.numeric(r$R), SSB = as.numeric(r$SSB), Fyear = Fm, Cpred = r$Cpred)
   d$bp <- r$bp %||% (0.2 / d$h)
   if (!is.null(r$yv)) d$yw <- Reduce(`+`, Map(`*`, lapply(r$yv, as.numeric), sh))   # retention: catch = landings
@@ -191,15 +191,23 @@ fwd_label <- function(cc) {
 #'
 #' Recruitment (`rec`): `"sr"` the fitted stock-recruitment curve (of the last regime) of the projected SSB, or
 #' `"geomean"` the geometric mean recruitment of `rec.years`. Deviations (`recdev`): `"ar1"` continues each draw's last
-#' estimated deviation with the lag-1 autocorrelation rho of the estimated deviations in `rec.years`,
-#' d_t+1 = rho d_t + e, e ~ N(0, sigR^2 (1 - rho^2)); `"iid"` draws N(0, sigR^2) (rho = 0); `"none"` sets deviations to
-#' zero. With the curve, deviations carry the model's bias correction (-0.5 sigR^2); the geometric mean is a median and
-#' takes none.
+#' estimated deviation, d_t+1 = rho d_t + e, e ~ N(0, sigR^2 (1 - rho^2)); `"iid"` draws N(0, sigR^2) (rho = 0);
+#' `"none"` sets deviations to zero. With the curve, deviations carry the model's bias correction (-0.5 sigR^2); the
+#' geometric mean is a median and takes none.
 #'
-#' Uncertainty: `ndraws` parameter draws from the multivariate normal of the fixed effects at the MLE (`sdrep$cov.fixed`;
-#' draw 1 is the MLE), each giving its own state, selectivity, stock-recruitment curve and reference points. All
-#' scenarios use the same draws and recruitment innovations (common random numbers), so they differ only by their
-#' controls.
+#' rho (`rho`): by default the model's rho where it is estimated (`settings$est_rho`, each draw its own) or fixed at a
+#' value other than 0 (`settings$rho_R`); otherwise the lag-1 autocorrelation of the informative MLE deviations
+#' ([flacc_rho()]; of `rec.years` if given), the "external" estimator that Johnson et al. (2016) found nearly unbiased.
+#' `rho = "draws"` takes the external estimate of each draw's deviations, so that its uncertainty enters the forecast; a
+#' number fixes it. The value used is in `$settings$rho` (median) and `$settings$rho.draws`.
+#'
+#' Uncertainty: `ndraws` parameter draws from the multivariate normal at the MLE (draw 1 is the MLE), each giving its own
+#' state, selectivity, stock-recruitment curve, sigR, rho and reference points. With penalised deviations (fixed
+#' effects) the draws come from `sdrep$cov.fixed`; with random-effect deviations (`rec_devs = "random"`) from the joint
+#' precision of the fixed and random effects, so that the past deviations, and the last one that the AR1 continues, are
+#' drawn too. `impl.cv` adds implementation error: lognormal multipliers with mean 1 and this CV on the catch (catch
+#' controls) or F (all other controls) of each draw and year. All scenarios use the same draws, recruitment innovations
+#' and implementation errors (common random numbers), so they differ only by their controls.
 #' @param fit a `flacc_fit` with `sdrep` (for draws; otherwise MLE only).
 #' @param fwdctrl a control data.frame or a (named) list of them, one per scenario.
 #' @param ndraws number of draws (1: MLE only).
@@ -209,7 +217,9 @@ fwd_label <- function(cc) {
 #' @param sel.years years of selectivity and fleet F shares (default the last `nsq`).
 #' @param rec.years years of the geometric mean and of rho (default all years with estimated deviations).
 #' @param shares optional fleet F shares (named by fleet) instead of the mean of `sel.years`.
-#' @param sigR recruitment SD (default the fitted value).
+#' @param sigR recruitment SD (default the fitted value of each draw).
+#' @param rho autocorrelation of the projected deviations: `NULL` (default, see Details), `"draws"` or a number.
+#' @param impl.cv CV of the implementation error on catch or F (default 0: none).
 #' @param hcr `list(btrigger = 0.5)`: Btrigger as a fraction of SSBmsy for `"HCR"` and `"Fadv"` (GFCM: Btrigger = Bpa =
 #'   0.5 Btgt).
 #' @param target `NULL` (MSY) or the SSB/SSB0 proxy of the target, e.g. 0.35 (see [flacc_eqcurves()]).
@@ -220,7 +230,8 @@ fwd_label <- function(cc) {
 #' @seealso [flacc_project()], [plot_flacc_projection()], [flacc_fwdtable()]
 #' @export
 flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recdev = c("ar1", "iid", "none"), nsq = 3,
-                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, hcr = list(btrigger = 0.5), target = NULL, seed = 123) {
+                      sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, rho = NULL, impl.cv = 0,
+                      hcr = list(btrigger = 0.5), target = NULL, seed = 123) {
   rec <- match.arg(rec); recdev <- match.arg(recdev)
   fit <- flacc_obj(fit); obj <- fit$obj; s <- fit$setup; yrs <- fit$data$years; y0 <- max(yrs)
   if (is.data.frame(fwdctrl)) fwdctrl <- list(fwdctrl)
@@ -231,40 +242,66 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
   if (any(vapply(ctrl, function(cc) !identical(cc$year, py), TRUE))) stop("all controls must cover the same years")
   sel.years <- sel.years %||% utils::tail(yrs, nsq)
   ron <- s$rec_on %||% rep(TRUE, length(yrs))
+  rho.years <- rec.years                     # rho from these years if given, else from the informative deviations
   rec.years <- rec.years %||% yrs[ron]
   # draws
   set.seed(seed)
-  pars <- list(fit$opt$par)
+  # fixed effects only, or (random-effect deviations) the joint fixed and random effects
+  re <- length(obj$env$random) > 0; joint <- re
+  full <- obj$env$last.par.best                        # with random effects, draws are full parameter vectors
+  mu <- if (re) full else fit$opt$par
+  pars <- list(mu)
   if (ndraws > 1) {
     if (is.null(fit$sdrep)) { warning("no sdreport: MLE only"); ndraws <- 1 }
     else {
-      V <- fit$sdrep$cov.fixed; L <- chol_draws(V)
-      Z <- matrix(stats::rnorm(length(fit$opt$par) * (ndraws - 1)), ndraws - 1)
-      for (i in 2:ndraws) pars[[i]] <- as.numeric(fit$opt$par + crossprod(L, Z[i - 1, ]))
+      V <- if (re) tryCatch({
+        sj <- RTMB::sdreport(obj, fit$opt$par, getJointPrecision = TRUE)
+        Q <- as.matrix(sj$jointPrecision); if (nrow(Q) != length(mu)) stop("joint precision size"); solve(Q)   # same order as last.par
+      }, error = function(e) { warning("joint precision failed (", conditionMessage(e), "): random effects at their modes",
+                                       call. = FALSE); NULL }) else fit$sdrep$cov.fixed
+      if (re && is.null(V)) { joint <- FALSE; V <- fit$sdrep$cov.fixed }
+      fx <- if (re && !joint) setdiff(seq_along(full), obj$env$random) else seq_along(mu)
+      L <- chol_draws(V)
+      Z <- matrix(stats::rnorm(length(fx) * (ndraws - 1)), ndraws - 1)
+      for (i in 2:ndraws) { pi <- mu; pi[fx] <- as.numeric(mu[fx] + crossprod(L, Z[i - 1, ])); pars[[i]] <- pi }
     }
   }
   dr <- lapply(pars, function(p) {
     r <- tryCatch(obj$report(p), error = function(e) NULL)
     if (is.null(r) || !all(is.finite(r$SSB))) return(NULL)
-    tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, obj$env$parList(p)$rdev, target), error = function(e) NULL)
+    pl <- if (re) obj$env$parList(par = p) else obj$env$parList(p)
+    tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, pl$rdev, target), error = function(e) NULL)
   })
   ok <- !vapply(dr, is.null, TRUE)
   if (!ok[1]) stop("the MLE draw failed")
   if (any(!ok)) message("flacc_fwd: ", sum(!ok), " of ", length(dr), " draws dropped (invalid state)")
   dr <- dr[ok]; nd <- length(dr)
-  # AR(1) of the estimated deviations (MLE), innovations shared by all scenarios
-  d1 <- dr[[1]]; iy <- match(rec.years, yrs)
-  dv <- d1$rdev; dv <- if (length(dv) == length(yrs)) dv[iy] else dv
-  rho <- if (recdev == "ar1" && length(dv) > 3) stats::acf(dv, lag.max = 1, plot = FALSE)$acf[2] else 0
-  sg <- sigR %||% d1$sigR
+  # autocorrelation of the deviations: rho = NULL takes the model's rho when it is estimated (each draw its own) or fixed
+  # at a non-zero value, otherwise the external estimate of the informative MLE deviations (flacc_rho(), Johnson et al.
+  # 2016); "draws" the external estimate of each draw's deviations (its uncertainty carried into the forecast); or a
+  # number. Innovations are shared by all scenarios (common random numbers).
+  d1 <- dr[[1]]
+  st0 <- fit$settings; model_rho <- isTRUE(st0$est_rho) || (st0$rho_R %||% 0) != 0
+  rho_src <- if (recdev != "ar1") "none" else if (is.numeric(rho)) "given" else if (identical(rho, "draws")) "draws" else
+    if (model_rho) "model" else "external"
+  rho_ext <- if (rho_src %in% c("external", "draws")) flacc_rho(fit, years = rho.years) else NULL
+  rho_v <- switch(rho_src, none = rep(0, nd), given = rep(rho[1], nd), model = vapply(dr, function(d) d$rho, 0),
+                  external = rep(rho_ext$rho, nd),
+                  draws = vapply(dr, function(d) { dv <- d$rdev; if (length(dv) != length(yrs)) return(rho_ext$rho)
+                    flacc_rho(fit, years = rho_ext$years, rdev = dv)$rho }, 0))
+  rho_v <- pmax(pmin(rho_v, 0.99), -0.99)
+  sg_v <- if (!is.null(sigR)) rep(sigR, nd) else vapply(dr, function(d) d$sigR, 0)
+  sg <- sg_v[1]
   eps <- matrix(stats::rnorm(nd * np), nd, np)
   last_dev <- vapply(dr, function(d) { v <- d$rdev; if (length(v) == length(yrs)) { k <- max(which(ron)); v[k] } else utils::tail(v, 1) }, 0)
   devs <- matrix(0, nd, np)
   if (recdev != "none") {
     prev <- if (recdev == "ar1") last_dev else rep(0, nd)
-    for (t in seq_len(np)) { devs[, t] <- rho * prev + sqrt(1 - rho^2) * sg * eps[, t]; prev <- devs[, t] }
+    for (t in seq_len(np)) { devs[, t] <- rho_v * prev + sqrt(1 - rho_v^2) * sg_v * eps[, t]; prev <- devs[, t] }
   }
-  bias <- if (rec == "sr" && recdev != "none") 0.5 * sg^2 else 0
+  bias_v <- if (rec == "sr" && recdev != "none") 0.5 * sg_v^2 else rep(0, nd)
+  # implementation error: lognormal multipliers (mean 1) on the catch or F of each draw and year, shared by the scenarios
+  impl <- if (impl.cv > 0) exp(impl.cv * matrix(stats::rnorm(nd * np), nd, np) - impl.cv^2 / 2) else matrix(1, nd, np)
   ages <- fit$data$biol$ages; ra <- row_ages(fit); fr <- flacc_fbar_ages(fit); ia <- ages >= fr[1] & ages <= fr[2]
   Csq_obs <- mean(utils::tail(rowSums(fit$data$C), nsq))
   # one scenario
@@ -287,14 +324,15 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
       Fsq <- mean(utils::tail(rowSums(d$Fyear), nsq))
       for (t in seq_len(np)) {
         S <- sum(N * d$wt * d$mat)
-        Rt <- (if (rec == "sr") fwd_srf(S, d) else d$gm) * exp(devs[i, t] - bias)
+        Rt <- (if (rec == "sr") fwd_srf(S, d) else d$gm) * exp(devs[i, t] - bias_v[i])
         N[d$age0] <- Rt * d$wb; S <- sum(N * d$wt * d$mat)
         if (!is.null(upto) && t == upto) { Sup[i] <- S; break }
         v <- cc$value[t]
         st0 <- fwd_step(1, N, d, ia, ra, ages)
         F <- switch(cc$quant[t], F = v, Fbar = v / st0$fbar_u, Fmsy = v * rp[["Fmsy"]], Ftgt = v * d1$rp[["Fmsy"]], Fsq = v * Fsq,
                     HCR = v * rp[["Fmsy"]] * min(1, S / (btr * rp[["SSBmsy"]])), Fadv = v * fadv * d1$rp[["Fmsy"]],
-                    Catch = fwd_solveC(v, N, d, ia, ra, ages), Csq = fwd_solveC(v * Csq_obs, N, d, ia, ra, ages))
+                    Catch = fwd_solveC(v * impl[i, t], N, d, ia, ra, ages), Csq = fwd_solveC(v * Csq_obs * impl[i, t], N, d, ia, ra, ages))
+        if (!cc$quant[t] %in% c("Catch", "Csq")) F <- F * impl[i, t]
         stp <- fwd_step(F, N, d, ia, ra, ages)
         out$SSB[i, t] <- S; out$`SSB/SSB0`[i, t] <- S / rp[["SSB0"]]; out$`SSB/SSBmsy`[i, t] <- S / rp[["SSBmsy"]]
         out$Rec[i, t] <- Rt; out$Catch[i, t] <- stp$C; out$F[i, t] <- F; out$Fbar[i, t] <- stp$Fbar
@@ -336,7 +374,9 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
                  target = target,
                  refpts = c(rpm, Fmsy_MLE = d1$rp[["Fmsy"]], SSBmsy_MLE = d1$rp[["SSBmsy"]]),
                  status = list(year = y0, `SSB/SSBmsy` = hq$`SSB/SSBmsy`[, length(yrs)], `F/Fmsy` = hq$`F/Fmsy`[, length(yrs)]),
-                 settings = list(ndraws = nd, rec = rec, recdev = recdev, rho = rho, sigR = sg, nsq = nsq, sel.years = sel.years,
+                 settings = list(ndraws = nd, rec = rec, recdev = recdev, rho = stats::median(rho_v), rho.source = rho_src,
+                                 rho.draws = if (stats::sd(rho_v) > 0) rho_v, rho.years = rho_ext$years, joint = joint,
+                                 impl.cv = impl.cv, sigR = sg, nsq = nsq, sel.years = sel.years,
                                  rec.years = rec.years, shares = d1$sh, fbar_ages = fr, Csq = Csq_obs,
                                  Fsq = mean(utils::tail(rowSums(d1$Fyear), nsq)), hcr = hcr)),
             class = "flacc_proj")

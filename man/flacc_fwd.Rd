@@ -15,6 +15,8 @@ flacc_fwd(
   rec.years = NULL,
   shares = NULL,
   sigR = NULL,
+  rho = NULL,
+  impl.cv = 0,
   hcr = list(btrigger = 0.5),
   target = NULL,
   seed = 123
@@ -39,7 +41,11 @@ flacc_fwd(
 
 \item{shares}{optional fleet F shares (named by fleet) instead of the mean of `sel.years`.}
 
-\item{sigR}{recruitment SD (default the fitted value).}
+\item{sigR}{recruitment SD (default the fitted value of each draw).}
+
+\item{rho}{autocorrelation of the projected deviations: `NULL` (default, see Details), `"draws"` or a number.}
+
+\item{impl.cv}{CV of the implementation error on catch or F (default 0: none).}
 
 \item{hcr}{`list(btrigger = 0.5)`: Btrigger as a fraction of SSBmsy for `"HCR"` and `"Fadv"` (GFCM: Btrigger = Bpa =
 0.5 Btgt).}
@@ -85,15 +91,23 @@ Btgt = target x SSB0 and Ftgt the F giving Btgt at equilibrium, for each draw; a
 
 Recruitment (`rec`): `"sr"` the fitted stock-recruitment curve (of the last regime) of the projected SSB, or
 `"geomean"` the geometric mean recruitment of `rec.years`. Deviations (`recdev`): `"ar1"` continues each draw's last
-estimated deviation with the lag-1 autocorrelation rho of the estimated deviations in `rec.years`,
-d_t+1 = rho d_t + e, e ~ N(0, sigR^2 (1 - rho^2)); `"iid"` draws N(0, sigR^2) (rho = 0); `"none"` sets deviations to
-zero. With the curve, deviations carry the model's bias correction (-0.5 sigR^2); the geometric mean is a median and
-takes none.
+estimated deviation, d_t+1 = rho d_t + e, e ~ N(0, sigR^2 (1 - rho^2)); `"iid"` draws N(0, sigR^2) (rho = 0);
+`"none"` sets deviations to zero. With the curve, deviations carry the model's bias correction (-0.5 sigR^2); the
+geometric mean is a median and takes none.
 
-Uncertainty: `ndraws` parameter draws from the multivariate normal of the fixed effects at the MLE (`sdrep$cov.fixed`;
-draw 1 is the MLE), each giving its own state, selectivity, stock-recruitment curve and reference points. All
-scenarios use the same draws and recruitment innovations (common random numbers), so they differ only by their
-controls.
+rho (`rho`): by default the model's rho where it is estimated (`settings$est_rho`, each draw its own) or fixed at a
+value other than 0 (`settings$rho_R`); otherwise the lag-1 autocorrelation of the informative MLE deviations
+([flacc_rho()]; of `rec.years` if given), the "external" estimator that Johnson et al. (2016) found nearly unbiased.
+`rho = "draws"` takes the external estimate of each draw's deviations, so that its uncertainty enters the forecast; a
+number fixes it. The value used is in `$settings$rho` (median) and `$settings$rho.draws`.
+
+Uncertainty: `ndraws` parameter draws from the multivariate normal at the MLE (draw 1 is the MLE), each giving its own
+state, selectivity, stock-recruitment curve, sigR, rho and reference points. With penalised deviations (fixed
+effects) the draws come from `sdrep$cov.fixed`; with random-effect deviations (`rec_devs = "random"`) from the joint
+precision of the fixed and random effects, so that the past deviations, and the last one that the AR1 continues, are
+drawn too. `impl.cv` adds implementation error: lognormal multipliers with mean 1 and this CV on the catch (catch
+controls) or F (all other controls) of each draw and year. All scenarios use the same draws, recruitment innovations
+and implementation errors (common random numbers), so they differ only by their controls.
 }
 \seealso{
 [flacc_project()], [plot_flacc_projection()], [flacc_fwdtable()]

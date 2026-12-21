@@ -373,7 +373,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
   list(log_R0 = if (isTRUE(settings$catch_free) || sum(data$C) <= 0) log(1000 / bpr) else log(max(rowSums(data$C)) / 0.15 / bpr),
        log_F = matrix(log(0.2), s$ny * (if (is.null(s$Cseason)) 1 else s$nse), s$nf),
        rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)), log_Fsp = rep(log(0.1), max(1, s$nsp)),
-       log_sigR = log(s$sigR), Sm = Sm, log_Finit = log(pmax(as.vector(settings$Finit %||% 0.1), 1e-12)),
+       log_sigR = log(s$sigR), atanh_rho = atanh(max(min(settings$rho_R %||% 0, 0.95), -0.95)), Sm = Sm, log_Finit = log(pmax(as.vector(settings$Finit %||% 0.1), 1e-12)),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
        logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
        log_dm = rep(log(50), length(data$gears)), sel_dev = rep(0, max(1, s$ntv)),
@@ -1102,8 +1102,9 @@ flacc_objective <- function(data, settings, s) {
     nll_r <- 0 * R0
     act <- which(s$rec_on)
     if (length(act)) {
-      e <- rdev[act]; rho <- settings$rho_R
-      if (rho == 0) nll_r <- nll_r - sum(RTMB::dnorm(e, 0, sigR, TRUE))
+      e <- rdev[act]
+      rho <- if (isTRUE(settings$est_rho)) tanh(atanh_rho) else settings$rho_R %||% 0
+      if (!isTRUE(settings$est_rho) && rho == 0) nll_r <- nll_r - sum(RTMB::dnorm(e, 0, sigR, TRUE))
       else nll_r <- nll_r - RTMB::dnorm(e[1], 0, sigR, TRUE) -
         sum(RTMB::dnorm(e[-1], rho * e[-length(e)], sigR * sqrt(1 - rho^2), TRUE))
       # soft sum-to-zero of the main deviations (SS3 do_recdev = 1): mean deviation ~ N(0, sd)
@@ -1118,6 +1119,8 @@ flacc_objective <- function(data, settings, s) {
     if (!is.null(s$area$dev)) nll_r <- nll_r - sum(RTMB::dnorm(area_dev, 0, s$area$dev$sd, TRUE))   # recruitment split deviations
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
+    if (!is.null(settings$rho.prior) && isTRUE(settings$est_rho))      # normal prior on atanh(rho)
+      nll_r <- nll_r - RTMB::dnorm(atanh_rho, atanh(settings$rho.prior[1]), settings$rho.prior[2], TRUE)
     nll_s <- 0 * R0
     if (isTRUE(settings$est_h)) {
       if (hs) nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(s$bp0, settings$hs.bounds), s$bp_logitsd, TRUE)
@@ -1220,7 +1223,8 @@ flacc_objective <- function(data, settings, s) {
     Mm_mult <- exp(log_dM); RTMB::REPORT(Mm_mult)
     kmult <- exp(log_kmult); a2 <- s$a2; RTMB::REPORT(kmult); RTMB::REPORT(k2); RTMB::REPORT(a2); RTMB::REPORT(linf2); rp_rep <- s$rp_sign * exp(log_rp); RTMB::REPORT(rp_rep)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
-    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
+    RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); rhoR <- if (isTRUE(settings$est_rho)) tanh(atanh_rho) else 0 * R0 + (settings$rho_R %||% 0); RTMB::REPORT(rhoR)
+    RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
     h_eq <- srf(0.2 * SSB0, R0, SSB0) / R0; RTMB::REPORT(h_eq)
     log_SSB <- log(SSB); log_dep <- log(SSB / SSB0_ref); log_R <- log(R); log_F <- log(Ftot)
     RTMB::ADREPORT(log_SSB); RTMB::ADREPORT(log_dep); RTMB::ADREPORT(log_R); RTMB::ADREPORT(log_F)
@@ -1304,12 +1308,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # random-effect deviations: warm start from the penalised fit (same model, sigR fixed at its start),
   # so the Laplace fit starts near the optimum of the fixed effects and the conditional modes
   if (settings$rec_devs == "random" && is.null(start)) {
-    pen <- settings; pen$rec_devs <- "penalised"; pen$est_sigR <- FALSE
+    pen <- settings; pen$rec_devs <- "penalised"; pen$est_sigR <- FALSE; pen$est_rho <- FALSE
     f0 <- tryCatch(fit_flacc(data, pen, sel_fixed = sel_fixed, sel_init = sel_init, map = map, control = control, newton = 0, se = FALSE,
                              silent = silent), error = function(e) { warning("warm start failed: ", conditionMessage(e), call. = FALSE); NULL })
     if (!is.null(f0)) {
       pl <- f0$obj$env$parList(f0$opt$par)
-      par <- utils::modifyList(par, pl[setdiff(names(pl), "log_sigR")])
+      par <- utils::modifyList(par, pl[setdiff(names(pl), c("log_sigR", "atanh_rho"))])
     }
   }
   map_user <- map; map <- map %||% list()
@@ -1318,6 +1322,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (is.null(map_user$rdev)) map$rdev <- factor(mr)        # a user map of rdev (e.g. fixed deviations) is kept
   if (s$n_init == 0) map$rdev_init <- factor(NA)
   if (!isTRUE(settings$est_sigR)) map$log_sigR <- factor(NA)
+  if (!isTRUE(settings$est_rho)) map$atanh_rho <- factor(NA)
   random <- NULL
   if (settings$rec_devs == "random") {
     random <- c(if (any(s$rec_on)) "rdev", if (s$n_init > 0) "rdev_init")
