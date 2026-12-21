@@ -261,9 +261,15 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
                                        call. = FALSE); NULL }) else fit$sdrep$cov.fixed
       if (re && is.null(V)) { joint <- FALSE; V <- fit$sdrep$cov.fixed }
       fx <- if (re && !joint) setdiff(seq_along(full), obj$env$random) else seq_along(mu)
-      L <- chol_draws(V)
-      Z <- matrix(stats::rnorm(length(fx) * (ndraws - 1)), ndraws - 1)
-      for (i in 2:ndraws) { pi <- mu; pi[fx] <- as.numeric(mu[fx] + crossprod(L, Z[i - 1, ])); pars[[i]] <- pi }
+      L <- tryCatch(chol_draws(V), error = function(e) NULL)
+      if (is.null(L)) {
+        warning("no finite covariance (Hessian): parameters at the MLE in every draw; only recruitment varies",
+                call. = FALSE)
+        pars <- rep(list(mu), ndraws)
+      } else {
+        Z <- matrix(stats::rnorm(length(fx) * (ndraws - 1)), ndraws - 1)
+        for (i in 2:ndraws) { pi <- mu; pi[fx] <- as.numeric(mu[fx] + crossprod(L, Z[i - 1, ])); pars[[i]] <- pi }
+      }
     }
   }
   dr <- lapply(pars, function(p) {
