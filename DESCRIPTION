@@ -26,9 +26,12 @@ Imports:
     stats,
     utils
 Suggests:
+    doFuture,
     FLCore,
     FLOSS,
     FLRef,
+    foreach,
+    future,
     MASS,
     testthat (>= 3.0.0),
     tmbstan,

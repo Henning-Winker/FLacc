@@ -48,7 +48,10 @@ indices, so the three packages can be set up alike.
   data year's total F. `dep_prior = c(median, sd)`: lognormal prior on SSB/SSB0 at the start of the spin-up.
   `F_prior`: F by fleet in the last spin-up year (e.g. FLicc's F by gear in the first length year; vector or
   `list(F =, sd = 0.3)`): lognormal prior on the total and the fleet shares of the spin-up F. `TRUE` takes the defaults.
-* `Finit_est` (TRUE): FALSE fixes the initial F at `Finit` (e.g. FLicc's F by gear).
+* `Finit_est` (TRUE): FALSE fixes the initial F at `Finit` (e.g. FLicc's F by gear); a logical vector (one per
+  season and fleet of a `Finit` matrix) estimates only some (SS3 phase > 0). `Finit_bounds` (c(1e-6, 3)): bounds
+  of the initial F. `Finit_phase` (TRUE): when the initial F is estimated, fit first with it fixed at its start
+  values, then free it from that fit (as SS3's phases).
 * `init = "eqcatch"`, `catch_free`, `dep_prior`, `preset = "ssdl"`: SS-DL-style set-ups (Cope's data-limited
   Stock Synthesis tool): initial F by fleet only where the equilibrium catch `data$C_eq` > 0; length-only fits
   without catch (F by fleet and year, R0 fixed, relative results); a lognormal prior on SSB/SSB0 in one year

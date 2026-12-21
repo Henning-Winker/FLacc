@@ -77,26 +77,31 @@ flacc_fit_fast <- function(args, fast = FALSE, gtol = 0.1) {
 #' @param ... passed to [fit_flacc()] (default: the arguments of the full fit), e.g. `newton = 0` for faster refits.
 #' @param se compute standard errors for the peels (not needed for Mohn's rho or hindcasts; the full fit keeps its own).
 #' @param cores refit the peels in parallel on this many cores (forked processes; not on Windows).
+#' @param parallel refit in parallel with `foreach` and `%dofuture%` (packages future, doFuture, foreach) under the
+#'   current `future::plan()`, e.g. `future::plan(future::multisession, workers = 4)`; works on every OS. Overrides `cores`.
 #' @param fast faster refits: the quasi-Newton search stops at relative tolerance 1e-4 and 2 Newton steps finish it;
 #'   if the largest gradient is still above 0.1, the normal settings finish from there (same optimum).
 #' @param freeze_growth fix growth at the full fit's estimates in the peels ([flacc_freeze_growth()]; default with `fast`).
 #' @return a list of `flacc_fit` (class `flacc_retro`), named by the peel's last data year; each has
 #'   `peel_years`.
 #' @export
-flacc_retro <- function(fit, peels = 0:5, ..., se = FALSE, cores = 1, fast = FALSE, freeze_growth = fast) {
+flacc_retro <- function(fit, peels = 0:5, ..., se = FALSE, cores = 1, parallel = FALSE, fast = FALSE, freeze_growth = fast) {
   yrs <- fit$data$years; ey <- max(yrs)
   fp <- if (isTRUE(freeze_growth)) flacc_freeze_growth(fit) else fit     # model for the peels
   start <- fp$par %||% fp$obj$env$parList(fp$opt$par)
-  out <- flacc_lapply(peels, cores, function(p) {
-    if (p == 0) { fit$peel_years <- NULL; return(fit) }
+  obs <- fit$data
+  out <- flacc_lapply(peels, cores, parallel = parallel, FUN = function(p) {
+    if (p == 0) return(NULL)                         # the fit itself, added below (keeps its RTMB object)
     T <- ey - p; py <- yrs[yrs > T]
     st <- fp$settings; ry <- st$rec_years %||% c(yrs[2], ey); st$rec_years <- c(ry[1], min(ry[2], T))
+    st$Finit_phase <- FALSE                          # peels start from the full fit: no first phase for the initial F
     a <- utils::modifyList(fp$args[c("sel_fixed", "sel_init", "map", "control", "newton")], list(...))
     f <- tryCatch(flacc_fit_fast(c(list(data = flacc_drop_obs(fp$data, py), settings = st, start = start, se = se), a), fast),
                   error = function(e) { warning("peel ", p, ": ", conditionMessage(e)); NULL })
-    if (!is.null(f)) { f$peel_years <- py; f$data_obs <- fit$data }  # full data: observed values of the peeled years
+    if (!is.null(f)) { f$peel_years <- py; f$data_obs <- obs }  # full data: observed values of the peeled years
     f
   })
+  if (any(peels == 0)) { f0 <- fit; f0$peel_years <- NULL; out[[which(peels == 0)]] <- f0 }
   names(out) <- ey - peels
   structure(out, class = c("flacc_retro", "list"))
 }
@@ -111,13 +116,15 @@ flacc_retro <- function(fit, peels = 0:5, ..., se = FALSE, cores = 1, fast = FAL
 #' @param seed random seed.
 #' @param ... passed to [fit_flacc()], e.g. `newton = 0`.
 #' @param cores refit in parallel on this many cores (forked processes; not on Windows).
+#' @param parallel refit in parallel with `foreach` and `%dofuture%` (packages future, doFuture, foreach) under the
+#'   current `future::plan()`, e.g. `future::plan(future::multisession, workers = 4)`; works on every OS. Overrides `cores`.
 #' @param fast faster refits (relative tolerance 1e-4 and 2 Newton steps, finished normally if not converged), as in [flacc_retro()].
 #' @param min_gain a run whose objective is lower than the fit's by more than this is reported, and its estimates kept.
 #' @return data frame by run: objective, max gradient, convergence, SSB/SSB0 in the last year,
 #'   and the difference in objective to the original fit. If a run found a lower objective (by more than `min_gain`),
 #'   attribute `"best"` holds its estimates, to refit from with `update_flacc(fit, start = attr(jt, "best"))`.
 #' @export
-flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, fast = FALSE, min_gain = 0.01) {
+flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, parallel = FALSE, fast = FALSE, min_gain = 0.01) {
   set.seed(seed); ny <- length(fit$data$years); pf <- fit$opt$par
   a <- utils::modifyList(fit$args[c("sel_fixed", "sel_init", "map", "control", "newton")], list(...))
   starts <- lapply(seq_len(n), function(i) {
@@ -129,7 +136,7 @@ flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, fast =
     }  # jitter the estimated parameters only
     st
   })
-  rr <- flacc_lapply(seq_len(n), cores, function(i) {
+  rr <- flacc_lapply(seq_len(n), cores, parallel = parallel, FUN = function(i) {
     f <- tryCatch(flacc_fit_fast(c(list(data = fit$data, settings = fit$settings, start = starts[[i]], se = FALSE), a), fast), error = function(e) NULL)
     if (is.null(f)) return(list(tab = data.frame(run = i, nll = NA, maxgrad = NA, conv = NA, dep = NA, dnll = NA), par = NULL))
     list(tab = data.frame(run = i, nll = f$opt$objective, maxgrad = f$maxgrad_free %||% f$maxgrad, conv = f$opt$convergence,
@@ -156,16 +163,18 @@ flacc_jitter <- function(fit, n = 10, sd = 0.1, seed = 1, ..., cores = 1, fast =
 #' @param values values (R0 on the natural scale).
 #' @param ... passed to [fit_flacc()], e.g. `newton = 0`.
 #' @param cores refit in parallel on this many cores (forked processes; not on Windows).
+#' @param parallel refit in parallel with `foreach` and `%dofuture%` (packages future, doFuture, foreach) under the
+#'   current `future::plan()`, e.g. `future::plan(future::multisession, workers = 4)`; works on every OS. Overrides `cores`.
 #' @param fast faster refits (relative tolerance 1e-4 and 2 Newton steps, finished normally if not converged), as in [flacc_retro()].
 #' @param chain run the values outward from the estimate in two chains, each starting from its neighbour's fit
 #'   (continuation: fewer iterations, and fits far from the estimate converge); at most 2 cores are used.
 #' @return data frame by value with `nll`, the components and SSB/SSB0 in the last year.
 #' @export
-flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values, ..., cores = 1, fast = FALSE, chain = TRUE) {
+flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values, ..., cores = 1, parallel = FALSE, fast = FALSE, chain = TRUE) {
   what <- match.arg(what); ny <- length(fit$data$years); p0 <- fit$par %||% fit$obj$env$parList(fit$opt$par)
   a <- utils::modifyList(fit$args[c("sel_fixed", "sel_init", "control", "newton")], list(...))
   one <- function(v, p0) {
-    st <- fit$settings; dat <- fit$data; start <- p0; map <- fit$args$map %||% list()
+    st <- fit$settings; dat <- fit$data; start <- p0; map <- fit$args$map %||% list(); st$Finit_phase <- FALSE
     if (what == "R0") { start$log_R0 <- log(v); map$log_R0 <- factor(NA) }
     if (what == "h") { st$est_h <- FALSE; dat$biol$h <- v }
     if (what == "bp") { st$est_h <- FALSE; st$hs.prior <- c(v, NA) }
@@ -180,16 +189,27 @@ flacc_profile <- function(fit, what = c("R0", "h", "bp", "sigR"), values, ..., c
     # two chains outward from the estimate; each value starts from its neighbour's fit (continuation)
     est <- switch(what, R0 = fit$report$R0, h = fit$report$h, bp = fit$report$bp, sigR = fit$report$sigR %||% fit$settings$sigR)
     lo <- sort(values[values <= est], decreasing = TRUE); hi <- sort(values[values > est])
-    res <- flacc_lapply(Filter(length, list(lo, hi)), min(cores, 2), function(vv) {
+    res <- flacc_lapply(Filter(length, list(lo, hi)), min(cores, 2), parallel = parallel, FUN = function(vv) {
       p <- p0; rows <- list(); for (v in vv) { o <- one(v, p); rows[[length(rows) + 1]] <- o$row; p <- o$par }; do.call(rbind, rows) })
-  } else res <- flacc_lapply(values, cores, function(v) one(v, p0)$row)
+  } else res <- flacc_lapply(values, cores, parallel = parallel, FUN = function(v) one(v, p0)$row)
   d <- do.call(rbind, res); d <- d[order(d$value), ]; rownames(d) <- NULL
   for (k in c("nll", "catch", "lengths", "alk", "ages", "index", "recruitment", "priors")) d[[paste0("d_", k)]] <- d[[k]] - min(d[[k]])
   d
 }
 
-# lapply, or forked parallel::mclapply with cores > 1 (not on Windows) (internal)
-flacc_lapply <- function(X, cores, FUN) {
+# lapply over X (internal): with parallel = TRUE, foreach %dofuture% under the user's future::plan() (any OS); otherwise
+# forked parallel::mclapply with cores > 1 (not on Windows), or sequential
+flacc_lapply <- function(X, cores, FUN, parallel = FALSE) {
+  if (isTRUE(parallel)) {
+    flacc_need_future()
+    `%dofuture%` <- doFuture::`%dofuture%`
+    return(foreach::foreach(x = X, .options.future = list(seed = TRUE)) %dofuture% FUN(x))
+  }
   if (cores > 1 && .Platform$OS.type != "windows")
     parallel::mclapply(X, FUN, mc.cores = cores, mc.preschedule = FALSE) else lapply(X, FUN)
+}
+
+flacc_need_future <- function() {
+  miss <- c("future", "doFuture", "foreach")[!vapply(c("future", "doFuture", "foreach"), requireNamespace, TRUE, quietly = TRUE)]
+  if (length(miss)) stop("parallel = TRUE needs the packages ", paste(miss, collapse = ", "), call. = FALSE)
 }
