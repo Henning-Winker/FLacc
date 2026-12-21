@@ -17,9 +17,12 @@
 #' @return the fit with `obj` restored.
 #' @export
 flacc_obj <- function(fit) {
-  if (!is.null(fit$obj) && !is.null(tryCatch(fit$obj$report(fit$opt$par), error = function(e) NULL))) return(fit)
+  RTMB::TapeConfig(atomic = "enable")   # as fit_flacc(): a saved or cached object retapes with FLacc's tape settings
+  ok <- function(o) !is.null(tryCatch({ o$fn(fit$opt$par); o$report(fit$opt$par) }, error = function(e) NULL))
+  if (!is.null(fit$obj) && ok(fit$obj)) return(fit)
   st <- fit$settings
   if (is.null(st$F_method)) st$F_method <- "parameter"          # fits made before F_method existed
+  st$Finit_phase <- FALSE                                          # rebuilt at the fit's estimates: no first phase
   g <- suppressWarnings(suppressMessages(fit_flacc(fit$data, st, start = fit$par %||% fit$obj$env$parList(fit$opt$par),
               map = fit$args$map, sel_fixed = fit$args$sel_fixed, control = list(iter.max = 1, eval.max = 2), newton = 0, se = FALSE)))
   if (length(g$obj$par) != length(fit$opt$par)) stop("rebuilt objective has ", length(g$obj$par), " parameters, the fit ", length(fit$opt$par))
@@ -30,6 +33,15 @@ flacc_obj <- function(fit) {
 # ---------------------------------------------------------------------------------------------------------------------
 # state, biology, selectivity and reference points of one parameter draw
 # ---------------------------------------------------------------------------------------------------------------------
+
+# one parameter draw: model report, then fwd_draw() (internal)
+fwd_one_draw <- function(p, fit, re, sel.years, rec.years, shares, target) {
+  obj <- fit$obj
+  r <- tryCatch(obj$report(p), error = function(e) NULL)
+  if (is.null(r) || !all(is.finite(r$SSB))) return(NULL)
+  pl <- if (re) obj$env$parList(par = p) else obj$env$parList(p)
+  tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, pl$rdev, target), error = function(e) NULL)
+}
 
 # per-recruit equilibrium for combined selectivity vz (per unit of summed apical F)
 fwd_eq <- function(F, d) {
@@ -224,6 +236,9 @@ fwd_label <- function(cc) {
 #'   0.5 Btgt).
 #' @param target `NULL` (MSY) or the SSB/SSB0 proxy of the target, e.g. 0.35 (see [flacc_eqcurves()]).
 #' @param seed random seed.
+#' @param parallel compute the draws (state, biology and reference points of each, the costly step) in parallel with
+#'   `foreach` and `%dofuture%` (packages future, doFuture, foreach) under the current `future::plan()`, e.g.
+#'   `future::plan(future::multisession, workers = 4)`; works on every OS and gives the same results as sequential.
 #' @return object of class `flacc_proj`: `ts` (scenario, year, quant, est, lci, uci, p.above), `iter` (draw x year
 #'   matrices by scenario), `hist` (the assessment years with intervals from the same draws), `scenarios`, `status`,
 #'   `refpts` (draw medians), `ctrl` and settings.
@@ -231,7 +246,7 @@ fwd_label <- function(cc) {
 #' @export
 flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recdev = c("ar1", "iid", "none"), nsq = 3,
                       sel.years = NULL, rec.years = NULL, shares = NULL, sigR = NULL, rho = NULL, impl.cv = 0,
-                      hcr = list(btrigger = 0.5), target = NULL, seed = 123) {
+                      hcr = list(btrigger = 0.5), target = NULL, seed = 123, parallel = FALSE) {
   rec <- match.arg(rec); recdev <- match.arg(recdev)
   fit <- flacc_obj(fit); obj <- fit$obj; s <- fit$setup; yrs <- fit$data$years; y0 <- max(yrs)
   if (is.data.frame(fwdctrl)) fwdctrl <- list(fwdctrl)
@@ -272,12 +287,25 @@ flacc_fwd <- function(fit, fwdctrl, ndraws = 500, rec = c("sr", "geomean"), recd
       }
     }
   }
-  dr <- lapply(pars, function(p) {
-    r <- tryCatch(obj$report(p), error = function(e) NULL)
-    if (is.null(r) || !all(is.finite(r$SSB))) return(NULL)
-    pl <- if (re) obj$env$parList(par = p) else obj$env$parList(p)
-    tryCatch(fwd_draw(fit, r, sel.years, rec.years, shares, pl$rdev, target), error = function(e) NULL)
-  })
+  # state, biology and reference points of each draw: the costly step, in parallel chunks with parallel = TRUE (each
+  # worker rebuilds the RTMB object once; the draws are made above, so the results equal the sequential ones)
+  dr <- if (isTRUE(parallel) && length(pars) > 1) {
+    flacc_need_future()
+    `%dofuture%` <- doFuture::`%dofuture%`
+    lean <- fit; lean$obj <- NULL
+    nw <- max(1, min(length(pars), future::nbrOfWorkers()))
+    chunks <- split(seq_along(pars), cut(seq_along(pars), nw, labels = FALSE))
+    rs <- get(".Random.seed", envir = globalenv())       # the draws use no random numbers: keep the main stream as
+    on.exit(assign(".Random.seed", rs, envir = globalenv()), add = TRUE)   # sequential (same recruitment, same results)
+    res <- foreach::foreach(ii = chunks, .options.future = list(seed = TRUE, packages = "FLacc")) %dofuture% {
+      g <- flacc_obj(lean)
+      lapply(pars[ii], fwd_one_draw, fit = g, re = re, sel.years = sel.years, rec.years = rec.years, shares = shares,
+             target = target)
+    }
+    assign(".Random.seed", rs, envir = globalenv())
+    unlist(res, recursive = FALSE)
+  } else lapply(pars, fwd_one_draw, fit = fit, re = re, sel.years = sel.years, rec.years = rec.years, shares = shares,
+                target = target)
   ok <- !vapply(dr, is.null, TRUE)
   if (!ok[1]) stop("the MLE draw failed")
   if (any(!ok)) message("flacc_fwd: ", sum(!ok), " of ", length(dr), " draws dropped (invalid state)")
