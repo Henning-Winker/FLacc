@@ -1262,6 +1262,15 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
+  # initial F estimated: a quick first fit with the initial F held at its start values (no SEs), then the full fit with
+  # it free from there (as SS3 phases; freed from its start values it can run to a crashed initial state)
+  if (identical(settings$init, "F") && !isFALSE(settings$Finit_est) && !isFALSE(settings$Finit_phase) &&
+      !build_only && is.null(pars)) {
+    s1 <- settings; s1$Finit_est <- FALSE; s1$Finit_phase <- FALSE
+    ph1 <- tryCatch(fit_flacc(data, s1, sel_fixed = sel_fixed, sel_init = sel_init, start = start, map = map, control = control,
+                              newton = 0, se = FALSE, silent = silent, fleets = fleets), error = function(e) NULL)
+    if (!is.null(ph1)) start <- ph1$obj$env$parList(ph1$opt$par)
+  }
   settings0 <- settings; sel_fixed0 <- sel_fixed; sel_init0 <- sel_init   # as given, for update_flacc()
   if (!is.null(fleets)) {                           # fleet table (fleet_set()): into settings, selectivity forms into data
     ft <- flacc_fleets_apply(fleets, data, settings); data <- ft$data; settings <- ft$settings
@@ -1354,6 +1363,10 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (is.null(s$ret$ndev) || s$ret$ndev == 0) map$ret_dev <- factor(NA)
   if (length(par$log_Finit) > 1) { mFi <- seq_along(par$log_Finit); mFi[as.vector(settings$Finit) <= 0] <- NA; map$log_Finit <- factor(mFi) }
   if (isFALSE(settings$Finit_est)) map$log_Finit <- factor(rep(NA, length(par$log_Finit)))   # initial F fixed at settings$Finit
+  if (is.logical(settings$Finit_est) && length(settings$Finit_est) == length(par$log_Finit) && length(par$log_Finit) > 1) {
+    mFi <- seq_along(par$log_Finit); mFi[!settings$Finit_est | as.vector(settings$Finit) <= 0] <- NA   # by season and fleet
+    map$log_Finit <- factor(mFi)
+  }
   map$ret_par <- if (is.null(s$ret$f)) factor(NA) else { m <- seq_along(par$ret_par); m[!as.vector(s$ret$est)] <- NA; factor(m) }
   if (!s$off$n) map$sel_off <- factor(NA) else if (is.null(map_user$sel_off)) {
     fx <- unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$fixed %||% rep(FALSE, 5)))
@@ -1442,6 +1455,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     for (q in seq_along(sbx$lo)) { fi <- free[q]; if (!is.na(fi)) { lo[iS[fi]] <- sbx$lo[q]; hi[iS[fi]] <- sbx$hi[q] } }
   }
 
+  # initial F: bounded (SS3's InitF bounds when converted; default 1e-6 to 3)
+  lo[pn == "log_Finit"] <- log(settings$Finit_bounds[1] %||% 1e-6); hi[pn == "log_Finit"] <- log(settings$Finit_bounds[2] %||% 3)
   for (pb in settings$par_bounds) {                  # bounds from the parameter table (internal scale)
     mk <- if (is.null(map[[pb$internal]])) seq_along(par[[pb$internal]]) else as.integer(map[[pb$internal]])
     ii <- which(pn == pb$internal)

@@ -11,6 +11,7 @@ flacc_jitter(
   seed = 1,
   ...,
   cores = 1,
+  parallel = FALSE,
   fast = FALSE,
   min_gain = 0.01
 )
@@ -27,6 +28,9 @@ flacc_jitter(
 \item{...}{passed to [fit_flacc()], e.g. `newton = 0`.}
 
 \item{cores}{refit in parallel on this many cores (forked processes; not on Windows).}
+
+\item{parallel}{refit in parallel with `foreach` and `%dofuture%` (packages future, doFuture, foreach) under the
+current `future::plan()`, e.g. `future::plan(future::multisession, workers = 4)`; works on every OS. Overrides `cores`.}
 
 \item{fast}{faster refits (relative tolerance 1e-4 and 2 Newton steps, finished normally if not converged), as in [flacc_retro()].}
 

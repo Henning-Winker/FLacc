@@ -34,7 +34,10 @@
 #'   data year's total F. `dep_prior = c(median, sd)`: lognormal prior on SSB/SSB0 at the start of the spin-up.
 #'   `F_prior`: F by fleet in the last spin-up year (e.g. FLicc's F by gear in the first length year; vector or
 #'   `list(F =, sd = 0.3)`): lognormal prior on the total and the fleet shares of the spin-up F. `TRUE` takes the defaults.
-#' * `Finit_est` (TRUE): FALSE fixes the initial F at `Finit` (e.g. FLicc's F by gear).
+#' * `Finit_est` (TRUE): FALSE fixes the initial F at `Finit` (e.g. FLicc's F by gear); a logical vector (one per
+#'   season and fleet of a `Finit` matrix) estimates only some (SS3 phase > 0). `Finit_bounds` (c(1e-6, 3)): bounds
+#'   of the initial F. `Finit_phase` (TRUE): when the initial F is estimated, fit first with it fixed at its start
+#'   values, then free it from that fit (as SS3's phases).
 #' * `init = "eqcatch"`, `catch_free`, `dep_prior`, `preset = "ssdl"`: SS-DL-style set-ups (Cope's data-limited
 #'   Stock Synthesis tool): initial F by fleet only where the equilibrium catch `data$C_eq` > 0; length-only fits
 #'   without catch (F by fleet and year, R0 fixed, relative results); a lognormal prior on SSB/SSB0 in one year
@@ -320,7 +323,7 @@ flacc_settings <- function(...) {
             est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
-            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, q_group = NULL, var_group = NULL, par_bounds = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
+            catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, Finit_bounds = NULL, Finit_phase = TRUE, q_group = NULL, var_group = NULL, par_bounds = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, est_rho = FALSE, rho.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,

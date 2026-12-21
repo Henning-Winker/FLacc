@@ -19,7 +19,8 @@ flacc_fwd(
   impl.cv = 0,
   hcr = list(btrigger = 0.5),
   target = NULL,
-  seed = 123
+  seed = 123,
+  parallel = FALSE
 )
 }
 \arguments{
@@ -53,6 +54,10 @@ flacc_fwd(
 \item{target}{`NULL` (MSY) or the SSB/SSB0 proxy of the target, e.g. 0.35 (see [flacc_eqcurves()]).}
 
 \item{seed}{random seed.}
+
+\item{parallel}{compute the draws (state, biology and reference points of each, the costly step) in parallel with
+`foreach` and `%dofuture%` (packages future, doFuture, foreach) under the current `future::plan()`, e.g.
+`future::plan(future::multisession, workers = 4)`; works on every OS and gives the same results as sequential.}
 }
 \value{
 object of class `flacc_proj`: `ts` (scenario, year, quant, est, lci, uci, p.above), `iter` (draw x year

@@ -10,6 +10,7 @@ flacc_retro(
   ...,
   se = FALSE,
   cores = 1,
+  parallel = FALSE,
   fast = FALSE,
   freeze_growth = fast
 )
@@ -24,6 +25,9 @@ flacc_retro(
 \item{se}{compute standard errors for the peels (not needed for Mohn's rho or hindcasts; the full fit keeps its own).}
 
 \item{cores}{refit the peels in parallel on this many cores (forked processes; not on Windows).}
+
+\item{parallel}{refit in parallel with `foreach` and `%dofuture%` (packages future, doFuture, foreach) under the
+current `future::plan()`, e.g. `future::plan(future::multisession, workers = 4)`; works on every OS. Overrides `cores`.}
 
 \item{fast}{faster refits: the quasi-Newton search stops at relative tolerance 1e-4 and 2 Newton steps finish it;
 if the largest gradient is still above 0.1, the normal settings finish from there (same optimum).}
