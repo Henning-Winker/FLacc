@@ -17,7 +17,9 @@
 #' @return the fit with `obj` restored.
 #' @export
 flacc_obj <- function(fit) {
-  if (!is.null(fit$obj) && !is.null(tryCatch(fit$obj$report(fit$opt$par), error = function(e) NULL))) return(fit)
+  RTMB::TapeConfig(atomic = "enable")   # as fit_flacc(): a saved or cached object retapes with FLacc's tape settings
+  ok <- function(o) !is.null(tryCatch({ o$fn(fit$opt$par); o$report(fit$opt$par) }, error = function(e) NULL))
+  if (!is.null(fit$obj) && ok(fit$obj)) return(fit)
   st <- fit$settings
   if (is.null(st$F_method)) st$F_method <- "parameter"          # fits made before F_method existed
   st$Finit_phase <- FALSE                                          # rebuilt at the fit's estimates: no first phase
