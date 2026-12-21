@@ -586,9 +586,27 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   }
   ci <- rep$timeseries; init_c <- any(ct$Yr == years[1] & ct$cb > 0) && ci$SpawnBio[ci$Era == "INIT"][1] < 0.999 * ci$SpawnBio[ci$Era == "VIRG"][1]
   fi <- grep("^InitF_", p$Label)
+  st$rec_first <- "sr"       # SS3: the first year's recruits from the stock-recruitment curve at the initial SSB
+  Ceq <- NULL
   if (length(fi) && isTRUE(init_c)) {
-    st$init <- "F"; st$Finit <- sum(p$Value[fi]) / rep$nseasons
-    note("SS3 initial F (", paste(round(p$Value[fi], 3), collapse = ", "), "): FLacc initial F fixed at their sum over fleets (mean over seasons), ", round(st$Finit, 3))
+    # SS3's initial equilibrium: F by season and fleet (InitF_seas_<s>_flt_<f>), estimated where SS3 estimates it
+    # (phase > 0) and fitted to SS3's equilibrium catch (the catch of the year before the first year)
+    pf <- p[fi, ]
+    fs <- as.integer(sub("^InitF_seas_([0-9]+)_flt_([0-9]+).*", "\\1", pf$Label))
+    ff <- as.integer(sub("^InitF_seas_([0-9]+)_flt_([0-9]+).*", "\\2", pf$Label))
+    Fm <- matrix(0, nse, length(fish)); Em <- matrix(FALSE, nse, length(fish))
+    for (i in seq_len(nrow(pf))) { k <- match(ff[i], fish); q <- if (nse > 1) fs[i] else 1
+      if (!is.na(k)) { Fm[q, k] <- Fm[q, k] + pf$Value[i]; Em[q, k] <- Em[q, k] || (!is.na(pf$Phase[i]) && pf$Phase[i] > 0) } }
+    ce <- rep$catch; ce <- ce[ce$Yr == years[1] - 1 & ce$Fleet %in% fish, ]
+    Ceq <- matrix(0, nse, length(fish))
+    for (i in seq_len(nrow(ce))) { k <- match(ce$Fleet[i], fish); q <- if (nse > 1) ce$Seas[i] else 1
+      if (Em[q, k]) Ceq[q, k] <- Ceq[q, k] + (if (cu[ce$Fleet[i]] == 2) ce$ret_bio[i] else ce$Obs[i]) }
+    # estimated where SS3 estimates them (fit_flacc() first fits with them fixed at SS3's values, then frees them)
+    st$init <- "F"; st$Finit <- Fm; st$Finit_est <- as.vector(Em)
+    st$Finit_bounds <- c(max(min(pf$Min, na.rm = TRUE), 1e-6), max(pf$Max, na.rm = TRUE))   # SS3's bounds
+    if (any(Ceq > 0)) st$catch_eq_sd <- stats::median(ce$se[ce$se > 0]) %||% 0.2
+    note("SS3 initial F by fleet (", paste(paste0(fnames[fish][col(Fm)[Fm > 0]], " ", round(Fm[Fm > 0], 3)), collapse = ", "),
+         "): estimated for ", paste(fnames[fish][col(Em)[Em]], collapse = ", "), " (fitted to SS3's equilibrium catch), the others fixed")
   }
   # SS3 results for comparison
   ts <- rep$timeseries; tt <- ts[ts$Era == "TIME" & ts$Yr %in% years, ]
@@ -600,6 +618,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
                      index.sel = index.sel, index.units = index.units, index.time = index.time,
                      years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
                      age_bins = if (!is.null(alk) || !is.null(caa)) agebin else NULL, wtatage = wtatage)
+  if (!is.null(Ceq) && any(Ceq > 0)) data$C_eq <- Ceq
   # SS3's discard amounts (biomass) of the retention fleets, fitted with SS3's normal likelihood (SD = Std_use)
   if (length(st$retention) && is.data.frame(rep$discard) && nrow(rep$discard)) {
     dsc <- rep$discard; dsc <- dsc[dsc$Yr %in% years & fnames[dsc$Fleet] %in% names(st$retention) & (dsc$Use %||% 1) > 0, ]
