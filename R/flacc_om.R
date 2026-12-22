@@ -34,7 +34,7 @@ flacc2flr <- function(fit, nsim = 1, seed = 1) {
     f <- fit; f$report <- r; f$opt$par <- x
     f$prbrp <- tryCatch(flacc_prbrp(f), error = function(e) NULL)
     f$refpts <- tryCatch(flacc_refpts(f), error = function(e) NULL)
-    list(flr = flacc_flr(f), report = r, refpts = f$refpts, par = obj$env$parList(x))
+    list(flr = flacc_flr_basic(f), report = r, refpts = f$refpts, par = obj$env$parList(x))
   }
   sims <- lapply(pars, one)
   obj$fn(fit$opt$par); obj$env$last.par.best <- best

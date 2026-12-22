@@ -219,3 +219,41 @@ flacc_alk <- function(fit) {
     }))
   }))
 }
+
+#' All FLR objects of a fit
+#'
+#' One call for the FLR objects of a fit, as a list: the stock ([flacc2FLStockR()]) and the extractors [flacc_fa()],
+#' [flacc_vb()], [flacc_index()], [flacc_q()], [flacc_len()], [flacc_age()] and [flacc_alk()]. Use those functions for
+#' their options (fleet groups, numbers instead of proportions, selected gears); this function uses their defaults.
+#' Elements that do not apply to the fit are left out (`fa` in seasonal models, `indices` and `q` without indices,
+#' `age` without age compositions, `alk` without age-length keys).
+#' @param fit a `flacc_fit`.
+#' @param what elements to return, any of `"stock"`, `"fa"`, `"vb"`, `"indices"`, `"q"`, `"len"`, `"age"`, `"alk"`
+#'   (default all).
+#' @param nsim iterations of the stock (1: the MLE; more: parameter draws, see [flacc2FLStockR()]).
+#' @return a named list: `stock` (FLStockR), `fa` and `vb` (FLQuants by fleet), `indices` (list of FLIndices `exp`
+#'   and `obs`), `q` (FLPar), `len` and `age` (lists of FLQuants `exp` and `obs`), `alk` (data frame).
+#' @examples
+#' \dontrun{
+#' flr <- flacc_flr(fit)
+#' flr$indices$exp; flr$len$obs; flr$q
+#' flacc_flr(fit, what = c("stock", "vb"), nsim = 200)
+#' }
+#' @export
+flacc_flr <- function(fit, what = c("stock", "fa", "vb", "indices", "q", "len", "age", "alk"), nsim = 1) {
+  what <- match.arg(what, several.ok = TRUE)
+  if (!requireNamespace("FLCore", quietly = TRUE)) stop("flacc_flr() needs FLCore")
+  s <- fit$setup; d <- fit$data
+  if (any(c("vb", "len", "age", "alk") %in% what)) fit$report <- flacc_full_report(fit)   # the model report once
+  out <- list()
+  if ("stock" %in% what) out$stock <- flacc2FLStockR(fit, nsim = nsim)
+  if ("fa" %in% what && (s$nse %||% 1) == 1) out$fa <- flacc_fa(fit)
+  if ("vb" %in% what) out$vb <- flacc_vb(fit)
+  if ("indices" %in% what && s$ni > 0) out$indices <- list(exp = flacc_index(fit, "exp"), obs = flacc_index(fit, "obs"))
+  if ("q" %in% what && s$ni > 0) out$q <- flacc_q(fit)
+  if ("len" %in% what && any(vapply(d$comps, function(cp) sum(cp$obs) > 0, TRUE)))
+    out$len <- list(exp = flacc_len(fit, "exp"), obs = flacc_len(fit, "obs"))
+  if ("age" %in% what && length(d$caas)) out$age <- list(exp = flacc_age(fit, "exp"), obs = flacc_age(fit, "obs"))
+  if ("alk" %in% what && length(s$alk)) out$alk <- flacc_alk(fit)
+  out
+}

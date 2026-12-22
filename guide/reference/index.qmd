@@ -8,14 +8,16 @@ title: "Reference"
 | Model specification | `flacc_settings()`, `flacc_spec()`, `flacc_fleets()` / `fleet_set()`, `flacc_pars()` / `par_set()`, `tv_rw()`, `pr_lnorm()`, `pr_norm()`, `pr_symbeta()`, `sel_functions()` |
 | Fitting | `fit_flacc()`, `update_flacc()`, `tune_flacc()` (Francis weighting), `flacc_nuts()` |
 | Diagnostics | `plot_index_flacc()`, `plot_len_flacc()`, `plot_mlen_flacc()`, `plot_resid_flacc()`, `plot_runs_flacc()`, `flacc_retro()`, `flacc_jitter()`, `flacc_profile()`, `flacc_gradient()`, `flacc_check()` |
-| Results | `plot(fit)`, `flacc_status()`, `plot_trj_flacc()`, `plot_sel_flacc()`, `plot_kobe_flacc()`, `flacc_refpts()`, `flacc_flr()`, `flacc2ss3rep()` (for ss3diags2) |
+| Results | `plot(fit)`, `flacc_status()`, `plot_trj_flacc()`, `plot_sel_flacc()`, `plot_kobe_flacc()`, `flacc_refpts()`, `flacc2ss3rep()` (for ss3diags2) |
 | Projections | `flacc_fwd()`, `flacc_project()`, `flacc_fwdtable()`, `plot_flacc_projection()`, `flacc_kobematrix()`, `flacc_rho()` |
-| FLR objects | `flacc2FLStockR()`, `flacc_fa()`, `flacc_vb()`, `flacc_index()`, `flacc_q()`, `flacc_len()`, `flacc_age()`, `flacc_alk()`, `flacc_obs_flr()` |
+| FLR objects | `flacc_flr()` (all as a list), `flacc2FLStockR()`, `flacc_fa()`, `flacc_vb()`, `flacc_index()`, `flacc_q()`, `flacc_len()`, `flacc_age()`, `flacc_alk()`, `flacc_obs_flr()` |
 
 ## From plots to FLR objects
 
 Each plot below has an extractor that returns the same values as FLR objects (FLCore), for further analysis,
 operating models or ss3diags2-style plots. Fleets are named elements of the `FLQuants` and `FLIndices`.
+`flacc_flr(fit)` returns all of them as one list (`stock`, `fa`, `vb`, `indices$exp`/`$obs`, `q`, `len$exp`/`$obs`,
+`age$exp`/`$obs`, `alk`); `what = ` selects elements.
 
 | Plot | Function | Returns |
 |---|---|---|
@@ -32,6 +34,8 @@ operating models or ss3diags2-style plots. Fleets are named elements of the `FLQ
 ```{r}
 #| eval: false
 library(FLCore)
+flr <- flacc_flr(fit)                    # everything, as a list
+flr <- flacc_flr(fit, what = c("stock", "indices"), nsim = 200)
 vb <- flacc_vb(fit)                      # FLQuants
 ie <- flacc_index(fit, "exp")            # FLIndices
 io <- flacc_index(fit, "obs")

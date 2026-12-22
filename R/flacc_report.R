@@ -56,15 +56,10 @@ flacc_prbrp <- function(fit, nyears = 3, Fseq = seq(0, 3, by = 0.01), fbar = FAL
   out
 }
 
-#' FLR outputs of a FLacc fit
-#'
-#' Ready-made FLR objects, as FLicc's `FLRreport`: time series as `FLQuant`, observed and
-#' predicted catch, indices and length compositions as `FLQuants`, numbers and F at age (summed
-#' over growth groups) and an `FLStock`.
-#' @param fit a `flacc_fit`.
-#' @return a list of FLR objects.
-#' @export
-flacc_flr <- function(fit) {
+# FLR outputs stored in every fit as fit$flr (time series, catch, indices and length compositions as FLQuants,
+# numbers and F at age, an FLStock), as FLicc's FLRreport. Internal: fit_flacc() and flacc_om(); the exported list of
+# FLR objects is flacc_flr().
+flacc_flr_basic <- function(fit) {
   if (!requireNamespace("FLCore", quietly = TRUE)) stop("FLCore is needed for FLR outputs")
   d <- fit$data; r <- fit$report; s <- fit$setup; b <- d$biol
   yrs <- d$years; ny <- length(yrs); ages <- b$ages; na <- s$na; ns <- s$ns %||% 1

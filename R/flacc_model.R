@@ -1537,7 +1537,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
             "ngtg = 1, or a lower R0).", call. = FALSE)
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
   fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
-  if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr(fit), error = function(e) {
+  if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr_basic(fit), error = function(e) {
     warning("FLR output failed: ", conditionMessage(e)); NULL })
   fit
 }
