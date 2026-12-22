@@ -1,16 +1,91 @@
 /*-- scss:defaults --*/
-$primary: #1f5f74;
-$link-color: #1f5f74;
+// FLaccApp look (shinydashboard skin-blue, AdminLTE)
+$primary: #3c8dbc;
+$link-color: #2b6ea3;
+$body-bg: #ecf0f5;
+$body-color: #333333;
+$navbar-bg: #3c8dbc;
+$navbar-fg: #ffffff;
+$navbar-hl: #ffffff;
+$sidebar-bg: #222d32;
+$sidebar-fg: #b8c7ce;
+$sidebar-hl: #ffffff;
+$font-family-sans-serif: "Source Sans 3", "Source Sans Pro", "Helvetica Neue", Arial, sans-serif;
+$headings-font-weight: 600;
 $font-size-root: 16px;
-$navbar-bg: #1f5f74;
+$code-color: #22404f;
+$footer-bg: #ecf0f5;
 
 /*-- scss:rules --*/
-blockquote {
-  font-size: 0.95em;
-  color: #4a4a4a;
-  border-left: 3px solid #c9d8de;
-  padding: 0.2em 0.9em;
-  margin: 0.6em 0;
-}
-.callout { font-size: 0.95em; }
+@import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap");
+
+// header: logo block darker, as the app
+.navbar { box-shadow: none; }
+.navbar .navbar-brand { background: #367fa9; margin: -0.5rem 0.75rem -0.5rem -1rem; padding: 0.9rem 1.6rem; font-weight: 600; }
+.navbar .nav-link { color: rgba(255, 255, 255, 0.92) !important; }
+.navbar .nav-link.active, .navbar .nav-link:hover { background: #367fa9; border-radius: 3px; }
+
+// sidebar: dark, as the app's menu
+#quarto-sidebar { background: #222d32; }
+#quarto-sidebar .sidebar-item-text, #quarto-sidebar .sidebar-section-text, #quarto-sidebar .sidebar-link { color: #b8c7ce; }
+#quarto-sidebar .sidebar-link.active, #quarto-sidebar .sidebar-link.active .sidebar-item-text {
+  color: #ffffff; font-weight: 600; }
+#quarto-sidebar .sidebar-item-container:has(.sidebar-link.active) { background: #1e282c; box-shadow: inset 3px 0 0 #3c8dbc;
+  margin-left: -0.8rem; padding-left: 0.8rem; border-radius: 0 3px 3px 0; }
+#quarto-sidebar .sidebar-link.active { border: none; }
+#quarto-sidebar .sidebar-link:hover .sidebar-item-text { color: #ffffff; }
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container .sidebar-item-text { color: #ffffff; font-weight: 600; }
+#quarto-sidebar .sidebar-menu-container > ul { padding-top: 0.6rem; }
+
+// content: white box with a blue top border, on the grey page
+main.content {
+  background: #ffffff; border-top: 3px solid #3c8dbc; border-radius: 3px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1); padding: 1.2rem 1.8rem 1.6rem; margin-top: 1rem; }
+#quarto-margin-sidebar, #TOC { font-size: 0.9em; }
+.nav-footer { background: #ecf0f5; border-top: none; }
+
+// tables and code as the app's guide panels
 table { font-size: 0.9em; }
+.table > thead > tr > th, table thead th { background: #f3f6f8; border-bottom: 1px solid #d8dee2; }
+code:not(.sourceCode) { background: #f3f6f8; color: #22404f; padding: 0.05em 0.3em; border-radius: 3px; }
+div.sourceCode { background: #f7f9fb; border: 1px solid #e2e8f0; }
+blockquote { font-size: 0.95em; color: #4a4a4a; border-left: 3px solid #9cc3dc; padding: 0.2em 0.9em; margin: 0.6em 0; }
+.callout { font-size: 0.95em; }
+
+// home page: the app's marine hero banner and link cards
+.marine-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; margin: 0 0 1.4rem;
+  padding: clamp(22px, 2.6vw, 38px); min-height: 230px; color: #fff; display: flex; align-items: center;
+  background: radial-gradient(ellipse at 30% 0%, rgba(30,120,190,0.35) 0%, rgba(30,120,190,0) 60%),
+              linear-gradient(180deg, #0e5895 0%, #004f8d 25%, #014a87 50%, #014681 75%, #06417b 100%);
+  box-shadow: 0 3px 9px #102e4929; }
+.marine-copy { position: relative; z-index: 1; width: 52%; }
+.marine-family { font-size: 12px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: #b0d7ef; margin-bottom: 6px; }
+.marine-hero h1.marine-title { font-size: clamp(24px, 2.3vw, 34px); font-weight: 700; line-height: 1.16; margin: 0 0 12px; color: #fff; border: none; }
+.marine-hero p { font-size: clamp(14px, 1.15vw, 17px); line-height: 1.45; color: #e0edf7; margin: 0 0 17px; }
+.marine-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.marine-hero a.marine-start, .marine-hero a.marine-link { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px;
+  padding: 10px 20px; font-size: 14px; font-weight: 700; text-decoration: none; }
+.marine-hero a.marine-start { background: #fff; color: #114d77; border: 1px solid #fff; }
+.marine-hero a.marine-start:hover { background: #e0edf7; }
+.marine-hero a.marine-link { background: transparent; color: #fff; border: 1px solid #a6c9e6; }
+.marine-hero a.marine-link:hover { background: #ffffff19; }
+.marine-art { position: absolute; z-index: 0; right: 0; bottom: 0; max-width: 55%; max-height: 100%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 14%), linear-gradient(to bottom, transparent 0%, #000 16%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0%, #000 14%), linear-gradient(to bottom, transparent 0%, #000 16%);
+  mask-composite: intersect; }
+@media (max-width: 1100px) { .marine-copy { width: 62%; } .marine-art { max-width: 60%; opacity: .45; } }
+@media (max-width: 700px) { .marine-copy { width: 100%; } .marine-hero { padding-bottom: 130px; }
+  .marine-art { max-width: 100%; max-height: 125px; opacity: .85; } }
+.lcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 0.6rem 0 1.4rem; }
+a.lcard { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 8px;
+  color: #0f172a; text-decoration: none; background: #fff; }
+a.lcard:hover { border-color: #2b5c9e; background: #f1f6fd; }
+.lcard-icon { flex: 0 0 38px; height: 38px; border-radius: 50%; background: #e8f0fb; color: #1e3a5f;
+  display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.lcard-title { font-weight: 700; font-size: 15px; display: block; }
+.lcard-text { font-size: 13px; color: #475569; display: block; line-height: 1.35; }
+
+// home page: no title block, full width
+.home #title-block-header, .home header#title-block-header { display: none; }
+.home main.content { max-width: 1250px; margin-left: auto; margin-right: auto; }

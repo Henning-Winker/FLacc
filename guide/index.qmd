@@ -1,7 +1,36 @@
 ---
 title: "FLacc user guide"
-subtitle: "Integrated length- and age-based stock assessment, from catch curves to Stock Synthesis"
+pagetitle: "FLacc user guide"
+title-block-style: none
+toc: false
+code-tools: false
+page-layout: full
+body-classes: home
 ---
+
+```{=html}
+<div class="marine-hero">
+  <div class="marine-copy">
+    <div class="marine-family">Integrated stock assessment</div>
+    <h1 class="marine-title">FLacc: from catch and lengths to an integrated assessment</h1>
+    <p>Integrated length- and age-based stock assessment in RTMB, from catch curves to Stock Synthesis, with one or two
+       sexes, seasons, several fleets and areas, and a spin-up for series that start in a fished state.</p>
+    <div class="marine-actions">
+      <a class="marine-start" href="model/index.html"><i class="bi bi-play-fill"></i> Start: building a model</a>
+      <a class="marine-link" href="https://github.com/henning-winker/FLaccApp"><i class="bi bi-window"></i> FLaccApp</a>
+    </div>
+  </div>
+  <img class="marine-art" src="images/marine-banner.webp" alt="">
+</div>
+<div class="lcards">
+  <a class="lcard" href="https://github.com/henning-winker/flacc"><span class="lcard-icon"><i class="bi bi-github"></i></span>
+    <span><span class="lcard-title">FLacc on GitHub</span><span class="lcard-text">The R package: source, issues, installation</span></span></a>
+  <a class="lcard" href="https://github.com/henning-winker/FLaccApp"><span class="lcard-icon"><i class="bi bi-window"></i></span>
+    <span><span class="lcard-title">FLaccApp</span><span class="lcard-text">Shiny app for data-limited to data-moderate assessments</span></span></a>
+  <a class="lcard" href="flr/index.html"><span class="lcard-icon"><i class="bi bi-diagram-3"></i></span>
+    <span><span class="lcard-title">FLR</span><span class="lcard-text">FLStockR, FLBiol, FLFisheries and indices from a fit</span></span></a>
+</div>
+```
 
 FLacc is an integrated, age-structured stock assessment model written in [RTMB](https://cran.r-project.org/package=RTMB).
 It fits catches, abundance indices, length and age compositions and age-length samples, with one or two sexes, annual or
