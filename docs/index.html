@@ -213,6 +213,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Integrated</strong>: the structure of Stock Synthesis assessments (seasons, sexes, discards and retention, time-varying selectivity), converted from an SS3 run and compared with it.</li>
 </ul>
 <p>Fits take seconds, which makes it practical to try alternative structures, run diagnostics and ensembles.</p>
+<section id="how-flacc-works" class="level2">
+<h2 class="anchored" data-anchor-id="how-flacc-works">How FLacc works</h2>
+<p>One function, <code>fit_flacc()</code>, takes the data and the settings, builds the model in layers (initialisation, population, fleets and years, observation) and estimates it with RTMB. The fit then feeds diagnostics, reference points, stochastic forecasts and FLR objects; FLOSS closes the loop by simulating data for testing.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="images/flacc_workflow.png" class="img-fluid figure-img" alt="Workflow diagram: inputs on the left (catch by fleet, length compositions, indices, age data, life history, SS3 run), the model fit_flacc() in the middle with initialisation, population model, fleets and years, observation model and estimation, and outputs on the right (stock status, diagnostics, SS3 comparison, reference points, stochastic forecasts, FLR objects)."></p>
+<figcaption>The FLacc workflow: inputs (dashed: optional), the model layers of <code>fit_flacc()</code> and the outputs. The data modes run from catch and length to age data; every state and rate of the model is returned as an R object.</figcaption>
+</figure>
+</div>
+</section>
 <section id="how-the-guide-is-organised" class="level2">
 <h2 class="anchored" data-anchor-id="how-the-guide-is-organised">How the guide is organised</h2>
 <p>The first two tabs explain the tools; the example tabs then go from fewer data to more structure:</p>
