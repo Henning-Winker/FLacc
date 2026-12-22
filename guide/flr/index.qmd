@@ -1,0 +1,89 @@
+---
+title: "FLR"
+subtitle: "From a FLacc fit to FLR objects: stock, indices, compositions, and operating models for FLasher and mse"
+---
+
+A FLacc fit converts to FLR objects (FLCore, FLFishery) in two ways: everything at once as a list with `flacc_flr()`,
+or one object at a time. For operating models, `flacc2FLStockR()`, `flacc2FLBiol()` and `flacc2FLFisheries()` give
+the stock, the biology and the fleets with the same parameter draws.
+
+## Everything at once: `flacc_flr()`
+
+```{r}
+#| eval: false
+library(FLCore)
+flr <- flacc_flr(fit)                                      # all, as a list
+flr <- flacc_flr(fit, what = c("stock", "indices"), nsim = 200)
+flr$indices$exp; flr$len$obs; flr$q
+```
+
+| Element | Class | Content | Function |
+|---|---|---|---|
+| `stock` | `FLStockR` | numbers, F, M, weights, maturity, catch, landings and discards at age; reference points (`refpts`); `nsim` iterations | `flacc2FLStockR()` |
+| `fa` | `FLQuants` | F at age by fleet, adding up to `harvest` (annual models) | `flacc_fa()` |
+| `vb` | `FLQuants` | vulnerable biomass by fleet; for an index fleet the expected index / q | `flacc_vb()` |
+| `indices` | list of `FLIndices` | `exp`: expected index in all years; `obs`: observed index; with `index.var`, `index.q` and the sampling time | `flacc_index()` |
+| `q` | `FLPar` | catchability by index | `flacc_q()` |
+| `len` | list of `FLQuants` | `exp` and `obs` length compositions by fleet (len x year x unit) | `flacc_len()` |
+| `age` | list of `FLQuants` | `exp` and `obs` age compositions by fleet (age x year x unit) | `flacc_age()` |
+| `alk` | data frame | conditional age at length, observed and expected | `flacc_alk()` |
+
+Elements that do not apply are left out: `fa` in seasonal models, `indices` and `q` without indices, `age` without
+age compositions, `alk` without age-length keys. Units: `"unique"` in single-sex models; `"F"`, `"M"` (sexed samples)
+and `"U"` (sexes combined) in sex-structured models. Use the single functions for their options: fleet groups
+(`flacc_fa(groups = )`), numbers instead of proportions (`flacc_len(numbers = TRUE)`), selected fleets
+(`flacc_vb(gears = )`).
+
+## Operating models: FLStockR, FLBiol and FLFisheries
+
+```{r}
+#| eval: false
+stk  <- flacc2FLStockR(fit, nsim = 100)      # FLStockR with reference points
+biol <- flacc2FLBiol(fit, nsim = 100)        # FLBiol: recruitment as predictModel, deviances as attribute
+fis  <- flacc2FLFisheries(fit, nsim = 100)   # FLFisheries: one FLFishery per fleet
+```
+
+The three use the same parameter draws (and `seed`): iteration 1 is the maximum likelihood fit, the others are joint
+draws from the fit's covariance, each run through the FLacc engine, so iteration i is the same draw in all three.
+They are built like ss3om's `FLBiol` and `FLFisheries` for Stock Synthesis, for projections with FLasher and MSE with
+mse.
+
+* **`flacc2FLBiol()`**: numbers, natural mortality, weight, maturity and spawning time as the stock, and the
+  stock-recruitment relationship as the `rec` predictModel by iteration: Beverton-Holt as `bevholt` (a and b from R0,
+  h and SSB0), the hockey stick as `segreg`, the survival-based curve as `geomean`. The recruitment deviations
+  (multipliers by year and iteration) are attached as `attr(biol, "deviances")`. Recruitment regimes are not carried
+  into the predictModel.
+* **`flacc2FLFisheries()`**: one `FLFishery` per fleet with one `FLCatch` of the stock: `landings.n`, `landings.wt`,
+  `discards.n` and `discards.wt` at age, exactly as the model has them (retention at length, catch weights by fleet
+  and season); `catch.sel` = the fleet's F at age divided by its apical F; `effort` = the apical F; `catch.q` = 1. So
+  effort x catch.sel is the fleet's F at age, and the fleets' F add up to the stock's `harvest`.
+
+Dimensions follow `flacc2FLStockR()`: age x year x unit (`units = "combined"` or `"sex"`) x season (`seasons = TRUE`
+keeps the model's seasons) x iter. Fleets keep their own catch, so each fleet's area is kept; the stock and the biol
+are summed over areas.
+
+```{r}
+#| eval: false
+# checks: the fleets add up to the stock
+cn <- Reduce(`+`, lapply(fis, function(fi) landings.n(fi[[1]]) + discards.n(fi[[1]])))
+Fs <- Reduce(`+`, lapply(fis, function(fi) catch.sel(fi[[1]]) %*% effort(fi)))
+range(cn / catch.n(stk)); range(Fs - harvest(stk))
+```
+
+On sole, ss3simple and northern shrimp (6 fleets, 4 seasons, 2 areas, sex change, retention), the fleets reproduce
+the stock's catch at age and F at age to rounding error, and FLasher reproduces the fitted catch from the fitted
+effort. Full projections with FLasher and mse are still being tested.
+
+## One object at a time
+
+Each FLacc plot has an extractor that returns its values as FLR objects; see the table
+[From plots to FLR objects](../reference/index.qmd#from-plots-to-flr-objects) in the Reference.
+
+```{r}
+#| eval: false
+vb <- flacc_vb(fit)                      # FLQuants
+ie <- flacc_index(fit, "exp")            # FLIndices
+index(ie[[1]]) / c(flacc_q(fit)[1])      # = vb of the index fleet
+lo <- flacc_len(fit, "obs"); le <- flacc_len(fit, "exp")
+as.data.frame(lo[[1]])                   # len, year, unit, data
+```
