@@ -346,11 +346,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>"unfished"</code>, <code>"F"</code> (equilibrium at an estimated initial F) or <code>"eqcatch"</code> (SS-DL equilibrium catch)</td>
 </tr>
 <tr class="even">
+<td><code>Finit</code></td>
+<td><code>NULL</code></td>
+<td>with <code>init = "F"</code>: start value, or fixed value, of the initial F; a seasons x fleets matrix gives an initial F by season and fleet (as SS3)</td>
+</tr>
+<tr class="odd">
+<td><code>Finit_est</code>, <code>Finit_bounds</code></td>
+<td><code>TRUE</code>, <code>c(1e-6, 3)</code></td>
+<td>estimate the initial F (a logical vector per season and fleet estimates only some, as SS3’s phase &gt; 0); its bounds</td>
+</tr>
+<tr class="even">
+<td><code>Finit_phase</code></td>
+<td><code>TRUE</code></td>
+<td>when the initial F is estimated, fit first with it at its start values, then free it (keeps it from running to a bound)</td>
+</tr>
+<tr class="odd">
+<td><code>catch_eq_sd</code></td>
+<td><code>NULL</code></td>
+<td>SD of the equilibrium catch (<code>data$C_eq</code>, seasons x fleets) fitted with the initial F, as SS3</td>
+</tr>
+<tr class="even">
+<td><code>rec_first</code></td>
+<td><code>"R0"</code></td>
+<td>recruits of the first year: R0 x deviation, or <code>"sr"</code> from the stock-recruitment curve at the initial SSB (SS3)</td>
+</tr>
+<tr class="odd">
 <td><code>spinup</code></td>
 <td><code>NULL</code></td>
 <td><code>TRUE</code> or a list: years before the first data year in which F rises from unfished (no data); for series that start fished</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>dep_prior</code></td>
 <td><code>NULL</code></td>
 <td>lognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis)</td>
@@ -426,14 +451,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td><code>rho_R</code></td>
 <td>0</td>
-<td>autocorrelation of the deviations</td>
+<td>lag-1 autocorrelation of the deviations (fixed; also used in forecasts)</td>
 </tr>
 <tr class="odd">
+<td><code>est_rho</code>, <code>rho.prior</code></td>
+<td><code>FALSE</code>, <code>NULL</code></td>
+<td>estimate the autocorrelation (with <code>rec_devs = "random"</code>), with an optional prior; otherwise <code>flacc_rho(fit)</code> estimates it afterwards from the informative deviations for forecasts</td>
+</tr>
+<tr class="even">
 <td><code>sr</code></td>
 <td><code>"bevholt"</code></td>
 <td>stock-recruitment relationship: <code>"bevholt"</code>, <code>"hockey"</code> (hockey-stick) or <code>"survival"</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>est_h</code>, <code>h.prior</code></td>
 <td><code>FALSE</code>, <code>NULL</code></td>
 <td>estimate steepness, with a prior <code>c(mean, SD)</code></td>
@@ -1089,65 +1119,71 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
 <span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
 <span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>| <span class="in">`init`</span> | <span class="in">`"unfished"`</span> | <span class="in">`"unfished"`</span>, <span class="in">`"F"`</span> (equilibrium at an estimated initial F) or <span class="in">`"eqcatch"`</span> (SS-DL equilibrium catch) |</span>
-<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>| <span class="in">`spinup`</span> | <span class="in">`NULL`</span> | <span class="in">`TRUE`</span> or a list: years before the first data year in which F rises from unfished (no data); for series that start fished |</span>
-<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>| <span class="in">`dep_prior`</span> | <span class="in">`NULL`</span> | lognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis) |</span>
-<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="fu">## Fishing mortality and catch</span></span>
-<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
-<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>| <span class="in">`F_method`</span> | <span class="in">`"auto"`</span> | F as parameters, or solved from the catch (<span class="in">`"hybrid"`</span>); <span class="in">`"auto"`</span> uses parameters for precise catches |</span>
-<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>| <span class="in">`catch.sd`</span> | 0.05 | SD of log catch, one value or one per fleet |</span>
-<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sigmaF`</span> | <span class="in">`NULL`</span> | <span class="in">`NULL`</span> F free by year; a number is a random-walk penalty on log F |</span>
-<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a><span class="fu">## Recruitment and stock-recruitment</span></span>
-<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
-<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rec_devs`</span> | <span class="in">`"penalised"`</span> | annual deviations: <span class="in">`"penalised"`</span> (N(0, sigR) penalty), <span class="in">`"random"`</span> (Laplace, sigR estimable), <span class="in">`"none"`</span> |</span>
-<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sigR`</span>, <span class="in">`est_sigR`</span> | life history, <span class="in">`FALSE`</span> | SD of the deviations; estimate it (with <span class="in">`rec_devs = "random"`</span>) |</span>
-<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rec_years`</span> | all | first and last year of the deviations |</span>
-<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rho_R`</span> | 0 | autocorrelation of the deviations |</span>
-<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sr`</span> | <span class="in">`"bevholt"`</span> | stock-recruitment relationship: <span class="in">`"bevholt"`</span>, <span class="in">`"hockey"`</span> (hockey-stick) or <span class="in">`"survival"`</span> |</span>
-<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_h`</span>, <span class="in">`h.prior`</span> | <span class="in">`FALSE`</span>, <span class="in">`NULL`</span> | estimate steepness, with a prior <span class="in">`c(mean, SD)`</span> |</span>
-<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a><span class="fu">## Likelihoods</span></span>
-<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
-<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a>| <span class="in">`obs_model`</span> | <span class="in">`"mn"`</span> | compositions: multinomial (<span class="in">`"mn"`</span>) or Dirichlet-multinomial (<span class="in">`"dm"`</span>, weight estimated) |</span>
-<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>| <span class="in">`lambda.lfd`</span>, <span class="in">`lambda.alk`</span> | 1 | likelihood weights of the length compositions and the age-length samples |</span>
-<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sdi.est`</span> | <span class="in">`TRUE`</span> | estimate an additional SD of the indices (JABBA3) |</span>
-<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>| <span class="in">`var_adj`</span> | <span class="in">`NULL`</span> | variance adjustments (SS3): added index SE, sample-size multipliers; <span class="in">`tune_flacc()`</span> sets them by Francis weighting |</span>
-<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a><span class="fu">## Growth and natural mortality</span></span>
-<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
-<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_growth`</span> | none | growth parameters to estimate (<span class="in">`"linf"`</span>, <span class="in">`"k"`</span>, <span class="in">`"t0"`</span>), with priors <span class="in">`linf.sd`</span>, <span class="in">`k.sd`</span> |</span>
-<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_Mm`</span> | <span class="in">`FALSE`</span> | estimate male M (two sexes) |</span>
-<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>| <span class="in">`M_lorenzen`</span> | <span class="in">`NULL`</span> | M declining with size (Lorenzen) |</span>
-<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sex_change`</span> | <span class="in">`NULL`</span> | sequential hermaphroditism |</span>
-<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a><span class="fu">## Reference points</span></span>
-<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
-<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>| <span class="in">`spr_x`</span>, <span class="in">`sb_x`</span> | 20-40 | the F at SPR x% and at SSB x% of SSB0 reported |</span>
-<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a>| <span class="in">`blim`</span> | 0.2 SSB0, 0.5 SSBmsy | limit reference points |</span>
-<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a>| <span class="in">`fbar_range`</span> | all ages | ages averaged for Fbar |</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>| <span class="in">`Finit`</span> | <span class="in">`NULL`</span> | with <span class="in">`init = "F"`</span>: start value, or fixed value, of the initial F; a seasons x fleets matrix gives an initial F by season and fleet (as SS3) |</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>| <span class="in">`Finit_est`</span>, <span class="in">`Finit_bounds`</span> | <span class="in">`TRUE`</span>, <span class="in">`c(1e-6, 3)`</span> | estimate the initial F (a logical vector per season and fleet estimates only some, as SS3's phase &gt; 0); its bounds |</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>| <span class="in">`Finit_phase`</span> | <span class="in">`TRUE`</span> | when the initial F is estimated, fit first with it at its start values, then free it (keeps it from running to a bound) |</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>| <span class="in">`catch_eq_sd`</span> | <span class="in">`NULL`</span> | SD of the equilibrium catch (<span class="in">`data$C_eq`</span>, seasons x fleets) fitted with the initial F, as SS3 |</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rec_first`</span> | <span class="in">`"R0"`</span> | recruits of the first year: R0 x deviation, or <span class="in">`"sr"`</span> from the stock-recruitment curve at the initial SSB (SS3) |</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>| <span class="in">`spinup`</span> | <span class="in">`NULL`</span> | <span class="in">`TRUE`</span> or a list: years before the first data year in which F rises from unfished (no data); for series that start fished |</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>| <span class="in">`dep_prior`</span> | <span class="in">`NULL`</span> | lognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis) |</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a><span class="fu">## Fishing mortality and catch</span></span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>| <span class="in">`F_method`</span> | <span class="in">`"auto"`</span> | F as parameters, or solved from the catch (<span class="in">`"hybrid"`</span>); <span class="in">`"auto"`</span> uses parameters for precise catches |</span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>| <span class="in">`catch.sd`</span> | 0.05 | SD of log catch, one value or one per fleet |</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sigmaF`</span> | <span class="in">`NULL`</span> | <span class="in">`NULL`</span> F free by year; a number is a random-walk penalty on log F |</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a><span class="fu">## Recruitment and stock-recruitment</span></span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rec_devs`</span> | <span class="in">`"penalised"`</span> | annual deviations: <span class="in">`"penalised"`</span> (N(0, sigR) penalty), <span class="in">`"random"`</span> (Laplace, sigR estimable), <span class="in">`"none"`</span> |</span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sigR`</span>, <span class="in">`est_sigR`</span> | life history, <span class="in">`FALSE`</span> | SD of the deviations; estimate it (with <span class="in">`rec_devs = "random"`</span>) |</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rec_years`</span> | all | first and last year of the deviations |</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>| <span class="in">`rho_R`</span> | 0 | lag-1 autocorrelation of the deviations (fixed; also used in forecasts) |</span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_rho`</span>, <span class="in">`rho.prior`</span> | <span class="in">`FALSE`</span>, <span class="in">`NULL`</span> | estimate the autocorrelation (with <span class="in">`rec_devs = "random"`</span>), with an optional prior; otherwise <span class="in">`flacc_rho(fit)`</span> estimates it afterwards from the informative deviations for forecasts |</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sr`</span> | <span class="in">`"bevholt"`</span> | stock-recruitment relationship: <span class="in">`"bevholt"`</span>, <span class="in">`"hockey"`</span> (hockey-stick) or <span class="in">`"survival"`</span> |</span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_h`</span>, <span class="in">`h.prior`</span> | <span class="in">`FALSE`</span>, <span class="in">`NULL`</span> | estimate steepness, with a prior <span class="in">`c(mean, SD)`</span> |</span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a><span class="fu">## Likelihoods</span></span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>| <span class="in">`obs_model`</span> | <span class="in">`"mn"`</span> | compositions: multinomial (<span class="in">`"mn"`</span>) or Dirichlet-multinomial (<span class="in">`"dm"`</span>, weight estimated) |</span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>| <span class="in">`lambda.lfd`</span>, <span class="in">`lambda.alk`</span> | 1 | likelihood weights of the length compositions and the age-length samples |</span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sdi.est`</span> | <span class="in">`TRUE`</span> | estimate an additional SD of the indices (JABBA3) |</span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>| <span class="in">`var_adj`</span> | <span class="in">`NULL`</span> | variance adjustments (SS3): added index SE, sample-size multipliers; <span class="in">`tune_flacc()`</span> sets them by Francis weighting |</span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a><span class="fu">## Growth and natural mortality</span></span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_growth`</span> | none | growth parameters to estimate (<span class="in">`"linf"`</span>, <span class="in">`"k"`</span>, <span class="in">`"t0"`</span>), with priors <span class="in">`linf.sd`</span>, <span class="in">`k.sd`</span> |</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>| <span class="in">`est_Mm`</span> | <span class="in">`FALSE`</span> | estimate male M (two sexes) |</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>| <span class="in">`M_lorenzen`</span> | <span class="in">`NULL`</span> | M declining with size (Lorenzen) |</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sex_change`</span> | <span class="in">`NULL`</span> | sequential hermaphroditism |</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a><span class="fu">## Reference points</span></span>
 <span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a><span class="fu">## Time variation and priors on selectivity</span></span>
-<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>Selectivity parameters can vary in time or take priors by fleet and parameter name:</span>
-<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>))),   <span class="co"># random walk in one parameter</span></span>
-<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span>
-<span id="cb5-106"><a href="#cb5-106" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-107"><a href="#cb5-107" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a>The same can be given in the <span class="co">[</span><span class="ot">parameter table</span><span class="co">](parameters.qmd)</span>.</span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-98"><a href="#cb5-98" aria-hidden="true" tabindex="-1"></a>| <span class="in">`spr_x`</span>, <span class="in">`sb_x`</span> | 20-40 | the F at SPR x% and at SSB x% of SSB0 reported |</span>
+<span id="cb5-99"><a href="#cb5-99" aria-hidden="true" tabindex="-1"></a>| <span class="in">`blim`</span> | 0.2 SSB0, 0.5 SSBmsy | limit reference points |</span>
+<span id="cb5-100"><a href="#cb5-100" aria-hidden="true" tabindex="-1"></a>| <span class="in">`fbar_range`</span> | all ages | ages averaged for Fbar |</span>
+<span id="cb5-101"><a href="#cb5-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-102"><a href="#cb5-102" aria-hidden="true" tabindex="-1"></a><span class="fu">## Time variation and priors on selectivity</span></span>
+<span id="cb5-103"><a href="#cb5-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-104"><a href="#cb5-104" aria-hidden="true" tabindex="-1"></a>Selectivity parameters can vary in time or take priors by fleet and parameter name:</span>
+<span id="cb5-105"><a href="#cb5-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-108"><a href="#cb5-108" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb5-109"><a href="#cb5-109" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb5-110"><a href="#cb5-110" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>))),   <span class="co"># random walk in one parameter</span></span>
+<span id="cb5-111"><a href="#cb5-111" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span>
+<span id="cb5-112"><a href="#cb5-112" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-113"><a href="#cb5-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-114"><a href="#cb5-114" aria-hidden="true" tabindex="-1"></a>The same can be given in the <span class="co">[</span><span class="ot">parameter table</span><span class="co">](parameters.qmd)</span>.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

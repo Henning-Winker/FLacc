@@ -39,6 +39,11 @@ flacc_spec(dat, st)
 | Setting | Default | Meaning |
 |---|---|---|
 | `init` | `"unfished"` | `"unfished"`, `"F"` (equilibrium at an estimated initial F) or `"eqcatch"` (SS-DL equilibrium catch) |
+| `Finit` | `NULL` | with `init = "F"`: start value, or fixed value, of the initial F; a seasons x fleets matrix gives an initial F by season and fleet (as SS3) |
+| `Finit_est`, `Finit_bounds` | `TRUE`, `c(1e-6, 3)` | estimate the initial F (a logical vector per season and fleet estimates only some, as SS3's phase > 0); its bounds |
+| `Finit_phase` | `TRUE` | when the initial F is estimated, fit first with it at its start values, then free it (keeps it from running to a bound) |
+| `catch_eq_sd` | `NULL` | SD of the equilibrium catch (`data$C_eq`, seasons x fleets) fitted with the initial F, as SS3 |
+| `rec_first` | `"R0"` | recruits of the first year: R0 x deviation, or `"sr"` from the stock-recruitment curve at the initial SSB (SS3) |
 | `spinup` | `NULL` | `TRUE` or a list: years before the first data year in which F rises from unfished (no data); for series that start fished |
 | `dep_prior` | `NULL` | lognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis) |
 
@@ -57,7 +62,8 @@ flacc_spec(dat, st)
 | `rec_devs` | `"penalised"` | annual deviations: `"penalised"` (N(0, sigR) penalty), `"random"` (Laplace, sigR estimable), `"none"` |
 | `sigR`, `est_sigR` | life history, `FALSE` | SD of the deviations; estimate it (with `rec_devs = "random"`) |
 | `rec_years` | all | first and last year of the deviations |
-| `rho_R` | 0 | autocorrelation of the deviations |
+| `rho_R` | 0 | lag-1 autocorrelation of the deviations (fixed; also used in forecasts) |
+| `est_rho`, `rho.prior` | `FALSE`, `NULL` | estimate the autocorrelation (with `rec_devs = "random"`), with an optional prior; otherwise `flacc_rho(fit)` estimates it afterwards from the informative deviations for forecasts |
 | `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"`, `"hockey"` (hockey-stick) or `"survival"` |
 | `est_h`, `h.prior` | `FALSE`, `NULL` | estimate steepness, with a prior `c(mean, SD)` |
 

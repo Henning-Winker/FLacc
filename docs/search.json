@@ -1241,7 +1241,7 @@
     "href": "model/settings.html#initial-state",
     "title": "Settings",
     "section": "Initial state",
-    "text": "Initial state\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\ninit\n\"unfished\"\n\"unfished\", \"F\" (equilibrium at an estimated initial F) or \"eqcatch\" (SS-DL equilibrium catch)\n\n\nspinup\nNULL\nTRUE or a list: years before the first data year in which F rises from unfished (no data); for series that start fished\n\n\ndep_prior\nNULL\nlognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis)",
+    "text": "Initial state\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\ninit\n\"unfished\"\n\"unfished\", \"F\" (equilibrium at an estimated initial F) or \"eqcatch\" (SS-DL equilibrium catch)\n\n\nFinit\nNULL\nwith init = \"F\": start value, or fixed value, of the initial F; a seasons x fleets matrix gives an initial F by season and fleet (as SS3)\n\n\nFinit_est, Finit_bounds\nTRUE, c(1e-6, 3)\nestimate the initial F (a logical vector per season and fleet estimates only some, as SS3’s phase &gt; 0); its bounds\n\n\nFinit_phase\nTRUE\nwhen the initial F is estimated, fit first with it at its start values, then free it (keeps it from running to a bound)\n\n\ncatch_eq_sd\nNULL\nSD of the equilibrium catch (data$C_eq, seasons x fleets) fitted with the initial F, as SS3\n\n\nrec_first\n\"R0\"\nrecruits of the first year: R0 x deviation, or \"sr\" from the stock-recruitment curve at the initial SSB (SS3)\n\n\nspinup\nNULL\nTRUE or a list: years before the first data year in which F rises from unfished (no data); for series that start fished\n\n\ndep_prior\nNULL\nlognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis)",
     "crumbs": [
       "Building a model",
       "Settings"
@@ -1263,7 +1263,7 @@
     "href": "model/settings.html#recruitment-and-stock-recruitment",
     "title": "Settings",
     "section": "Recruitment and stock-recruitment",
-    "text": "Recruitment and stock-recruitment\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\nrec_devs\n\"penalised\"\nannual deviations: \"penalised\" (N(0, sigR) penalty), \"random\" (Laplace, sigR estimable), \"none\"\n\n\nsigR, est_sigR\nlife history, FALSE\nSD of the deviations; estimate it (with rec_devs = \"random\")\n\n\nrec_years\nall\nfirst and last year of the deviations\n\n\nrho_R\n0\nautocorrelation of the deviations\n\n\nsr\n\"bevholt\"\nstock-recruitment relationship: \"bevholt\", \"hockey\" (hockey-stick) or \"survival\"\n\n\nest_h, h.prior\nFALSE, NULL\nestimate steepness, with a prior c(mean, SD)",
+    "text": "Recruitment and stock-recruitment\n\n\n\n\n\n\n\n\nSetting\nDefault\nMeaning\n\n\n\n\nrec_devs\n\"penalised\"\nannual deviations: \"penalised\" (N(0, sigR) penalty), \"random\" (Laplace, sigR estimable), \"none\"\n\n\nsigR, est_sigR\nlife history, FALSE\nSD of the deviations; estimate it (with rec_devs = \"random\")\n\n\nrec_years\nall\nfirst and last year of the deviations\n\n\nrho_R\n0\nlag-1 autocorrelation of the deviations (fixed; also used in forecasts)\n\n\nest_rho, rho.prior\nFALSE, NULL\nestimate the autocorrelation (with rec_devs = \"random\"), with an optional prior; otherwise flacc_rho(fit) estimates it afterwards from the informative deviations for forecasts\n\n\nsr\n\"bevholt\"\nstock-recruitment relationship: \"bevholt\", \"hockey\" (hockey-stick) or \"survival\"\n\n\nest_h, h.prior\nFALSE, NULL\nestimate steepness, with a prior c(mean, SD)",
     "crumbs": [
       "Building a model",
       "Settings"
