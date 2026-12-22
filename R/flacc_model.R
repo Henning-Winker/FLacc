@@ -690,6 +690,18 @@ flacc_objective <- function(data, settings, s) {
     }
     # landings and discards by row (numbers and biomass) for FLR (retention models): fleets without retention land
     # their whole catch
+    # by fleet, for reports only (options(flacc.report_fleet = TRUE), as flacc2FLFisheries() sets it): landings and
+    # discards in numbers and biomass by row, as lnd_rows() but not summed over the fleets
+    rep_fleet <- isTRUE(getOption("flacc.report_fleet"))
+    fleet_rows <- function(Fv, N, Z, dt, y, P, a0q, vzfun, cw) {
+      bar <- N * (1 - exp(-Z * dt)) / Z
+      lapply(seq_len(s$nf), function(f) {
+        if (!is.null(retL[[f]]))
+          list(ln = Fv[f] * ret_n(f, y, P) * a0q * bar, lb = Fv[f] * ret_w(f, y, P) * a0q * bar,
+               dn = Fv[f] * ret_n(f, y, P, "discard") * a0q * bar, db = Fv[f] * ret_w(f, y, P, "discard") * a0q * bar)
+        else { cn <- Fv[f] * vzfun(f) * bar; list(ln = cn, lb = cn * cw(f), dn = 0 * cn, db = 0 * cn) }
+      })
+    }
     lnd_rows <- function(Fv, N, Z, dt, y, P, a0q, vzfun, cw) {
       bar <- N * (1 - exp(-Z * dt)) / Z; ln <- lb <- dn <- db <- 0 * N
       for (f in seq_len(s$nf)) {
@@ -749,7 +761,7 @@ flacc_objective <- function(data, settings, s) {
     Cpred <- Fyear <- Dpred <- matrix(0, ny, nf) * R0
     P5r <- PL[[s$key(0.5)]]
     Nall <- Zall <- vector("list", ny)
-    Nse <- Zse <- Fse <- CFse <- LDse <- vector("list", ny)     # by year: lists over seasons (N at season start, Z, F; Baranov N (1 - e^-Zd) / Z)
+    Nse <- Zse <- Fse <- CFse <- LDse <- LDf <- vector("list", ny)     # by year: lists over seasons (N at season start, Z, F; Baranov N (1 - e^-Zd) / Z)
     if (nse > 1) {
       # selectivity at age by season (mean over the season's znodes) and catch weight at mid-season
       mkvzs <- function(q, sv, j) {
@@ -836,10 +848,11 @@ flacc_objective <- function(data, settings, s) {
           sum(Fy[f] * vzf(f, y) / Z * N * (1 - exp(-Z)) * cwt_at(f, y))
         if (!is.null(s$ret)) for (f in s$ret$f) Dpred[y, f] <- sum(Fy[f] * ret_w(f, y, P5r, "discard") / Z * N * (1 - exp(-Z)))
         if (!is.null(s$ret$f)) LDse[[y]] <- list(lnd_rows(Fy, N, Z, 1, y, P5r, 1, function(f) vzf(f, y), function(f) cwt_at(f, y)))
+        if (rep_fleet) LDf[[y]] <- list(fleet_rows(Fy, N, Z, 1, y, P5r, 1, function(f) vzf(f, y), function(f) cwt_at(f, y)))
         surv <- N * exp(-Z)
       } else {
         # explicit seasons: F rates by season (annual F x season share x nseason, or estimated by season)
-        Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- CFse[[y]] <- LDse[[y]] <- vector("list", nse)
+        Nall[[y]] <- N; Nse[[y]] <- Zse[[y]] <- Fse[[y]] <- CFse[[y]] <- LDse[[y]] <- LDf[[y]] <- vector("list", nse)
         Zsum <- 0 * N; Fsum <- rep(0, nf) * R0
         for (q in seq_len(nse)) {
           Fq <- if (s$spin[y]) exp(log_Fsp[y]) * s$spin_share * (settings$spinup$season_share %||% s$fshare)[q, ] / dur[q]   # spin-up
@@ -866,6 +879,7 @@ flacc_objective <- function(data, settings, s) {
             }
           }
           if (!is.null(s$ret$f)) LDse[[y]][[q]] <- lnd_rows(Fq, N, Z, dur[q], y, Pmq, a0q, function(f) vzsf(q, f, y), function(f) cwts[[q]])
+          if (rep_fleet) LDf[[y]][[q]] <- fleet_rows(Fq, N, Z, dur[q], y, Pmq, a0q, function(f) vzsf(q, f, y), function(f) cwts[[q]])
           N <- N * exp(-Z * dur[q]); Zsum <- Zsum + Z * dur[q]; Fsum <- Fsum + Fq * dur[q]
           if (q < nse && !is.null(s$sc) && s$sc$seasonal) N <- sc_apply(N, s$sc)   # sex change at the next season's start
         }
@@ -1176,6 +1190,7 @@ flacc_objective <- function(data, settings, s) {
       if (!is.null(s$ret$f)) RTMB::REPORT(LDse)
       if (nse > 1) RTMB::REPORT(Dps)
     }
+    if (rep_fleet) RTMB::REPORT(LDf)
     RTMB::REPORT(Lpred); RTMB::REPORT(LpredF); RTMB::REPORT(LpredM); RTMB::REPORT(Ealk); RTMB::REPORT(Ecaa)
     # selectivity reported at the end year (reference points, forecasts); by year for time-varying gears
     sel <- lapply(seq_along(data$gears), function(j) selj(j, ny)); vz <- lapply(seq_len(nf), function(f) vzf(f, ny))

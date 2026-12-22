@@ -28,6 +28,8 @@ Imports:
 Suggests:
     doFuture,
     FLCore,
+    FLFishery,
+    FLasher,
     FLOSS,
     FLRef,
     foreach,

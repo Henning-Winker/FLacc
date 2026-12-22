@@ -10,7 +10,7 @@ title: "Reference"
 | Diagnostics | `plot_index_flacc()`, `plot_len_flacc()`, `plot_mlen_flacc()`, `plot_resid_flacc()`, `plot_runs_flacc()`, `flacc_retro()`, `flacc_jitter()`, `flacc_profile()`, `flacc_gradient()`, `flacc_check()` |
 | Results | `plot(fit)`, `flacc_status()`, `plot_trj_flacc()`, `plot_sel_flacc()`, `plot_kobe_flacc()`, `flacc_refpts()`, `flacc2ss3rep()` (for ss3diags2) |
 | Projections | `flacc_fwd()`, `flacc_project()`, `flacc_fwdtable()`, `plot_flacc_projection()`, `flacc_kobematrix()`, `flacc_rho()` |
-| FLR objects | `flacc_flr()` (all as a list), `flacc2FLStockR()`, `flacc_fa()`, `flacc_vb()`, `flacc_index()`, `flacc_q()`, `flacc_len()`, `flacc_age()`, `flacc_alk()`, `flacc_obs_flr()` |
+| FLR objects | `flacc_flr()` (all as a list), `flacc2FLStockR()`, `flacc2FLBiol()`, `flacc2FLFisheries()`, `flacc_fa()`, `flacc_vb()`, `flacc_index()`, `flacc_q()`, `flacc_len()`, `flacc_age()`, `flacc_alk()`, `flacc_obs_flr()` |
 
 ## From plots to FLR objects
 
@@ -29,6 +29,8 @@ operating models or ss3diags2-style plots. Fleets are named elements of the `FLQ
 | `plot_len_flacc()`, `plot_comps_flacc()` | `flacc_len(fit, type = c("exp", "obs"), numbers = FALSE)` | `FLQuants`: length compositions (len x year x unit) by fleet; units `"F"`, `"M"` (sexed samples) and `"U"` (sexes combined) in sex-structured models, `"unique"` in single-sex models |
 | age composition plots | `flacc_age(fit, type = c("exp", "obs"), numbers = FALSE)` | `FLQuants`: marginal age compositions (age x year x unit) by fleet, ageing error applied to the expected values; units as `flacc_len()` |
 | ALK fits | `flacc_alk(fit)` | data frame: conditional age at length, observed and expected, by fleet, year, sex and length class |
+| (FLasher, mse) | `flacc2FLBiol(fit, nsim)` | `FLBiol`: n, m, wt, mat, spwn as the stock; `rec` predictModel (Beverton-Holt `bevholt`, hockey stick `segreg`, survival curve `geomean`) by iteration; recruitment deviations as attribute `"deviances"` |
+| `plot_catch_flacc()`, `plot_discards_flacc()` | `flacc2FLFisheries(fit, nsim)` | `FLFisheries` (FLFishery): per fleet landings and discards at age (numbers, weights), `catch.sel` = fleet F at age / apical F, `effort` = apical F, `catch.q` 1; the fleets' F add up to `harvest` |
 | `plot_data_flacc()` | `flacc_obs_flr(dat)` | list of `FLQuants` (catch, length compositions) and `FLIndices`, from the data alone |
 
 ```{r}
@@ -41,6 +43,10 @@ ie <- flacc_index(fit, "exp")            # FLIndices
 io <- flacc_index(fit, "obs")
 index(ie[[1]]) / c(flacc_q(fit)[1])      # = vb of the index fleet
 lo <- flacc_len(fit, "obs"); le <- flacc_len(fit, "exp")
+# operating model for FLasher / mse (same draws in all three with the same nsim and seed)
+stk  <- flacc2FLStockR(fit, nsim = 100)
+biol <- flacc2FLBiol(fit, nsim = 100)
+fis  <- flacc2FLFisheries(fit, nsim = 100)
 as.data.frame(lo[[1]])                   # len, year, unit, data
 ```
 

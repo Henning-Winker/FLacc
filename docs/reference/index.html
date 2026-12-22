@@ -263,7 +263,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td>FLR objects</td>
-<td><code>flacc_flr()</code> (all as a list), <code>flacc2FLStockR()</code>, <code>flacc_fa()</code>, <code>flacc_vb()</code>, <code>flacc_index()</code>, <code>flacc_q()</code>, <code>flacc_len()</code>, <code>flacc_age()</code>, <code>flacc_alk()</code>, <code>flacc_obs_flr()</code></td>
+<td><code>flacc_flr()</code> (all as a list), <code>flacc2FLStockR()</code>, <code>flacc2FLBiol()</code>, <code>flacc2FLFisheries()</code>, <code>flacc_fa()</code>, <code>flacc_vb()</code>, <code>flacc_index()</code>, <code>flacc_q()</code>, <code>flacc_len()</code>, <code>flacc_age()</code>, <code>flacc_alk()</code>, <code>flacc_obs_flr()</code></td>
 </tr>
 </tbody>
 </table>
@@ -325,6 +325,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>data frame: conditional age at length, observed and expected, by fleet, year, sex and length class</td>
 </tr>
 <tr class="odd">
+<td>(FLasher, mse)</td>
+<td><code>flacc2FLBiol(fit, nsim)</code></td>
+<td><code>FLBiol</code>: n, m, wt, mat, spwn as the stock; <code>rec</code> predictModel (Beverton-Holt <code>bevholt</code>, hockey stick <code>segreg</code>, survival curve <code>geomean</code>) by iteration; recruitment deviations as attribute <code>"deviances"</code></td>
+</tr>
+<tr class="even">
+<td><code>plot_catch_flacc()</code>, <code>plot_discards_flacc()</code></td>
+<td><code>flacc2FLFisheries(fit, nsim)</code></td>
+<td><code>FLFisheries</code> (FLFishery): per fleet landings and discards at age (numbers, weights), <code>catch.sel</code> = fleet F at age / apical F, <code>effort</code> = apical F, <code>catch.q</code> 1; the fleets’ F add up to <code>harvest</code></td>
+</tr>
+<tr class="odd">
 <td><code>plot_data_flacc()</code></td>
 <td><code>flacc_obs_flr(dat)</code></td>
 <td>list of <code>FLQuants</code> (catch, length compositions) and <code>FLIndices</code>, from the data alone</td>
@@ -340,7 +350,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>io <span class="ot">&lt;-</span> <span class="fu">flacc_index</span>(fit, <span class="st">"obs"</span>)</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">index</span>(ie[[<span class="dv">1</span>]]) <span class="sc">/</span> <span class="fu">c</span>(<span class="fu">flacc_q</span>(fit)[<span class="dv">1</span>])      <span class="co"># = vb of the index fleet</span></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>lo <span class="ot">&lt;-</span> <span class="fu">flacc_len</span>(fit, <span class="st">"obs"</span>); le <span class="ot">&lt;-</span> <span class="fu">flacc_len</span>(fit, <span class="st">"exp"</span>)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(lo[[<span class="dv">1</span>]])                   <span class="co"># len, year, unit, data</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># operating model for FLasher / mse (same draws in all three with the same nsim and seed)</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>stk  <span class="ot">&lt;-</span> <span class="fu">flacc2FLStockR</span>(fit, <span class="at">nsim =</span> <span class="dv">100</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>biol <span class="ot">&lt;-</span> <span class="fu">flacc2FLBiol</span>(fit, <span class="at">nsim =</span> <span class="dv">100</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>fis  <span class="ot">&lt;-</span> <span class="fu">flacc2FLFisheries</span>(fit, <span class="at">nsim =</span> <span class="dv">100</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(lo[[<span class="dv">1</span>]])                   <span class="co"># len, year, unit, data</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>See <a href="../model/index.html">Building a FLacc model</a> for how a model is specified, and <a href="../input/index.html">Input data</a> for the data formats.</p>
 
@@ -830,7 +844,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>| Diagnostics | <span class="in">`plot_index_flacc()`</span>, <span class="in">`plot_len_flacc()`</span>, <span class="in">`plot_mlen_flacc()`</span>, <span class="in">`plot_resid_flacc()`</span>, <span class="in">`plot_runs_flacc()`</span>, <span class="in">`flacc_retro()`</span>, <span class="in">`flacc_jitter()`</span>, <span class="in">`flacc_profile()`</span>, <span class="in">`flacc_gradient()`</span>, <span class="in">`flacc_check()`</span> |</span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>| Results | <span class="in">`plot(fit)`</span>, <span class="in">`flacc_status()`</span>, <span class="in">`plot_trj_flacc()`</span>, <span class="in">`plot_sel_flacc()`</span>, <span class="in">`plot_kobe_flacc()`</span>, <span class="in">`flacc_refpts()`</span>, <span class="in">`flacc2ss3rep()`</span> (for ss3diags2) |</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>| Projections | <span class="in">`flacc_fwd()`</span>, <span class="in">`flacc_project()`</span>, <span class="in">`flacc_fwdtable()`</span>, <span class="in">`plot_flacc_projection()`</span>, <span class="in">`flacc_kobematrix()`</span>, <span class="in">`flacc_rho()`</span> |</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>| FLR objects | <span class="in">`flacc_flr()`</span> (all as a list), <span class="in">`flacc2FLStockR()`</span>, <span class="in">`flacc_fa()`</span>, <span class="in">`flacc_vb()`</span>, <span class="in">`flacc_index()`</span>, <span class="in">`flacc_q()`</span>, <span class="in">`flacc_len()`</span>, <span class="in">`flacc_age()`</span>, <span class="in">`flacc_alk()`</span>, <span class="in">`flacc_obs_flr()`</span> |</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>| FLR objects | <span class="in">`flacc_flr()`</span> (all as a list), <span class="in">`flacc2FLStockR()`</span>, <span class="in">`flacc2FLBiol()`</span>, <span class="in">`flacc2FLFisheries()`</span>, <span class="in">`flacc_fa()`</span>, <span class="in">`flacc_vb()`</span>, <span class="in">`flacc_index()`</span>, <span class="in">`flacc_q()`</span>, <span class="in">`flacc_len()`</span>, <span class="in">`flacc_age()`</span>, <span class="in">`flacc_alk()`</span>, <span class="in">`flacc_obs_flr()`</span> |</span>
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="fu">## From plots to FLR objects</span></span>
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
@@ -849,23 +863,29 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>| <span class="in">`plot_len_flacc()`</span>, <span class="in">`plot_comps_flacc()`</span> | <span class="in">`flacc_len(fit, type = c("exp", "obs"), numbers = FALSE)`</span> | <span class="in">`FLQuants`</span>: length compositions (len x year x unit) by fleet; units <span class="in">`"F"`</span>, <span class="in">`"M"`</span> (sexed samples) and <span class="in">`"U"`</span> (sexes combined) in sex-structured models, <span class="in">`"unique"`</span> in single-sex models |</span>
 <span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>| age composition plots | <span class="in">`flacc_age(fit, type = c("exp", "obs"), numbers = FALSE)`</span> | <span class="in">`FLQuants`</span>: marginal age compositions (age x year x unit) by fleet, ageing error applied to the expected values; units as <span class="in">`flacc_len()`</span> |</span>
 <span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>| ALK fits | <span class="in">`flacc_alk(fit)`</span> | data frame: conditional age at length, observed and expected, by fleet, year, sex and length class |</span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>| <span class="in">`plot_data_flacc()`</span> | <span class="in">`flacc_obs_flr(dat)`</span> | list of <span class="in">`FLQuants`</span> (catch, length compositions) and <span class="in">`FLIndices`</span>, from the data alone |</span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLCore)</span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>flr <span class="ot">&lt;-</span> <span class="fu">flacc_flr</span>(fit)                    <span class="co"># everything, as a list</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>flr <span class="ot">&lt;-</span> <span class="fu">flacc_flr</span>(fit, <span class="at">what =</span> <span class="fu">c</span>(<span class="st">"stock"</span>, <span class="st">"indices"</span>), <span class="at">nsim =</span> <span class="dv">200</span>)</span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>vb <span class="ot">&lt;-</span> <span class="fu">flacc_vb</span>(fit)                      <span class="co"># FLQuants</span></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>ie <span class="ot">&lt;-</span> <span class="fu">flacc_index</span>(fit, <span class="st">"exp"</span>)            <span class="co"># FLIndices</span></span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>io <span class="ot">&lt;-</span> <span class="fu">flacc_index</span>(fit, <span class="st">"obs"</span>)</span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="fu">index</span>(ie[[<span class="dv">1</span>]]) <span class="sc">/</span> <span class="fu">c</span>(<span class="fu">flacc_q</span>(fit)[<span class="dv">1</span>])      <span class="co"># = vb of the index fleet</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>lo <span class="ot">&lt;-</span> <span class="fu">flacc_len</span>(fit, <span class="st">"obs"</span>); le <span class="ot">&lt;-</span> <span class="fu">flacc_len</span>(fit, <span class="st">"exp"</span>)</span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(lo[[<span class="dv">1</span>]])                   <span class="co"># len, year, unit, data</span></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>See <span class="co">[</span><span class="ot">Building a FLacc model</span><span class="co">](../model/index.qmd)</span> for how a model is specified, and <span class="co">[</span><span class="ot">Input data</span><span class="co">](../input/index.qmd)</span> for the</span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>data formats.</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>| (FLasher, mse) | <span class="in">`flacc2FLBiol(fit, nsim)`</span> | <span class="in">`FLBiol`</span>: n, m, wt, mat, spwn as the stock; <span class="in">`rec`</span> predictModel (Beverton-Holt <span class="in">`bevholt`</span>, hockey stick <span class="in">`segreg`</span>, survival curve <span class="in">`geomean`</span>) by iteration; recruitment deviations as attribute <span class="in">`"deviances"`</span> |</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>| <span class="in">`plot_catch_flacc()`</span>, <span class="in">`plot_discards_flacc()`</span> | <span class="in">`flacc2FLFisheries(fit, nsim)`</span> | <span class="in">`FLFisheries`</span> (FLFishery): per fleet landings and discards at age (numbers, weights), <span class="in">`catch.sel`</span> = fleet F at age / apical F, <span class="in">`effort`</span> = apical F, <span class="in">`catch.q`</span> 1; the fleets' F add up to <span class="in">`harvest`</span> |</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>| <span class="in">`plot_data_flacc()`</span> | <span class="in">`flacc_obs_flr(dat)`</span> | list of <span class="in">`FLQuants`</span> (catch, length compositions) and <span class="in">`FLIndices`</span>, from the data alone |</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLCore)</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>flr <span class="ot">&lt;-</span> <span class="fu">flacc_flr</span>(fit)                    <span class="co"># everything, as a list</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>flr <span class="ot">&lt;-</span> <span class="fu">flacc_flr</span>(fit, <span class="at">what =</span> <span class="fu">c</span>(<span class="st">"stock"</span>, <span class="st">"indices"</span>), <span class="at">nsim =</span> <span class="dv">200</span>)</span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>vb <span class="ot">&lt;-</span> <span class="fu">flacc_vb</span>(fit)                      <span class="co"># FLQuants</span></span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>ie <span class="ot">&lt;-</span> <span class="fu">flacc_index</span>(fit, <span class="st">"exp"</span>)            <span class="co"># FLIndices</span></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>io <span class="ot">&lt;-</span> <span class="fu">flacc_index</span>(fit, <span class="st">"obs"</span>)</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="fu">index</span>(ie[[<span class="dv">1</span>]]) <span class="sc">/</span> <span class="fu">c</span>(<span class="fu">flacc_q</span>(fit)[<span class="dv">1</span>])      <span class="co"># = vb of the index fleet</span></span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>lo <span class="ot">&lt;-</span> <span class="fu">flacc_len</span>(fit, <span class="st">"obs"</span>); le <span class="ot">&lt;-</span> <span class="fu">flacc_len</span>(fit, <span class="st">"exp"</span>)</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a><span class="co"># operating model for FLasher / mse (same draws in all three with the same nsim and seed)</span></span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>stk  <span class="ot">&lt;-</span> <span class="fu">flacc2FLStockR</span>(fit, <span class="at">nsim =</span> <span class="dv">100</span>)</span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>biol <span class="ot">&lt;-</span> <span class="fu">flacc2FLBiol</span>(fit, <span class="at">nsim =</span> <span class="dv">100</span>)</span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a>fis  <span class="ot">&lt;-</span> <span class="fu">flacc2FLFisheries</span>(fit, <span class="at">nsim =</span> <span class="dv">100</span>)</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="fu">as.data.frame</span>(lo[[<span class="dv">1</span>]])                   <span class="co"># len, year, unit, data</span></span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>See <span class="co">[</span><span class="ot">Building a FLacc model</span><span class="co">](../model/index.qmd)</span> for how a model is specified, and <span class="co">[</span><span class="ot">Input data</span><span class="co">](../input/index.qmd)</span> for the</span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a>data formats.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
