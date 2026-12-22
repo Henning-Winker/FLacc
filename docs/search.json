@@ -1312,5 +1312,12 @@
       "Building a model",
       "Settings"
     ]
+  },
+  {
+    "objectID": "index.html#how-flacc-works",
+    "href": "index.html#how-flacc-works",
+    "title": "FLacc user guide",
+    "section": "How FLacc works",
+    "text": "How FLacc works\nOne function, fit_flacc(), takes the data and the settings, builds the model in layers (initialisation, population, fleets and years, observation) and estimates it with RTMB. The fit then feeds diagnostics, reference points, stochastic forecasts and FLR objects; FLOSS closes the loop by simulating data for testing.\n\n\n\nThe FLacc workflow: inputs (dashed: optional), the model layers of fit_flacc() and the outputs. The data modes run from catch and length to age data; every state and rate of the model is returned as an R object."
   }
 ]
