@@ -1149,8 +1149,8 @@ flacc_objective <- function(data, settings, s) {
     nll_s <- nll_s + nll_seldev
     # equilibrium catch (data$C_eq: seasons x fleets) with the initial F: lognormal, SD settings$catch_eq_sd (SS3 form)
     nll_eq <- 0 * R0
-    if (!is.null(Ceq) && !is.null(data$C_eq)) for (q in seq_len(nse)) for (f in seq_len(nf)) if (data$C_eq[q, f] > 0)
-      nll_eq <- nll_eq + 0.5 * ((log(data$C_eq[q, f]) - log(Ceq[q, f])) / (settings$catch_eq_sd %||% csd_f(f)))^2
+    if (!is.null(Ceq) && !is.null(data$C_eq)) for (qs in seq_len(nse)) for (f in seq_len(nf)) if (data$C_eq[qs, f] > 0)   # qs: q is the catchability
+      nll_eq <- nll_eq + 0.5 * ((log(data$C_eq[qs, f]) - log(Ceq[qs, f])) / (settings$catch_eq_sd %||% csd_f(f)))^2
     if (!is.null(Ceq)) { RTMB::REPORT(Ceq); RTMB::REPORT(nll_eq) }
     # retention deviations: standard normal (value x se)
     nll_retdev <- if (!is.null(s$ret$ndev) && s$ret$ndev > 0) 0.5 * sum(ret_dev^2) else 0 * R0
