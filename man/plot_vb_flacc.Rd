@@ -9,7 +9,7 @@ plot_vb_flacc(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TRUE)
 \arguments{
 \item{fit}{a `flacc_fit`.}
 
-\item{gears}{gears to show (default all).}
+\item{gears}{gears to show (default: the fleets and the index gears).}
 
 \item{obs}{add the scaled indices.}
 
@@ -21,9 +21,12 @@ plot_vb_flacc(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TRUE)
 a ggplot (the data as attribute `"vb_data"`).
 }
 \description{
-Biomass vulnerable to each gear by year, one colour per gear. For a gear with an index, at the index's sampling
-time and with the model's index definition (so that the expected index is q times this curve); for the other gears
-at mid-year with catch weights. With `obs = TRUE`, each observed index divided by its catchability (q) is drawn as
+Biomass vulnerable to each gear by year, one colour per gear. For a gear with an index, the model's expected index
+divided by q (the index's sampling time, area, weights or numbers, as fitted); for the other gears at mid-year in
+the gear's area, with catch weights. With `obs = TRUE`, each observed index divided by its catchability (q) is drawn as
 points in the colour of its gear, with 95% intervals from its standard error, so fits and trends of the indices
 can be read against the biomass that each fleet sees.
+}
+\seealso{
+[flacc_vb()] for the same values as FLQuants.
 }

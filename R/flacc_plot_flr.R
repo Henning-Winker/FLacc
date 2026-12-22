@@ -299,26 +299,12 @@ plot_gtg_flacc <- function(x, sex = c("both", "F", "M"), lfd = NULL, maxage = NU
   p
 }
 
-#' Vulnerable biomass by gear, with the indices scaled to it
-#'
-#' Biomass vulnerable to each gear by year, one colour per gear. For a gear with an index, at the index's sampling
-#' time and with the model's index definition (so that the expected index is q times this curve); for the other gears
-#' at mid-year with catch weights. With `obs = TRUE`, each observed index divided by its catchability (q) is drawn as
-#' points in the colour of its gear, with 95% intervals from its standard error, so fits and trends of the indices
-#' can be read against the biomass that each fleet sees.
-#' @param fit a `flacc_fit`.
-#' @param gears gears to show (default all).
-#' @param obs add the scaled indices.
-#' @param rel divide each curve (and its index) by its mean, to compare trends.
-#' @param facet one panel per gear (default) or all in one.
-#' @return a ggplot (the data as attribute `"vb_data"`).
-#' @export
-plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TRUE) {
+# vulnerable biomass by gear and year (internal; flacc_vb() and plot_vb_flacc())
+flacc_vb_df <- function(fit, gears = NULL) {
   r <- flacc_full_report(fit); s <- fit$setup; d <- fit$data; yrs <- d$years; ny <- s$ny; nse <- s$nse %||% 1
-  gears <- gears %||% d$gears; cols <- flacc_gear_cols(d$gears)
+  gears <- gears %||% unique(c(d$fleets, vapply(s$idx, `[[`, "", "sel")))   # fleets and index gears
   sst <- s$sstart %||% ((seq_len(nse) - 1) / nse)
   N_at <- function(y, tau) { q <- if (nse == 1) 1 else flacc_season_of(tau, sst); as.numeric(r$Nse[[y]][[q]]) * exp(-as.numeric(r$Zse[[y]][[q]]) * (tau - sst[q])) }
-  key <- function(t) sprintf("%.6f", t)
   PLt <- function(t) { P <- r$PL[[s$key(t)]]; if (is.null(P)) stop("no length key at time ", t); P }
   ix_of <- function(g) { i <- unname(which(vapply(s$idx, function(z) identical(z$sel, g), TRUE))); if (length(i)) i[1] else NA }
   vb <- do.call(rbind, lapply(gears, function(g) {
@@ -326,9 +312,35 @@ plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TR
     tau <- if (is.na(i)) 0.5 else s$idx[[i]]$tau
     w <- if (is.na(i)) as.numeric(r$cwt_v) else if (identical(s$idx[[i]]$units, "numbers")) 1 else as.numeric(r$wt_v)
     P <- PLt(tau)
-    v <- vapply(seq_len(ny), function(y) sum(N_at(y, tau) * as.vector(P %*% sel_at(r, j, y)) * w), 0)
+    v <- if (!is.na(i)) exp(r$Ilog[[i]]) / as.numeric(r$q[s$sets.q[i]]) else   # index gear: exactly the model's index / q
+      vapply(seq_len(ny), function(y) { sv <- as.numeric(sel_at(r, j, y))
+      va <- if (length(sv) == ncol(P)) as.vector(P %*% sv) else sv           # selectivity at length (through the key) or at age
+      nn <- N_at(y, tau); gk <- s$area$gmask[[j]]; if (!is.null(gk)) nn <- nn * gk   # the gear's area only
+      sum(nn * va * w) }, 0)
     data.frame(gear = g, year = yrs, vb = v, index = !is.na(i), units = if (!is.na(i) && identical(s$idx[[i]]$units, "numbers")) "numbers" else "biomass")
   }))
+  attr(vb, "report") <- r
+  vb
+}
+
+#' Vulnerable biomass by gear, with the indices scaled to it
+#'
+#' Biomass vulnerable to each gear by year, one colour per gear. For a gear with an index, the model's expected index
+#' divided by q (the index's sampling time, area, weights or numbers, as fitted); for the other gears at mid-year in
+#' the gear's area, with catch weights. With `obs = TRUE`, each observed index divided by its catchability (q) is drawn as
+#' points in the colour of its gear, with 95% intervals from its standard error, so fits and trends of the indices
+#' can be read against the biomass that each fleet sees.
+#' @param fit a `flacc_fit`.
+#' @param gears gears to show (default: the fleets and the index gears).
+#' @param obs add the scaled indices.
+#' @param rel divide each curve (and its index) by its mean, to compare trends.
+#' @param facet one panel per gear (default) or all in one.
+#' @return a ggplot (the data as attribute `"vb_data"`).
+#' @seealso [flacc_vb()] for the same values as FLQuants.
+#' @export
+plot_vb_flacc <- function(fit, gears = NULL, obs = TRUE, rel = FALSE, facet = TRUE) {
+  d <- fit$data; s <- fit$setup; gears <- gears %||% unique(c(d$fleets, vapply(s$idx, `[[`, "", "sel"))); cols <- flacc_gear_cols(d$gears); yrs <- d$years; ny <- s$ny
+  vb <- flacc_vb_df(fit, gears); r <- attr(vb, "report"); attr(vb, "report") <- NULL
   ob <- if (obs) do.call(rbind, lapply(seq_along(s$idx), function(i) { ix <- s$idx[[i]]
     if (!ix$sel %in% gears) return(NULL); q <- as.numeric(r$q[s$sets.q[i]]); ok <- !is.na(ix$obs)
     se <- (ix$se_use %||% ix$se %||% rep(0, ny))[ok]
