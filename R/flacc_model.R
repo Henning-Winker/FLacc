@@ -243,7 +243,8 @@ flacc_setup <- function(data, settings) {
       if (y < ba[4]) 1 - (y - ba[3]) / (ba[4] - ba[3]) else 0
     badj <- mx * vapply(yrs, ramp, 1)
   }
-  n_init <- if (settings$rec_devs == "none") 0L else as.integer(settings$early_devs)
+  # early deviations on ages 1..n_init, at most the oldest age below the plus group (na ages 0..na-1)
+  n_init <- if (settings$rec_devs == "none") 0L else min(as.integer(settings$early_devs), na - 2L)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
   vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x) && g %in% names(x)) x[[g]] else d, 1)

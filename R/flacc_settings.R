@@ -66,7 +66,7 @@
 #'   Years without information on recruitment (before the first length data of the recruited ages,
 #'   or the last years) are better left out or kept short.
 #' * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
-#'   deviations), for a first year that is not in equilibrium.
+#'   deviations), for a first year that is not in equilibrium; at most the oldest age below the plus group.
 #' * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
 #'   `h.prior = c(mean, SD)` on `h.bounds`.
 #' * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
