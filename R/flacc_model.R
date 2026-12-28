@@ -59,7 +59,8 @@ flacc_setup <- function(data, settings) {
   cvp <- if (two_cv) list(A = settings$cvl_ages %||% c(min(1, max(b$ages)), max(b$ages)),
                           pattern = settings$cvl_pattern %||% "length") else NULL
   gtgs <- lapply(seq_len(ns), function(i)
-    flacc_gtg(settings$ngtg, settings$maxsd, cvl[i], if (is.null(settings$cv_res)) NULL else settings$cv_res * cvl[i] / cvl[1]))
+    flacc_gtg(settings$ngtg, settings$maxsd, cvl[i], if (is.null(settings$cv_res)) NULL else settings$cv_res * cvl[i] / cvl[1],
+              grid = settings$gtg_grid %||% "equal"))
   # areas (settings$areas): the growth groups repeated once per area, each with the area's share of the recruits;
   # rows keep their layout (age fastest, then group x area, then sex), fleets and surveys act on their area's rows
   area <- flacc_area_setup(settings$areas, data)
