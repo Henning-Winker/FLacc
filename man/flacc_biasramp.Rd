@@ -4,17 +4,31 @@
 \alias{flacc_biasramp}
 \title{Bias-adjustment ramp suggested by a fit}
 \usage{
-flacc_biasramp(fit)
+flacc_biasramp(fit, start = NULL)
 }
 \arguments{
-\item{fit}{a `flacc_fit` with `sdrep` (standard errors of the deviations).}
+\item{fit}{a `flacc_fit` with `sdrep` (standard errors of the deviations; `se = TRUE`).}
+
+\item{start}{starting ramp of the least-squares fit (default: the fit's `bias_adj` ramp, else from the
+years where \eqn{b_y} exceeds half its maximum).}
 }
 \value{
-list with `b` (data frame year, b) and `ramp` (5 numbers).
+list with `b` (data frame `year`, `b`; 0 in years without deviations), `ramp` (5 numbers) and
+  `table` (data frame of the years with deviations: `year`, `se`, `b_est` = \eqn{b_y}, `b_ramp` the fitted
+  ramp, `b_used` the adjustment of the fit).
 }
 \description{
-Methot and Taylor (2011): the bias adjustment of year y is b_y = 1 - SE(dev_y)^2 / sigR^2, so
-years with uninformed deviations (SE near sigR) get no lognormal correction. Returns b_y and a
-ramp in SS3 form for `flacc_settings(bias_adj = )`: the years where b_y first reaches and last
-stays above 90% of its maximum, the years where it leaves zero, and the maximum.
+Methot and Taylor (2011), as `r4ss::SS_fitbiasramp()`: the bias adjustment of year y is
+\eqn{b_y = 1 - SE(\varepsilon_y)^2 / \sigma_R^2}, so years with uninformed deviations (SE near
+\eqn{\sigma_R}, the deviation shrunk to 0) get no lognormal correction and fully informed years the
+full correction. Returns \eqn{b_y} and the five-parameter ramp of `flacc_settings(bias_adj = )` fitted
+to it by least squares (last year without adjustment, first and last year of full adjustment, first
+recent year without adjustment, maximum). Refit with the returned `ramp` (and repeat once if it
+changed much). Penalised (fixed-effect) or random-effect deviations.
+}
+\examples{
+\dontrun{
+br <- flacc_biasramp(fit)
+fit2 <- fit_flacc(fit$data, settings = modifyList(fit$settings, list(bias_adj = br$ramp)), se = TRUE)
+}
 }

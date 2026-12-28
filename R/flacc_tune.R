@@ -54,25 +54,51 @@ tune_flacc <- function(data, settings = flacc_settings(), iter = 2, cap = 1, ...
 
 #' Bias-adjustment ramp suggested by a fit
 #'
-#' Methot and Taylor (2011): the bias adjustment of year y is b_y = 1 - SE(dev_y)^2 / sigR^2, so
-#' years with uninformed deviations (SE near sigR) get no lognormal correction. Returns b_y and a
-#' ramp in SS3 form for `flacc_settings(bias_adj = )`: the years where b_y first reaches and last
-#' stays above 90% of its maximum, the years where it leaves zero, and the maximum.
-#' @param fit a `flacc_fit` with `sdrep` (standard errors of the deviations).
-#' @return list with `b` (data frame year, b) and `ramp` (5 numbers).
+#' Methot and Taylor (2011), as `r4ss::SS_fitbiasramp()`: the bias adjustment of year y is
+#' \eqn{b_y = 1 - SE(\varepsilon_y)^2 / \sigma_R^2}, so years with uninformed deviations (SE near
+#' \eqn{\sigma_R}, the deviation shrunk to 0) get no lognormal correction and fully informed years the
+#' full correction. Returns \eqn{b_y} and the five-parameter ramp of `flacc_settings(bias_adj = )` fitted
+#' to it by least squares (last year without adjustment, first and last year of full adjustment, first
+#' recent year without adjustment, maximum). Refit with the returned `ramp` (and repeat once if it
+#' changed much). Penalised (fixed-effect) or random-effect deviations.
+#' @param fit a `flacc_fit` with `sdrep` (standard errors of the deviations; `se = TRUE`).
+#' @param start starting ramp of the least-squares fit (default: the fit's `bias_adj` ramp, else from the
+#'   years where \eqn{b_y} exceeds half its maximum).
+#' @return list with `b` (data frame `year`, `b`; 0 in years without deviations), `ramp` (5 numbers) and
+#'   `table` (data frame of the years with deviations: `year`, `se`, `b_est` = \eqn{b_y}, `b_ramp` the fitted
+#'   ramp, `b_used` the adjustment of the fit).
+#' @examples
+#' \dontrun{
+#' br <- flacc_biasramp(fit)
+#' fit2 <- fit_flacc(fit$data, settings = modifyList(fit$settings, list(bias_adj = br$ramp)), se = TRUE)
+#' }
 #' @export
-flacc_biasramp <- function(fit) {
+flacc_biasramp <- function(fit, start = NULL) {
   if (is.null(fit$sdrep)) stop("the fit has no sdreport")
-  yrs <- fit$data$years; on <- fit$setup$rec_on
-  sigR <- fit$report$sigR %||% fit$setup$sigR
+  yrs <- fit$data$years; on <- fit$setup$rec_on; yr_on <- yrs[on]
+  sigR <- as.numeric(fit$report$sigR %||% fit$setup$sigR)
   nm <- names(fit$sdrep$par.fixed)
   se <- if (!is.null(fit$sdrep$diag.cov.random) && length(fit$sdrep$diag.cov.random))
     sqrt(fit$sdrep$diag.cov.random[names(fit$sdrep$par.random) == "rdev"]) else
-    sqrt(diag(fit$sdrep$cov.fixed))[nm == "rdev"]
-  b <- rep(0, length(yrs)); b[on] <- pmax(0, 1 - se^2 / sigR^2)
-  mx <- max(b); hi <- which(b >= 0.9 * mx); nz <- which(b > 0.05 * mx)
-  ramp <- c(yrs[max(1, min(nz) - 1)], yrs[min(hi)], yrs[max(hi)], yrs[min(length(yrs), max(nz) + 1)], round(mx, 2))
-  list(b = data.frame(year = yrs, b = round(b, 3)), ramp = ramp)
+    sqrt(pmax(diag(fit$sdrep$cov.fixed), 0))[nm == "rdev"]
+  if (length(se) != sum(on)) stop("flacc_biasramp(): deviations do not match the active years (user map of rdev?)")
+  bo <- pmin(pmax(1 - se^2 / sigR^2, 0), 1)
+  b <- rep(0, length(yrs)); b[on] <- bo
+  rampf <- function(p, y) { p[1:4] <- cummax(p[1:4])
+    r <- ifelse(y <= p[1], 0, ifelse(y < p[2], (y - p[1]) / max(p[2] - p[1], 1e-6), ifelse(y <= p[3], 1,
+         ifelse(y < p[4], 1 - (y - p[3]) / max(p[4] - p[3], 1e-6), 0))))
+    p[5] * r }
+  if (is.null(start)) {
+    ba <- fit$settings$bias_adj
+    start <- if (length(ba) == 5 && is.null(names(ba))) as.numeric(ba) else {
+      hi <- yr_on[bo > 0.5 * max(bo)]; c(min(yr_on) - 1, min(hi), max(hi), max(yr_on) + 1, max(bo)) }
+  }
+  o <- stats::optim(start, function(p) sum((bo - rampf(p, yr_on))^2), method = "Nelder-Mead",
+                    control = list(maxit = 5000, reltol = 1e-12))
+  p <- o$par; p[1:4] <- cummax(pmin(pmax(p[1:4], min(yr_on) - 1), max(yr_on) + 1)); p[5] <- min(max(p[5], 0), 1)   # within the deviation years
+  ramp <- c(round(p[1:4], 1), round(p[5], 3))
+  list(b = data.frame(year = yrs, b = round(b, 3)), ramp = ramp,
+       table = data.frame(year = yr_on, se = unname(se), b_est = bo, b_ramp = rampf(ramp, yr_on), b_used = fit$setup$badj[on]))
 }
 
 #' Checks of a FLacc fit in plain language
