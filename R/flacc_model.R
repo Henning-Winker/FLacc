@@ -59,7 +59,8 @@ flacc_setup <- function(data, settings) {
   cvp <- if (two_cv) list(A = settings$cvl_ages %||% c(min(1, max(b$ages)), max(b$ages)),
                           pattern = settings$cvl_pattern %||% "length") else NULL
   gtgs <- lapply(seq_len(ns), function(i)
-    flacc_gtg(settings$ngtg, settings$maxsd, cvl[i], if (is.null(settings$cv_res)) NULL else settings$cv_res * cvl[i] / cvl[1]))
+    flacc_gtg(settings$ngtg, settings$maxsd, cvl[i], if (is.null(settings$cv_res)) NULL else settings$cv_res * cvl[i] / cvl[1],
+              grid = settings$gtg_grid %||% "equal"))
   # areas (settings$areas): the growth groups repeated once per area, each with the area's share of the recruits;
   # rows keep their layout (age fastest, then group x area, then sex), fleets and surveys act on their area's rows
   area <- flacc_area_setup(settings$areas, data)
@@ -243,7 +244,8 @@ flacc_setup <- function(data, settings) {
       if (y < ba[4]) 1 - (y - ba[3]) / (ba[4] - ba[3]) else 0
     badj <- mx * vapply(yrs, ramp, 1)
   }
-  n_init <- if (settings$rec_devs == "none") 0L else as.integer(settings$early_devs)
+  # early deviations on ages 1..n_init, at most the oldest age below the plus group (na ages 0..na-1)
+  n_init <- if (settings$rec_devs == "none") 0L else min(as.integer(settings$early_devs), na - 2L)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
   vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x) && g %in% names(x)) x[[g]] else d, 1)
