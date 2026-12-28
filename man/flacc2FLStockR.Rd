@@ -68,6 +68,12 @@ of SSBmsy), and `Fmsy_apical` (FLacc's F, the sum of the fleets' apical F), for 
 the last `nyears` years. With sex units, `fbar()` is by sex; `Ftgt` refers to both sexes together, as `fbar()` of
 `units = "combined"`. With seasons, `harvest` and `m` are per season (they add up to the annual rates), so the
 annual Fbar to compare with `Ftgt` is `seasonSums(fbar(stk))`; spawning (`mat`) is in season 1, at its start.
+
+**Stock-recruitment** (`sr`, by iteration): the relationship of the same draw as the numbers and reference points, so
+that `FLBRP(stk)` uses matching parameters: Beverton-Holt as `bevholt` (`a`, `b`; [flacc_sr()] has
+the same curve in steepness, R0 and SSB0, which FLBRP does not take) or hockey stick as `segreg` (`a`, `b`; FLacc's smoothing of the breakpoint is not in the formula). With recruitment
+regimes, the parameters are those of the last regime, as `refpts` ([flacc_sr()] gives the base regime). The
+survival-based relationship has no FLCore model and leaves the slot empty.
 }
 \seealso{
 [flacc_flr_check()], [flacc2flr()]

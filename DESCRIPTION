@@ -27,6 +27,7 @@ Imports:
     utils
 Suggests:
     doFuture,
+    FLBRP,
     FLCore,
     FLFishery,
     FLasher,

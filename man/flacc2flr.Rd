@@ -25,5 +25,6 @@ groups, weights and maturity numbers-weighted), the Beverton-Holt `FLSR` (a, b f
 SSB0; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
 reference points. Iterations: the first is the maximum likelihood fit; the others are draws of
 the fixed effects from their joint normal distribution (`sdreport` covariance), with random
-effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags).
+effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags). With the
+same `seed`, iteration i is the same draw as in [flacc2FLStockR()] and [flacc_sr()], unless those drop invalid draws.
 }
