@@ -24,6 +24,10 @@ indices, so the three packages can be set up alike.
   FLicc's GTGs have none, which a model with explicit ages needs for smooth gradients).
   `gtg_warm` (TRUE): with `ngtg` > 1 and no start values, start from a fit with one group (fitted first, without
   the Hessian); a fit with many groups from the default start can drift to a large-stock solution with F near zero.
+  `runaway_retry` (TRUE): when a fit without start values is a runaway (F near zero in all years), refit from R0
+  starts of 2, 0.5 and 4 times the default and keep the first refit that is not a runaway and has a lower objective
+  (`fit$runaway_retry` records it). A runaway that remains is the optimum for these data (e.g. no information on the
+  scale), not a start problem.
 * `obs_model`: `"mn"` multinomial (default) or `"dm"` Dirichlet-multinomial;
   `dm_theta` `"saturating"` (alpha0 = beta) or `"linear"` (alpha0 = theta n, SS3's Dirichlet-multinomial
   option 1), as FLicc. `dm_lntheta`: start values of ln(theta) by gear (named; SS3's from [ss3rep_to_flacc()]);

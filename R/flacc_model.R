@@ -1273,7 +1273,7 @@ flacc_objective <- function(data, settings, s) {
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
                       control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
                       se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL, fleets = NULL) {
-  t0 <- Sys.time()
+  t0 <- Sys.time(); data_in <- data; start_in <- start
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
   RTMB::TapeConfig(atomic = "enable")
   settings <- do.call(flacc_settings, settings)
@@ -1546,10 +1546,27 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # (a local solution far from the optimum; refit from another start, e.g. a fit with one growth group)
   Fmx <- suppressWarnings(max(fit$report$Ftot, na.rm = TRUE))
   fit$runaway <- is.finite(Fmx) && Fmx < 1e-3 && sum(data$C, na.rm = TRUE) > 0
+  # runaway: refit from other R0 starts (x 2, 0.5, 4) and keep a fit that is not a runaway and has a lower objective
+  if (fit$runaway && !isFALSE(settings$runaway_retry) && is.null(start_in) && is.null(pars)) {
+    s2 <- settings0; s2$runaway_retry <- FALSE
+    for (m in c(2, 0.5, 4)) {
+      f2 <- tryCatch(suppressWarnings(fit_flacc(data_in, s2, sel_fixed = sel_fixed0, sel_init = sel_init0,
+                                                start = list(log_R0 = par0$log_R0 + log(m)), map = map_user, control = control,
+                                                newton = newton, newton_tol = newton_tol, se = se, silent = silent,
+                                                fleets = fleets)), error = function(e) NULL)
+      if (!is.null(f2) && !isTRUE(f2$runaway) && f2$opt$objective < fit$opt$objective) {
+        message("fit_flacc: runaway from the default start (objective ", round(fit$opt$objective, 2), "); refitted from R0 start x ",
+                m, " (objective ", round(f2$opt$objective, 2), ")")
+        f2$runaway_retry <- c(R0_start_mult = m, objective_runaway = fit$opt$objective)
+        return(f2)
+      }
+    }
+  }
   if (fit$runaway)
     warning("fit_flacc: F near zero in all years (max ", signif(Fmx, 2), "), R0 ", signif(fit$report$R0, 3),
-            ": a large-stock solution, not the optimum. Refit from another start (e.g. start = the par of a fit with ",
-            "ngtg = 1, or a lower R0).", call. = FALSE)
+            ": a large-stock solution", if (!isFALSE(settings$runaway_retry) && is.null(start_in)) " (also from R0 starts x 2, 0.5, 4)",
+            ". Refit from another start (e.g. start = the par of a fit with ngtg = 1, or a lower R0), or add data that ",
+            "inform the scale (an index).", call. = FALSE)
   fit$prbrp <- tryCatch(flacc_prbrp(fit), error = function(e) NULL)
   fit$refpts <- tryCatch(flacc_refpts(fit), error = function(e) { warning("reference points: ", conditionMessage(e)); NULL })
   if (requireNamespace("FLCore", quietly = TRUE)) fit$flr <- tryCatch(flacc_flr_basic(fit), error = function(e) {
