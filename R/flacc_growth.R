@@ -12,17 +12,33 @@
 #' @param maxsd range of the groups in SDs of Linf.
 #' @param cv total CV of length at age.
 #' @param cv_res within-group CV; default `cv / sqrt(n)` (`cv` when `n = 1`).
+#' @param grid `"equal"` (default): `n` equally spaced z over +-`maxsd` with normal weights, rescaled to unit
+#'   variance; `"gh"`: Gauss-Hermite nodes and weights of the standard normal (the optimal quadrature for few groups;
+#'   `maxsd` is not used).
 #' @return list with `n`, `z`, `w`, `cv`, `cv_res`, `cv_between`.
 #' @export
-flacc_gtg <- function(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL) {
-  n <- as.integer(n)
+flacc_gtg <- function(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL, grid = c("equal", "gh")) {
+  grid <- match.arg(grid); n <- as.integer(n)
   if (n == 1L) return(list(n = 1L, z = 0, w = 1, cv = cv, cv_res = cv, cv_between = 0))
   cv_res <- cv_res %||% (cv / sqrt(n))
   if (cv_res >= cv) stop("cv_res must be smaller than cv")
-  z <- seq(-maxsd, maxsd, length.out = n)
-  w <- stats::dnorm(z); w <- w / sum(w)
+  if (grid == "gh") {
+    e <- gh_normal(n); z <- e$z; w <- e$w
+  } else {
+    z <- seq(-maxsd, maxsd, length.out = n)
+    w <- stats::dnorm(z); w <- w / sum(w)
+  }
   z <- z / sqrt(sum(w * z^2))
-  list(n = n, z = z, w = w, cv = cv, cv_res = cv_res, cv_between = sqrt(cv^2 - cv_res^2), maxsd = maxsd)
+  list(n = n, z = z, w = w, cv = cv, cv_res = cv_res, cv_between = sqrt(cv^2 - cv_res^2), maxsd = maxsd, grid = grid)
+}
+
+# Gauss-Hermite nodes and weights for the standard normal (probabilists' Hermite, Golub-Welsch): eigenvalues of the
+# symmetric tridiagonal Jacobi matrix with off-diagonal sqrt(1:(n-1)); weights = squared first eigenvector components.
+gh_normal <- function(n) {
+  if (n == 1L) return(list(z = 0, w = 1))
+  J <- matrix(0, n, n); od <- sqrt(seq_len(n - 1)); J[cbind(1:(n - 1), 2:n)] <- od; J[cbind(2:n, 1:(n - 1))] <- od
+  e <- eigen(J, symmetric = TRUE); o <- order(e$values)
+  list(z = e$values[o], w = (e$vectors[1, o])^2)
 }
 
 #' Within-year timing nodes of a data source
