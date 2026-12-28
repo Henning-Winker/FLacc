@@ -6,28 +6,29 @@
 \usage{
 flacc_flr(
   fit,
-  what = c("stock", "fa", "vb", "indices", "q", "len", "age", "alk"),
+  what = c("stock", "fa", "vb", "indices", "q", "len", "age", "alk", "sr"),
   nsim = 1
 )
 }
 \arguments{
 \item{fit}{a `flacc_fit`.}
 
-\item{what}{elements to return, any of `"stock"`, `"fa"`, `"vb"`, `"indices"`, `"q"`, `"len"`, `"age"`, `"alk"`
-(default all).}
+\item{what}{elements to return, any of `"stock"`, `"fa"`, `"vb"`, `"indices"`, `"q"`, `"len"`, `"age"`, `"alk"`,
+`"sr"` (default all).}
 
-\item{nsim}{iterations of the stock (1: the MLE; more: parameter draws, see [flacc2FLStockR()]).}
+\item{nsim}{iterations of the stock and the FLSR (1: the MLE; more: parameter draws, see [flacc2FLStockR()]).}
 }
 \value{
 a named list: `stock` (FLStockR), `fa` and `vb` (FLQuants by fleet), `indices` (list of FLIndices `exp`
-  and `obs`), `q` (FLPar), `len` and `age` (lists of FLQuants `exp` and `obs`), `alk` (data frame).
+  and `obs`), `q` (FLPar), `len` and `age` (lists of FLQuants `exp` and `obs`), `alk` (data frame), `sr` (FLSR).
 }
 \description{
 One call for the FLR objects of a fit, as a list: the stock ([flacc2FLStockR()]) and the extractors [flacc_fa()],
-[flacc_vb()], [flacc_index()], [flacc_q()], [flacc_len()], [flacc_age()] and [flacc_alk()]. Use those functions for
+[flacc_vb()], [flacc_index()], [flacc_q()], [flacc_len()], [flacc_age()], [flacc_alk()] and [flacc_sr()]. Use those functions for
 their options (fleet groups, numbers instead of proportions, selected gears); this function uses their defaults.
 Elements that do not apply to the fit are left out (`fa` in seasonal models, `indices` and `q` without indices,
-`age` without age compositions, `alk` without age-length keys).
+`age` without age compositions, `alk` without age-length keys, `sr` with a stock-recruitment other than
+Beverton-Holt or hockey stick).
 }
 \examples{
 \dontrun{

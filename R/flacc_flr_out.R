@@ -223,16 +223,17 @@ flacc_alk <- function(fit) {
 #' All FLR objects of a fit
 #'
 #' One call for the FLR objects of a fit, as a list: the stock ([flacc2FLStockR()]) and the extractors [flacc_fa()],
-#' [flacc_vb()], [flacc_index()], [flacc_q()], [flacc_len()], [flacc_age()] and [flacc_alk()]. Use those functions for
+#' [flacc_vb()], [flacc_index()], [flacc_q()], [flacc_len()], [flacc_age()], [flacc_alk()] and [flacc_sr()]. Use those functions for
 #' their options (fleet groups, numbers instead of proportions, selected gears); this function uses their defaults.
 #' Elements that do not apply to the fit are left out (`fa` in seasonal models, `indices` and `q` without indices,
-#' `age` without age compositions, `alk` without age-length keys).
+#' `age` without age compositions, `alk` without age-length keys, `sr` with a stock-recruitment other than
+#' Beverton-Holt or hockey stick).
 #' @param fit a `flacc_fit`.
-#' @param what elements to return, any of `"stock"`, `"fa"`, `"vb"`, `"indices"`, `"q"`, `"len"`, `"age"`, `"alk"`
-#'   (default all).
-#' @param nsim iterations of the stock (1: the MLE; more: parameter draws, see [flacc2FLStockR()]).
+#' @param what elements to return, any of `"stock"`, `"fa"`, `"vb"`, `"indices"`, `"q"`, `"len"`, `"age"`, `"alk"`,
+#'   `"sr"` (default all).
+#' @param nsim iterations of the stock and the FLSR (1: the MLE; more: parameter draws, see [flacc2FLStockR()]).
 #' @return a named list: `stock` (FLStockR), `fa` and `vb` (FLQuants by fleet), `indices` (list of FLIndices `exp`
-#'   and `obs`), `q` (FLPar), `len` and `age` (lists of FLQuants `exp` and `obs`), `alk` (data frame).
+#'   and `obs`), `q` (FLPar), `len` and `age` (lists of FLQuants `exp` and `obs`), `alk` (data frame), `sr` (FLSR).
 #' @examples
 #' \dontrun{
 #' flr <- flacc_flr(fit)
@@ -240,7 +241,7 @@ flacc_alk <- function(fit) {
 #' flacc_flr(fit, what = c("stock", "vb"), nsim = 200)
 #' }
 #' @export
-flacc_flr <- function(fit, what = c("stock", "fa", "vb", "indices", "q", "len", "age", "alk"), nsim = 1) {
+flacc_flr <- function(fit, what = c("stock", "fa", "vb", "indices", "q", "len", "age", "alk", "sr"), nsim = 1) {
   what <- match.arg(what, several.ok = TRUE)
   if (!requireNamespace("FLCore", quietly = TRUE)) stop("flacc_flr() needs FLCore")
   s <- fit$setup; d <- fit$data
@@ -255,5 +256,6 @@ flacc_flr <- function(fit, what = c("stock", "fa", "vb", "indices", "q", "len", 
     out$len <- list(exp = flacc_len(fit, "exp"), obs = flacc_len(fit, "obs"))
   if ("age" %in% what && length(d$caas)) out$age <- list(exp = flacc_age(fit, "exp"), obs = flacc_age(fit, "obs"))
   if ("alk" %in% what && length(s$alk)) out$alk <- flacc_alk(fit)
+  if ("sr" %in% what && (fit$settings$sr %||% "bevholt") %in% c("bevholt", "hockey")) out$sr <- flacc_sr(fit, nsim = nsim)
   out
 }
