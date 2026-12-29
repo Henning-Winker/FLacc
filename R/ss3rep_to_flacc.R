@@ -454,7 +454,11 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   ewaa <- isTRUE(rep$wtatage_switch) || isTRUE((rep$Empirical_wt_at_age %||% 0) > 0)
   if (ewaa && is.data.frame(rep$wtatage) && nrow(rep$wtatage)) {
     w <- rep$wtatage; names(w) <- tolower(names(w)); if (!"year" %in% names(w) && "yr" %in% names(w)) w$year <- w$yr   # r4ss versions differ
-    w <- w[abs(w$year) %in% years & w$seas == 1 & w$sex == 1, ]; w$year <- abs(w$year)   # SS3 3.30: negative years fill forward
+    w <- w[w$seas == 1 & w$sex == 1, ]
+    # SS3 3.30: a negative year fills forward; use it only for years without their own row
+    wn <- w[w$year < 0, ]; wn$year <- abs(wn$year); w <- w[w$year > 0, ]
+    if (nrow(wn)) { key <- paste(w$fleet, w$year); wn <- wn[!paste(wn$fleet, wn$year) %in% key, ]; w <- rbind(w, wn) }
+    w <- w[w$year %in% years, ]
     acw <- as.character(0:tmax)
     wm <- function(fl) { d <- w[w$fleet == fl, ]; if (!nrow(d)) return(NULL); m <- as.matrix(d[, acw]); rownames(m) <- d$year; m }
     wtatage <- list(stock = wm(0), spawn = wm(-2), catch = stats::setNames(lapply(fish, wm), fnames[fish]))
@@ -477,9 +481,15 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
     if (ncol(mm) == length(acw) - 1) mm <- cbind(mm, mm[, ncol(mm)])   # SS3 reports no M for the plus group: as the age before
     mm[is.na(mm)] <- mm[cbind(which(is.na(mm), arr.ind = TRUE)[, 1], pmax(which(is.na(mm), arr.ind = TRUE)[, 2] - 1, 1))]
     colnames(mm) <- acw; rownames(mm) <- ma$Yr
+    # SS3's M_at_age report is not always the M of the dynamics (its last ages can differ by a few per cent, e.g.
+    # with M breakpoints): with one season, area and morph, M = Z_at_age - F at age (fatage), the plus group from natage
+    mm <- ss3_m_from_z(rep, mm, years, tmax)
     # age 0: SS3 reports M averaged over the year with the fish present (settlement), FLacc scales M of age 0 by the
     # exposure itself: the base M at age 0 (endgrowth); variation by year judged on ages 1 and older
-    mm[, 1] <- at_age[[1]]$M[1]
+    # only when fish settle after 1 January; with settlement at the start of the year SS3's age-0 M is the M
+    mi <- rep$morph_indexing
+    late <- !is.null(mi) && "BirthAge_Rel_Jan1" %in% names(mi) && any(mi$BirthAge_Rel_Jan1 > 1e-6)
+    if (late) mm[, 1] <- at_age[[1]]$M[1]
     if (nrow(mm) > 1 && max(apply(mm[, -1, drop = FALSE], 2, function(v) diff(range(v)))) > 1e-6) {
       wtatage <- c(wtatage %||% list(), list(M = mm))
       note("natural mortality by year from SS3 (M_at_age, ", nrow(mm), " years); reference points use its mean over bio.years")
@@ -1050,4 +1060,36 @@ ss3_addtocomp <- function(d, key, known = NULL) {
   cc[!is.finite(cc)] <- 0
   d$Obs <- pmax(d$Obs * (1 + nb * cc) - cc, 0)
   list(d = d, add = add)
+}
+
+
+# M by year and age from SS3's Z_at_age minus F at age (all fleets), with the plus group solved from the numbers;
+# only for one season, one area and one morph, and only where it stays close to the reported M (else unchanged)
+ss3_m_from_z <- function(rep, mm, years, tmax) {
+  z <- rep$Z_at_age; fa <- rep$fatage; na <- rep$natage
+  if (is.null(z) || is.null(fa) || is.null(na) || !nrow(z) || !nrow(fa)) return(mm)
+  if (isTRUE(rep$nseasons > 1) || isTRUE(rep$nareas > 1) || length(unique(na$Morph)) > 1 || length(unique(na$Area)) > 1) return(mm)
+  ac <- as.character(0:tmax); a1 <- as.character(0:(tmax - 1))
+  fa <- fa[fa$Era == "TIME" & fa$Sex == 1, ]
+  if (!all(ac %in% names(fa)) || !all(a1 %in% names(z))) return(mm)
+  Fy <- rowsum(as.matrix(fa[, ac]), fa$Yr)
+  z <- z[z$Sex == 1 & (if ("Bio_Pattern" %in% names(z)) z$Bio_Pattern == 1 else TRUE), ]
+  na <- na[na[["Beg/Mid"]] == "B" & na$Sex == 1 & na$Era %in% c("TIME", "FORE"), ]
+  out <- mm
+  for (y in rownames(mm)) {
+    zz <- unlist(z[z$Yr == as.integer(y), a1])[seq_len(tmax)]; ff <- Fy[match(y, rownames(Fy)), ]
+    if (length(zz) != tmax || anyNA(zz) || anyNA(ff)) next
+    m <- zz - ff[seq_len(tmax)]
+    n0 <- unlist(na[na$Yr == as.integer(y), ac]); n1 <- unlist(na[na$Yr == as.integer(y) + 1, ac])
+    mp <- NA
+    if (length(n0) == tmax + 1 && length(n1) == tmax + 1) {
+      r <- (n1[tmax + 1] - n0[tmax] * exp(-zz[tmax])) / n0[tmax + 1]
+      if (is.finite(r) && r > 0) mp <- -log(r) - ff[tmax + 1]
+    }
+    if (!is.finite(mp)) mp <- m[tmax]
+    v <- c(m, mp)
+    ok <- is.finite(v) & v > 0 & abs(v - mm[y, ]) < 0.05 + 0.25 * mm[y, ]
+    out[y, ok] <- v[ok]
+  }
+  out
 }
