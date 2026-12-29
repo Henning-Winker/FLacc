@@ -102,7 +102,7 @@ flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
   # catch, time series
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f)
     data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = 1, Yr = yrs, Seas = 1, Time = yrs + 0.5,
-               Obs = d$C[, f], Exp = r$Cpred[, f], se = flacc_catch_sd(fit$settings$catch.sd, d$fleets)[f], F = Fm[, f], Like = 0,
+               Obs = d$C[, f], Exp = r$Cpred[, f], se = flacc_catch_sd_y(fit$settings$catch.sd, d$fleets, ny)[, f], F = Fm[, f], Like = 0,
                ret_bio = r$Cpred[, f], dead_bio = r$Cpred[, f])))
   wt <- r$wt_v %||% s$wt_v
   ts <- data.frame(Area = 1, Yr = c(yrs[1] - 2, yrs[1] - 1, yrs), Era = c("VIRG", "INIT", rep("TIME", ny)), Seas = 1,
@@ -389,7 +389,7 @@ flacc_ss3rep_struct <- function(fit, out, peel_years = NULL) {
   csd <- flacc_catch_sd(fit$settings$catch.sd, d$fleets)
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(nse), function(q)
     data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = garea(d$fleets[f]), Yr = yrs, Seas = q, Time = yrs + sst[q] + dur[q] / 2,
-               Obs = Cs[, q, f], Exp = Cp[, q, f], Mult = 1, `Exp*Mult` = Cp[, q, f], se = csd[f],
+               Obs = Cs[, q, f], Exp = Cp[, q, f], Mult = 1, `Exp*Mult` = Cp[, q, f], se = flacc_catch_sd_y(fit$settings$catch.sd, d$fleets, ny)[, f],
                F = vapply(seq_len(ny), function(y) Fq(y, q, f), 0), Like = 0,
                sel_bio = Cp[, q, f] + Dp[, q, f], dead_bio = Cp[, q, f] + dm[f] * Dp[, q, f], ret_bio = Cp[, q, f], check.names = FALSE)))))
   discard <- data.frame()

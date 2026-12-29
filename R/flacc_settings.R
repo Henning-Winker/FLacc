@@ -25,7 +25,9 @@
 #'
 #' **Catch, F and recruitment**
 #' * `catch.sd` (0.05): SD of log catch (FLicc); one value, or one per fleet (named, or in fleet order), e.g. a
-#'   larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets).
+#'   larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets); or a years x fleets
+#'   matrix (columns by fleet name or in fleet order), SD by year as SS3's catch SE ([ss3rep_to_flacc()] sets it when
+#'   SS3's SE changes over years). The F method (`"auto"`) and reference tables use the median by fleet.
 #' * `sigmaF`: `NULL` (default) = F free in each year and fleet (catch conditioning, as RCM and
 #'   JABBA3 `frw = "gaps"`); a number = random walk penalty on log F with that SD (FLicc).
 #' * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
@@ -72,6 +74,9 @@
 #' * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
 #'   `h.prior = c(mean, SD)` on `h.bounds`.
 #' * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
+#' * `dm_share` (NULL): named by gear, the gear whose theta it uses (SS3: one theta per fleet for its retained,
+#'   discard and whole-catch samples). `dm_prior` (NULL): `c(mean, sd)`, normal prior on ln(theta) of each estimated
+#'   theta (SS3's DM parameter prior; both set by [ss3rep_to_flacc()]).
 #' * `sex_change` (NULL): sequential hermaphroditism, `list(from = "M", rate = )` with the fraction of fish of each age
 #'   (0..tmax) that change sex (protandry from males, `from = "F"` protogyny), or `a50`, `sd`, `asym` (SS3:
 #'   asym x pnorm((age - a50) / sd)); `timing = "age"` (default: on ageing, once a year) or `"season"` (at the start of
@@ -286,6 +291,9 @@
 #' * `comp_part` (NULL): by gear, the part of the catch its length samples measure: "retained" (default for fleets
 #'   with retention), "discard" or "total".
 #' * `comp_nkeep` (NULL): by gear, SS3 CompressBins: length bins from `nkeep` on pooled (observed and expected).
+#' * `comp_tail` (NULL): SS3 tail compression (`mintailcomp`): by gear, a data frame `year, lo, hi` of the first and
+#'   last length bin used in each sample (lower limits); the bins below `lo` are pooled into `lo` and those above `hi`
+#'   into `hi`, observed and expected, before `add_to_comp`. [ss3rep_to_flacc()] sets it from SS3's `lendbase`.
 #' * `comp_sex_joint` (FALSE): sexed length samples always fitted jointly over length and sex (SS3), also when one
 #'   sex has no fish in the sample (default: within the measured sex).
 #' * `comp_catch` (FALSE): fishery length samples predicted from the catch of their season (Baranov N (1 - e^-Zd) / Z
@@ -334,7 +342,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_catch = FALSE, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

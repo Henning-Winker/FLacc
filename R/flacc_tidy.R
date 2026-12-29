@@ -140,7 +140,7 @@ flacc_tidy_settings <- function(data, settings) {
   if (!is.null(settings$var_group)) { settings$sets.var <- grp(settings$var_group, "var_group"); settings$var_group <- NULL }
   # catch SD with a default
   cs <- settings$catch.sd
-  if (length(cs) > 1 && ".default" %in% names(cs)) {
+  if (!is.matrix(cs) && length(cs) > 1 && ".default" %in% names(cs)) {
     v <- stats::setNames(rep(cs[[".default"]], length(data$fleets)), data$fleets)
     o <- cs[setdiff(names(cs), ".default")]; v[names(o)] <- o
     settings$catch.sd <- v

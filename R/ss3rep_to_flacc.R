@@ -303,6 +303,21 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     rel <- max(abs(vbL / e$Len_Mid - 1)[e$int_Age >= 1], na.rm = TRUE)
     if (!isTRUE(gm == 1) || !is.finite(rel) || rel > 0.01) {
       at_age[[sx]]$laa <- list(beg = e$Len_Beg, mid = e$Len_Mid, sd_beg = e$SD_Beg, sd_mid = e$SD_Mid)
+      # SS3 growth option 1 with its parameters: exact lengths and SDs at any time of the year (survey months), where
+      # they reproduce SS3's lengths at the start and middle of the year
+      cvt <- rep$growthCVtype %||% ""
+      if (isTRUE(gm == 1) && all(is.finite(c(g$L_a_A1, g$A1, g$K, g$Linf, g$CVmin, g$CVmax))) && cvt %in% c("CV=f(LAA)", "CV=f(A)")) {
+        L2 <- if (is.finite(g$L_a_A2 %||% NA)) g$L_a_A2 else g$Linf; A2 <- min(g$A2 %||% tmax, tmax)
+        g3 <- list(Lmin = rep$lbinspop[1], L1 = g$L_a_A1, A1 = g$A1, Linf = g$Linf, K = g$K, CVmin = g$CVmin, CVmax = g$CVmax,
+                   L2 = L2, A2 = A2, cvtype = if (cvt == "CV=f(A)") "age" else "length")
+        a3 <- e$int_Age; ok3 <- a3 < max(a3) & a3 >= 0
+        f3 <- function(x) ifelse(x >= g3$A1, g3$Linf + (g3$L1 - g3$Linf) * exp(-g3$K * (x - g3$A1)), g3$Lmin + (g3$L1 - g3$Lmin) * x / g3$A1)
+        err <- max(abs(c(f3(a3) / e$Len_Beg, f3(a3 + 0.5) / e$Len_Mid)[c(ok3, ok3)] - 1), na.rm = TRUE)
+        if (is.finite(err) && err < 1e-3) {
+          at_age[[sx]]$laa$ss3 <- g3
+          note("growth of sex ", sx, ": SS3 growth (L1 at A1, K, Linf; ", cvt, ") at the exact sampling times (plus group: SS3's values interpolated)")
+        }
+      }
       note("growth of sex ", sx, ": SS3's mean length and SD at age (start and middle of the year) used for the length keys",
            " (SS3 growth option ", gm, "; von Bertalanffy differs by up to ", round(100 * rel), "%)")
     }
@@ -425,10 +440,36 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     }
     stats::median(d$se, na.rm = TRUE) }, 0.1)
   names(csd) <- fnames[fish]; csd[!is.finite(csd)] <- 0.05
+  # SS3's catch SE by year where it changes over years (e.g. 0.2 in early, 0.1 in recent years): a years x fleets matrix
+  cse <- vapply(fish, function(f) {
+    d <- rep$catch[rep$catch$Fleet == f, ]; v <- tapply(d$se, d$Yr, stats::median)
+    out <- unname(v[as.character(years)]); out[!is.finite(out)] <- csd[[fnames[f]]]; out }, numeric(length(years)))
+  cse <- matrix(cse, length(years), dimnames = list(years, fnames[fish]))
+  byc <- vapply(fish, function(f) isTRUE(any(rep$catch$Like[rep$catch$Fleet == f] == "BYCATCH", na.rm = TRUE)), TRUE)
+  if (any(byc)) cse[, byc] <- matrix(csd[byc], length(years), sum(byc), byrow = TRUE)
+  if (any(apply(cse, 2, function(v) diff(range(v)) > 1e-8))) {
+    note("catch SE by year from SS3 (", paste0(colnames(cse), " ", apply(cse, 2, function(v) paste(sort(unique(round(v, 3))), collapse = "/")), collapse = ", "), ")")
+    csd <- cse
+  }
   # recruitment settings
-  st <- list(sigR = sigR, catch.sd = if (length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
+  st <- list(sigR = sigR, catch.sd = if (!is.matrix(csd) && length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE, catch_wt = "selected")
+  # SS3 tail compression (mintailcomp): the used bins of each length sample (lendbase lists them after compression);
+  # the bins outside are pooled into the first and last used bin, for observed and expected
+  if (nrow(lb)) {
+    ct <- lapply(split(lb, lb$gear), function(d) {
+      z <- do.call(rbind, lapply(split(d, d$Yr), function(x) data.frame(year = x$Yr[1], lo = min(x$Bin), hi = max(x$Bin))))
+      z[z$lo > min(lbin) | z$hi < max(lbin), , drop = FALSE] })
+    ct <- ct[vapply(ct, nrow, 1L) > 0]
+    if (length(ct)) {
+      st$comp_tail <- ct
+      note("SS3 tail compression of length samples (", sum(vapply(ct, nrow, 1L)), " samples): outer bins pooled into the first and last used bin")
+    }
+  }
   note("catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3")
+  # fishery length samples from the catch of their season at the season's mid-time key, as SS3 (not the numbers spread
+  # through the year: for fast-growing young fish, such as discards, the expected lengths differ by about 1 cm)
+  st$comp_catch <- TRUE
   if (length(sel_tv)) st$sel_tv <- sel_tv
   if (length(ret_ss3)) {
     rr <- ret_ss3[names(ret_ss3) %in% names(catch)]
@@ -520,6 +561,18 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       st$dm_lntheta <- stats::setNames(dmt$lntheta, dmt$gear)
       pr_dm <- rep$parameters[dmt$par, ]; st$dm_bounds <- c(min(pr_dm$Min), max(pr_dm$Max))
       st$dm_fixed <- dmt$gear[dmt$fixed]
+      # SS3: one theta per fleet, shared by its retained, discard and whole-catch samples
+      lk <- intersect(link_gears, gears_all <- names(lfd))
+      sh <- stats::setNames(sub("_(disc|whole)$", "", lk), lk); sh <- sh[sh %in% dmt$gear]
+      if (length(sh)) { st$dm_share <- sh; note("DM theta shared by fleet: ", paste0(names(sh), " = ", sh, collapse = ", ")) }
+      # SS3's prior on ln(theta) (normal, Pr_type 6): one prior for all where they agree
+      ptp <- as.character(pr_dm$Pr_type); pm <- suppressWarnings(as.numeric(pr_dm$Prior)); psd <- suppressWarnings(as.numeric(pr_dm$Pr_SD))
+      okp <- grepl("Normal", ptp, ignore.case = TRUE) & is.finite(pm) & is.finite(psd) & psd > 0 & !dmt$fixed
+      if (any(okp)) {
+        st$dm_prior <- c(stats::median(pm[okp]), stats::median(psd[okp]))
+        if (length(unique(round(pm[okp], 6))) > 1 || length(unique(round(psd[okp], 6))) > 1) note("SS3 DM priors differ by fleet: the median used")
+        note("SS3 prior on ln(DM theta): normal(", signif(st$dm_prior[1], 3), ", ", signif(st$dm_prior[2], 3), ")")
+      }
       note("Dirichlet-multinomial as in SS3 (", st$dm_theta, "): ln(theta) ",
            paste0(dmt$gear, " ", round(dmt$lntheta, 2), ifelse(dmt$fixed, " (fixed)", ""), collapse = ", "))
     } else note("comp_error = 'dm': no DM parameters in SS3; ln(theta) estimated for every gear with compositions")
@@ -616,7 +669,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   data <- flacc_data(catch = catch, lfd = FLCore::FLQuants(lfd), indices = if (length(indices)) indices else NULL,
                      lhpar = lhpar, at_age = aa, sel_fun = sel_fun[names(lfd)], surveys = setdiff(names(lfd), fnames[fish]), timing = timing,
                      index.sel = index.sel, index.units = index.units, index.time = index.time,
-                     years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
+                     years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa, ess = Inf,   # SS3's N, no cap
                      age_bins = if (!is.null(alk) || !is.null(caa)) agebin else NULL, wtatage = wtatage)
   if (!is.null(Ceq) && any(Ceq > 0)) data$C_eq <- Ceq
   # SS3's discard amounts (biomass) of the retention fleets, fitted with SS3's normal likelihood (SD = Std_use)
