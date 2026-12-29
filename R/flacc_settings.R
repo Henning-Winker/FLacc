@@ -74,7 +74,7 @@
 #' * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
 #'   deviations), for a first year that is not in equilibrium; at most the oldest age below the plus group.
 #' * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
-#'   `h.prior = c(mean, SD)` on `h.bounds`.
+#'   `h.prior = c(mean, SD)` on `h.prior_bounds` (SS3's parameter bounds; default `h.bounds`).
 #' * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
 #' * `dm_share` (NULL): named by gear, the gear whose theta it uses (SS3: one theta per fleet for its retained,
 #'   discard and whole-catch samples). `dm_prior` (NULL): `c(mean, sd)`, normal prior on ln(theta) of each estimated
@@ -303,6 +303,8 @@
 #'   into `hi`, observed and expected, before `add_to_comp`. [ss3rep_to_flacc()] sets it from SS3's `lendbase`.
 #' * `comp_sex_joint` (FALSE): sexed length samples always fitted jointly over length and sex (SS3), also when one
 #'   sex has no fish in the sample (default: within the measured sex).
+#' * `sel_minL` (NULL): SS3's rule for population length bins below the first data bin: the selectivity of the SS3
+#'   forms is that at this length (mid of the first data bin) times (L / sel_minL)^2.
 #' * `comp_bins` (NULL): lower edges of data length bins wider than the length grid (all among `data$LB`): the
 #'   expected length compositions are pooled into these bins (SS3 data bins over finer population bins).
 #' * `sr_ss3_dev` (NULL): SS3's survival-based stock-recruitment (type 7) applies the recruitment deviation inside the
@@ -362,7 +364,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.start = NULL, sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

@@ -96,18 +96,19 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   lbin <- rep$lbins
   lpop <- rep$lbinspop
   inner <- lpop[lpop >= min(lbin) - 1e-6 & lpop <= max(lbin) + 1e-6]
-  comp_bins <- NULL
+  comp_bins <- NULL; sel_minL <- NULL
   if (length(lpop) > length(lbin) && !anyNA(match(round(lbin, 4), round(lpop, 4)))) {   # data bins among the pop bins
     if (length(inner) != length(lbin)) comp_bins <- lbin    # wider data bins: pop bins pooled into them (settings$comp_bins)
     note("length grid: SS3's population bins (", signif(min(lpop), 3), "-", max(lpop), "); the data bins (", min(lbin), "-", max(lbin),
          if (!is.null(comp_bins)) ", some wider than the population bins" else "", ") take the expected numbers outside them, as in SS3")
     lbin <- lpop
+    sel_minL <- if (length(rep$lbins) > 1) rep$lbins[1] + (rep$lbins[2] - rep$lbins[1]) / 2 else NULL   # SS3's small-fish rule
   }
   nlb <- length(lbin)
   lb <- rep$lendbase
   lb <- if (is.null(lb) || !nrow(lb)) data.frame() else lb[!is.na(lb$Yr) & lb$Yr %in% years, ]
   ack <- intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(lb))
-  acl <- ss3_addtocomp(lb, ack, ss3_info_add(rep$len_data_info, rep$FleetNames)); lb <- acl$d
+  acl <- ss3_addtocomp(lb, ack, ss3_info_add(rep$len_data_info %||% rep$Length_comp_error_controls, rep$FleetNames)); lb <- acl$d
   # SS3 logistic retention (pattern 1) by fleet: inflection, width, asymptote (logit), discard mortality, deviations
   ret_ss3 <- list(); p <- rep$parameters
   if (retention) for (f in fish) {
@@ -391,7 +392,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   aca <- list(add = numeric(0))
   if (!is.null(ab) && nrow(ab)) { ab <- ab[!is.na(ab$Yr), ]
     aca <- ss3_addtocomp(ab, intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(ab)),
-                         ss3_info_add(rep$age_data_info, rep$FleetNames)); ab <- aca$d }
+                         ss3_info_add(rep$age_data_info %||% rep$Age_comp_error_controls, rep$FleetNames)); ab <- aca$d }
   have_cb <- !is.null(cb) && any(!is.na(cb$Yr)); have_ab <- !is.null(ab) && any(!is.na(ab$Yr))
   if (have_cb || have_ab) {
     am <- rep$age_error_mean; asd <- rep$age_error_sd
@@ -442,7 +443,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   wtatage <- NULL
   ewaa <- isTRUE(rep$wtatage_switch) || isTRUE((rep$Empirical_wt_at_age %||% 0) > 0)
   if (ewaa && is.data.frame(rep$wtatage) && nrow(rep$wtatage)) {
-    w <- rep$wtatage; w <- w[w$year > 0 & w$seas == 1 & w$sex == 1, ]
+    w <- rep$wtatage; names(w) <- tolower(names(w)); if (!"year" %in% names(w) && "yr" %in% names(w)) w$year <- w$yr   # r4ss versions differ
+    w <- w[abs(w$year) %in% years & w$seas == 1 & w$sex == 1, ]; w$year <- abs(w$year)   # SS3 3.30: negative years fill forward
     acw <- as.character(0:tmax)
     wm <- function(fl) { d <- w[w$fleet == fl, ]; if (!nrow(d)) return(NULL); m <- as.matrix(d[, acw]); rownames(m) <- d$year; m }
     wtatage <- list(stock = wm(0), spawn = wm(-2), catch = stats::setNames(lapply(fish, wm), fnames[fish]))
@@ -527,6 +529,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   if (length(sel_mir)) st$sel_mirror <- sel_mir
   if (isTRUE(st_alk_joint)) st$alk_sex_joint <- TRUE
   if (!is.null(comp_bins)) st$comp_bins <- comp_bins
+  if (!is.null(sel_minL) && min(lpop) < min(rep$lbins)) st$sel_minL <- sel_minL
   # SS3 F method: 2 = F as parameters, 3 = hybrid, 4 = parameters for the fleets with F_fleet_<f>_YR_ parameters
   fmeth <- suppressWarnings(as.integer(rep$F_method))
   if (length(fmeth) == 1 && !is.na(fmeth)) {
@@ -701,7 +704,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     st$est_h <- TRUE; st$h.bounds <- c(max(p$Min[ih], 0.2), min(p$Max[ih], 1))
     pt <- p$Pr_type[ih] %||% NA; psd <- p$Pr_SD[ih] %||% NA
     if (!is.na(pt) && !grepl("No_prior|^0$", pt) && is.finite(psd) && psd > 0 && psd < 1) {
-      if (grepl("Full_Beta|^2$", pt)) { st$h.prior <- c(p$Prior[ih], psd); st$h.prior_type <- "beta" }   # SS3 full beta: mean, SD
+      if (grepl("Full_Beta|^2$", pt)) { st$h.prior <- c(p$Prior[ih], psd); st$h.prior_type <- "beta"; st$h.prior_bounds <- c(p$Min[ih], p$Max[ih]) }   # SS3 full beta: mean, SD
       else st$h.prior <- c(p$Prior[ih], psd / p$Prior[ih])
     }
     note("steepness estimated as in SS3 (", round(h, 3), "; bounds ", paste(st$h.bounds, collapse = "-"),
@@ -977,6 +980,10 @@ ss3_wtatage_from_report <- function(rep, years, tmax, fish, fnames) {
 # SS3 addtocomp by fleet number from the report's len_data_info / age_data_info table (NULL if not reported)
 ss3_info_add <- function(info, fleetnames) {
   if (!is.data.frame(info) || !"addtocomp" %in% names(info)) return(NULL)
+  if ("Fleet" %in% names(info)) {                      # r4ss *_comp_error_controls tables (fleet numbers)
+    info <- info[!duplicated(info$Fleet), , drop = FALSE]
+    return(stats::setNames(as.numeric(info$addtocomp), as.integer(info$Fleet)))
+  }
   f <- match(rownames(info), fleetnames); if (anyNA(f)) f <- suppressWarnings(as.integer(rownames(info)))
   if (anyNA(f)) return(NULL)
   stats::setNames(as.numeric(info$addtocomp), f)

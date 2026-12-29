@@ -621,8 +621,14 @@ flacc_objective <- function(data, settings, s) {
     # natural mortality by year (wtatage M: M at age by year), else the life history's (or Lorenzen / estimated) M
     M_at <- function(y) if (is.null(wtaa$M)) M_v else wtaa$M[y, ] * s$a0f * (if (s$est_M) Mmult else 1)
     # a floor of 1e-6 keeps predicted catch and indices positive when a curve moves off the data
+    # SS3: below the first data length bin (settings$sel_minL, its mid-length), selectivity of the SS3 forms is that
+    # at the first data bin times (L / minL)^2
+    lowL <- function(v, j) {
+      if (is.null(settings$sel_minL) || s$sel_age[j] || !startsWith(data$sel_fun[[j]], "ss3")) return(v)
+      x <- s$sel_x[[j]]; k <- which.min(abs(x - settings$sel_minL)); m <- as.numeric(seq_along(x) >= k)
+      v * m + v[k] * (1 - m) * (x / x[k])^2 }
     sel <- lapply(seq_along(data$gears), function(j)
-      1e-6 + (1 - 1e-6) * sel_packed(s$sel_x[[j]], data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$sel_scale[j]))
+      1e-6 + (1 - 1e-6) * lowL(sel_packed(s$sel_x[[j]], data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$sel_scale[j]), j))
     # time-varying selectivity: random walk of one parameter (SS3 dev_link 3 / 23); sel_y[[j]][[y]] by year
     sel_y <- pyj <- vector("list", length(data$gears))
     tvj <- vapply(s$tv, `[[`, 0, "j")
@@ -645,7 +651,7 @@ flacc_objective <- function(data, settings, s) {
           sc <- s$sel_scale[j]
           pk <- if (ph$scale == "natural") log(softfloor(exp(base) * sc + cur, 1e-3 * sc, 1e-3 * sc) / sc) else base + cur
           py <- c(py[seq_len(kp - 1)], pk, py[-seq_len(kp)]) }
-        out[[y]] <- 1e-6 + (1 - 1e-6) * sel_packed(s$sel_x[[j]], data$sel_fun[[j]], py, s$sel_scale[j]); pys[[y]] <- py
+        out[[y]] <- 1e-6 + (1 - 1e-6) * lowL(sel_packed(s$sel_x[[j]], data$sel_fun[[j]], py, s$sel_scale[j]), j); pys[[y]] <- py
       }
       sel_y[[j]] <- out; pyj[[j]] <- pys
     }
@@ -655,7 +661,7 @@ flacc_objective <- function(data, settings, s) {
     selo <- selo_y <- vector("list", length(data$gears))
     if (s$off$n) for (ko in seq_along(s$off$j)) {
       j <- s$off$j[ko]; o <- sel_off[s$off$start[ko] + 1:5]
-      mk <- function(p) 1e-6 + (1 - 1e-6) * o[5] * ss3_dnormal(s$sel_x[[j]], p + c(o[1], 0, o[2], o[3], 0, o[4]))
+      mk <- function(p) 1e-6 + (1 - 1e-6) * o[5] * lowL(ss3_dnormal(s$sel_x[[j]], p + c(o[1], 0, o[2], o[3], 0, o[4])), j)
       selo[[j]] <- mk(Sm[s$sel_start[j] + seq_len(s$sel_n[j])])
       if (!is.null(sel_y[[j]])) selo_y[[j]] <- lapply(seq_len(s$ny), function(y) mk(pyj[[j]][[y]]))
     }
@@ -1080,6 +1086,9 @@ flacc_objective <- function(data, settings, s) {
         E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(kt(tm$tau[kk]))]] * nn) %*% al$S))
       }
       tA <- tAE_of(al); if (!is.null(tA)) E <- tA %*% E
+      # selectivity at length of the sample's sex (cancels within a sex; sets the sex ratio at length of joint samples)
+      if (!is.na(ja) && !s$sel_age[ja] && al$sex %in% c("F", "M")) {
+        sv <- sel_sex(ja, y, if (al$sex == "F") 1 else 2)[al$lc]; E <- E * rep(sv, each = nrow(E)) }
       Ealk[[length(Ealk) + 1]] <- E
     }
     agrp <- s$alk_grp %||% seq_along(s$alk)
@@ -1216,7 +1225,8 @@ flacc_objective <- function(data, settings, s) {
       if (hs) nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(s$bp0, settings$hs.bounds), s$bp_logitsd, TRUE)
       else if (identical(settings$h.prior_type, "beta") && length(settings$h.prior) >= 2) {
         # SS3 full beta prior (Pr_type 2): mean and SD of h on its bounds
-        hb <- settings$h.bounds; mu <- (settings$h.prior[1] - hb[1]) / (hb[2] - hb[1]); sdx <- settings$h.prior[2] / (hb[2] - hb[1])
+        hb <- settings$h.prior_bounds %||% settings$h.bounds      # SS3: the beta on the parameter's own bounds
+        mu <- (settings$h.prior[1] - hb[1]) / (hb[2] - hb[1]); sdx <- settings$h.prior[2] / (hb[2] - hb[1])
         tau <- mu * (1 - mu) / sdx^2 - 1; xh <- (h - hb[1]) / (hb[2] - hb[1])
         nll_s <- nll_s - ((tau * mu - 1) * log(xh) + (tau * (1 - mu) - 1) * log(1 - xh))
       }
