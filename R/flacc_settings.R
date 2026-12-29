@@ -208,6 +208,10 @@
 #' **Settlement and the initial state**
 #' * `settle` (0): time of settlement as a fraction of the year (SS3 (Settle_Month - 1) / 12). Age-0 fish are in the
 #'   stock after settlement only: their M and F are scaled by 1 - settle (dynamics, equilibria, reference points).
+#'   Several times give settlement groups (SS3 settlement morphs): the growth groups are repeated once per settlement,
+#'   with shares `settle_frac` of the recruits (default equal) and an age offset for growth `settle_dt` (real age =
+#'   age + time - settle_dt; default the settlement time less the earliest one). With seasons, each time must be the
+#'   start of a season.
 #' * `catch_wt` (`"age"`): catch weight at age. `"age"`: each row's mean weight at mid-year; `"selected"`: the mean weight
 #'   of the fish each fleet selects, from selectivity at length and weight at length through the mid-year length key (as
 #'   SS3); fleets with selectivity at age, empirical weight at age and explicit seasons keep the mean weight. Reference
@@ -364,7 +368,7 @@ flacc_settings <- function(...) {
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
             obs.error = "additive", sdi.start = NULL, sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, settle_frac = NULL, settle_dt = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,

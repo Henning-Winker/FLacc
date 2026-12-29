@@ -67,6 +67,17 @@ flacc_setup <- function(data, settings) {
   ng0 <- gtgs[[1]]$n
   if (!is.null(area)) gtgs <- lapply(gtgs, function(g) { g$z <- rep(g$z, area$n); g$w <- rep(g$w, area$n) * rep(area$frac0, each = g$n)
     g$n <- g$n * area$n; g })
+  # settlement groups (settings$settle with several times, shares settings$settle_frac): the growth groups repeated once
+  # per settlement, each with its share of the recruits, its settlement time (st) and its age offset for growth (dt:
+  # real age = age + time - dt; by default the settlement time less the earliest one)
+  set_t <- as.numeric(settings$settle %||% 0); nset <- length(set_t)
+  if (nset > 1) {
+    if (!is.null(area)) stop("settlement groups are not yet available with areas")
+    fr <- as.numeric(settings$settle_frac %||% rep(1 / nset, nset)); if (length(fr) != nset || any(fr < 0)) stop("settle_frac: one share >= 0 per settlement")
+    fr <- fr / sum(fr); dts <- as.numeric(settings$settle_dt %||% (set_t - min(set_t)))
+    gtgs <- lapply(gtgs, function(g) { n0 <- g$n; g$z <- rep(g$z, nset); g$w <- rep(g$w, nset) * rep(fr, each = n0)
+      g$dt <- rep(dts, each = n0); g$st <- rep(set_t, each = n0); g$set <- rep(seq_len(nset), each = n0); g$n <- n0 * nset; g })
+  }
   gtg <- gtgs[[1]]; rho <- gtg$cv_res / gtg$cv
   # znodes: a number of equally spaced nodes, list(tau, w), or "ss3" (SS3: the fishing selectivity at age of each
   # season from the length key at the season's middle)
@@ -155,7 +166,9 @@ flacc_setup <- function(data, settings) {
   wt_a <- cwt_a <- mat_a <- numeric(R)
   for (i in seq_len(ns)) {
     bi <- bs[[i]]; rr <- which(row_sex == i)
-    if (isTRUE(bi$gtg_bio)) {
+    # settlement groups grow at their own real age: biology from their length keys (weight and maturity at length)
+    len_bio <- isTRUE(bi$gtg_bio) || (nset > 1 && all(is.finite(c(bi$a %||% NA, bi$b %||% NA, bi$L50 %||% NA, bi$L95 %||% NA))))
+    if (len_bio) {
       use_len[rr] <- 1
       Wl[rr, ] <- matrix(bi$a * Lmid^bi$b, length(rr), nl, byrow = TRUE)
       if (!(ns == 2 && i == 2))
@@ -182,20 +195,26 @@ flacc_setup <- function(data, settings) {
   M_v <- unlist(lapply(seq_len(ns), function(i) rep(bs[[i]]$M_a, ng)))
   # settlement after 1 January (SS3 Settle_Month): age-0 fish are in the stock for the part of the year after
   # settlement, so their M and F are scaled by it (a0f); dynamics, equilibria and reference points alike
-  settle <- settings$settle %||% 0
-  if (settle < 0 || settle >= 1) stop("settle must be in [0, 1)")
-  a0f <- ifelse(row_age == 1, 1 - settle, 1)
+  # several settlements (settlement groups): each row's own settlement time
+  settle <- as.numeric(settings$settle %||% 0)
+  if (any(settle < 0 | settle >= 1)) stop("settle must be in [0, 1)")
+  row_grp <- rep(rep(seq_len(ng), each = na), ns)
+  set_row <- if (length(settle) > 1) gtg$st[row_grp] else rep(settle, R)
+  a0f <- ifelse(row_age == 1, 1 - set_row, 1)
   # with seasons: settlement at the start of a season k; age-0 fish are absent (no M, no F, not sampled) before it,
   # and the annual exposure (equilibria) is the M-weighted share of the year from k on
   nse0 <- as.integer(settings$nseason %||% 1); a0s <- NULL
-  if (nse0 > 1 && settle > 0) {
+  if (nse0 > 1 && any(settle > 0)) {
     sd0 <- flacc_season_dur(settings$season_dur, nse0); st0 <- c(0, cumsum(sd0)[-nse0])
-    ks <- which(abs(st0 - settle) < 1e-6)
-    if (!length(ks)) stop("with seasons, settle must be the start of a season (", paste(round(st0, 4), collapse = ", "), ")")
+    ks <- vapply(settle, function(x) { k <- which(abs(st0 - x) < 1e-6); if (!length(k)) stop("with seasons, settle must be the start of a season (",
+      paste(round(st0, 4), collapse = ", "), ")"); k }, 1L)
+    ks_row <- if (length(settle) > 1) ks[gtg$set[row_grp]] else rep(ks, R)
     ms0 <- rep_len(as.numeric(settings$M_season %||% 1), nse0); ms0 <- ms0 / sum(ms0 * sd0)
-    ind <- as.numeric(seq_len(nse0) >= ks); f0 <- sum(ms0 * sd0 * ind)
+    ind <- lapply(seq_len(nse0), function(q) as.numeric(q >= ks_row))                     # by season: row present
+    f0 <- Reduce(`+`, Map(function(i, q) ms0[q] * sd0[q] * i, ind, seq_len(nse0)))         # by row: annual exposure
     a0f <- ifelse(row_age == 1, f0, 1)
-    a0s <- list(M = lapply(ind, function(i) ifelse(row_age == 1, i / f0, 1)), F = lapply(ind, function(i) ifelse(row_age == 1, i, 1)))
+    # (a negligible M before settlement keeps Z > 0 in the catch equations of the absent rows)
+    a0s <- list(M = lapply(ind, function(i) ifelse(row_age == 1, pmax(i, 1e-8) / f0, 1)), F = lapply(ind, function(i) ifelse(row_age == 1, i, 1)))
   }
   # M by season and age (biol$bs[[sex]]$M_sa: seasons x ages, e.g. SS3 seasonal M at age): rates by row and season;
   # the annual M is their duration-weighted sum
@@ -527,7 +546,7 @@ flacc_precompute_growth <- function(s, data, par) {
   rp <- if (s$use_rp) s$rp_sign * exp(par$log_rp) else NULL
   cvl <- exp(par$log_cvl); cvl2 <- if (s$two_cv) exp(par$log_cvl2) else cvl
   PL <- stats::setNames(lapply(s$taus, function(t)
-    pla_ad(data$LB, data$biol$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m, rp, s$rp_sign)), s$key(s$taus))
+    pla_ad(data$LB, data$biol$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m, rp, s$rp_sign, dt = s$gtg$dt)), s$key(s$taus))
   PL <- lapply(PL, function(m) matrix(as.numeric(m), nrow(m), ncol(m)))
   bio <- s$bio_rows(PL[[s$key(0)]], PL[[s$key(0.5)]])
   s$P <- PL; s$tP <- lapply(PL, t)
@@ -604,7 +623,7 @@ flacc_objective <- function(data, settings, s) {
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
       PL <- stats::setNames(lapply(s$taus, function(t)
-        pla_ad(data$LB, b$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m, rp, s$rp_sign)), s$key(s$taus))
+        pla_ad(data$LB, b$ages, s$gtg$z, s$rho, linf, k, t0, cvl, t, cvl2, s$cvp, k2, s$a2, l2m, rp, s$rp_sign, dt = s$gtg$dt)), s$key(s$taus))
       tPL <- lapply(PL, t)
       bio <- s$bio_rows(PL[[s$key(0)]], PL[[s$key(0.5)]])
       wt_v <- bio$wt; cwt_v <- bio$cwt; mat_v <- bio$mat
