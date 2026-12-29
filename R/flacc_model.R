@@ -87,8 +87,8 @@ flacc_setup <- function(data, settings) {
     k <- match(key(t), key(kin$tau)); if (is.na(k)) stop("data$biol$keys: no key at time ", round(t, 6))
     do.call(rbind, lapply(seq_len(ns), function(i) do.call(rbind, rep(list(kin$P[[k]][[i]]), gtgs[[i]]$n))))
   }
-  taus <- unique(c(0, 0.5, zn$tau, unlist(lapply(data$comps, function(x) x$timing$tau)),
-                   unlist(lapply(data$indices, function(x) x$tau)),
+  taus <- unique(c(0, 0.5, zn$tau, unlist(lapply(data$comps, function(x) c(x$timing$tau, stats::na.omit(x$timing$tau_y)))),
+                   unlist(lapply(data$indices, function(x) c(x$tau, stats::na.omit(x$tau_y)))),
                    unlist(lapply(data$alks, function(x) x$timing$tau)),
                    unlist(lapply(data$caas, function(x) x$timing$tau))))
   # SS3 N_sub_seasons (settings$alk_subseasons): the length key of a sample (survey, or fishery sampled at given times)
@@ -239,6 +239,16 @@ flacc_setup <- function(data, settings) {
     S <- matrix(0, nl, length(lc)); S[cbind(lc, seq_along(lc))] <- 1
     list(y = x$y, sex = x$sex, gear = x$gear, timing = x$timing, N = x$N[, lc, drop = FALSE], nl_obs = colSums(x$N)[lc], S = S, lc = lc)
   })
+  # joint female and male samples (settings$alk_sex_joint, SS3 Sexes = 3): the age and sex at length, one group per
+  # gear and year with the same lengths; otherwise each sample is its own group (age at length given sex)
+  alk_grp <- seq_along(alk)
+  if (isTRUE(settings$alk_sex_joint) && length(alk)) {
+    kk <- vapply(alk, function(a) paste(a$gear, a$y, paste(a$lc, collapse = ","), sep = "|"), "")
+    for (i in seq_along(alk)) if (alk[[i]]$sex %in% c("F", "M")) {
+      m <- which(kk == kk[i] & vapply(alk, function(a) a$sex %in% c("F", "M"), TRUE))
+      alk_grp[i] <- min(m)
+    }
+  }
   # recruitment deviations: active years, bias-adjustment ramp (SS3, Methot & Taylor 2011), early (initial) devs
   yrs <- data$years
   ry <- settings$rec_years %||% c(yrs[2], yrs[ny])
@@ -340,6 +350,10 @@ flacc_setup <- function(data, settings) {
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
+       mirror = lapply(names(settings$sel_mirror), function(g) {
+         j <- match(g, data$gears); k <- match(settings$sel_mirror[[g]], data$gears)
+         if (is.na(j) || is.na(k) || !identical(data$sel_fun[[j]], data$sel_fun[[k]])) stop("sel_mirror: ", g, " and its source need the same sel_fun")
+         c(j, k) }),
        rho = rho, zn = zn, key = key, ktau = ktau, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp, a2 = a2,
        use_rp = !is.null(settings$rp) || "rp" %in% settings$est_growth,
        rp_sign = rep_len(sign(settings$rp %||% 1), ns),
@@ -362,7 +376,7 @@ flacc_setup <- function(data, settings) {
        fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
        nsp = (if (is.list(settings$spinup)) settings$spinup$n) %||% 0, spin = seq_len(ny) <= ((if (is.list(settings$spinup)) settings$spinup$n) %||% 0),
        spin_share = if (is.list(settings$spinup)) settings$spinup$share,
-       Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
+       Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk, alk_grp = alk_grp,
        AE = data$ageing_error,
        sets.q = sets.q, sets.var = sets.var, nq = max(c(0, sets.q)), nv = max(c(0, sets.var)))
 }
@@ -640,6 +654,8 @@ flacc_objective <- function(data, settings, s) {
       selo[[j]] <- mk(Sm[s$sel_start[j] + seq_len(s$sel_n[j])])
       if (!is.null(sel_y[[j]])) selo_y[[j]] <- lapply(seq_len(s$ny), function(y) mk(pyj[[j]][[y]]))
     }
+    # mirrored selectivity (settings$sel_mirror, SS3 size pattern 5 / 15): the gear takes its source gear's curve
+    for (mm in s$mirror) { sel[[mm[1]]] <- sel[[mm[2]]]; sel_y[mm[1]] <- list(sel_y[[mm[2]]]) }
     seloj <- function(j, y) if (is.null(selo_y[[j]])) selo[[j]] else selo_y[[j]][[y]]
     kof <- function(j) match(j, s$off$j)
     # selectivity of sex i (1 F, 2 M) for gear j in year y
@@ -998,11 +1014,14 @@ flacc_objective <- function(data, settings, s) {
             nr <- gm(gm(CFse[[y]][[q]], j0), j) * s$ind[[i]]
             if (s$sel_age[j]) nr <- nr * vrow(j, y, s$smid[q])
             e <- tPL[[s$key(s$smid[q])]] %*% nr
-          } else for (kk in seq_along(tm$tau)) {
-            fw <- if (nse > 1 && !cp$survey && length(tm$tau) > 1) F_at(y, tm$tau[kk], jfl) else 1
-            nr <- gm(gm(N_at(y, tm$tau[kk]), j0), j) * s$ind[[i]]
-            if (s$sel_age[j]) nr <- nr * vrow(j, y, tm$tau[kk])
-            e <- e + tm$w[kk] * fw * (tPL[[s$key(kt(tm$tau[kk]))]] %*% nr)
+          } else {
+            ty <- if (!is.null(tm$tau_y) && !is.na(tm$tau_y[y])) list(tau = tm$tau_y[y], w = 1) else tm   # the year's own time
+            for (kk in seq_along(ty$tau)) {
+              fw <- if (nse > 1 && !cp$survey && length(ty$tau) > 1) F_at(y, ty$tau[kk], jfl) else 1
+              nr <- gm(gm(N_at(y, ty$tau[kk]), j0), j) * s$ind[[i]]
+              if (s$sel_age[j]) nr <- nr * vrow(j, y, ty$tau[kk])
+              e <- e + ty$w[kk] * fw * (tPL[[s$key(kt(ty$tau[kk]))]] %*% nr)
+            }
           }
           es[[i]] <- if (s$sel_age[j]) as.vector(e) else as.vector(e) * sel_sex(j, y, i) * pv
           if (!is.na(nk)) es[[i]] <- flacc_compress(es[[i]], nk)      # SS3 CompressBins: upper bins pooled
@@ -1040,16 +1059,27 @@ flacc_objective <- function(data, settings, s) {
     # at length cancels); multinomial over ages within each length class (as FLicc alk_flicc)
     nll_a <- 0 * R0; Ealk <- list()
     for (al in s$alk) {
-      y <- al$y; tm <- al$timing; E <- 0
-      for (kk in seq_along(tm$tau)) {
-        nn <- N_at(y, tm$tau[kk]); ja <- match(al$gear, data$gears); if (!is.na(ja)) nn <- gm(nn, ja)
+      y <- al$y; tm <- al$timing; E <- 0; ja <- match(al$gear, data$gears)
+      if (isTRUE(settings$comp_catch) && al$gear %in% data$fleets && !is.na(ja)) {
+        # fishery samples from the season's catch at the season's mid key (as the length samples, SS3)
+        q <- if (nse == 1) 1 else flacc_season_of(tm$tau[1], s$sstart)
+        nn <- gm(CFse[[y]][[q]], ja); if (s$sel_age[ja]) nn <- nn * vrow(ja, y, s$smid[q])
+        E <- s$Asex[[al$sex]] %*% ((PL[[s$key(s$smid[q])]] * nn) %*% al$S)
+      } else for (kk in seq_along(tm$tau)) {
+        nn <- N_at(y, tm$tau[kk]); if (!is.na(ja)) nn <- gm(nn, ja)
         E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(kt(tm$tau[kk]))]] * nn) %*% al$S))
       }
       tA <- tAE_of(al); if (!is.null(tA)) E <- tA %*% E
-      cs <- matrix(1, 1, nrow(E)) %*% E
       Ealk[[length(Ealk) + 1]] <- E
-      wa <- settings$lambda.alk * s$va_alk[[al$gear]]
-      nll_a <- nll_a - wa * (sum(al$N * log(E + 1e-12)) - sum(al$nl_obs * log(cs + nrow(E) * 1e-12)))
+    }
+    agrp <- s$alk_grp %||% seq_along(s$alk)
+    for (gk in unique(agrp)) {
+      ks <- which(agrp == gk); E1 <- Ealk[[ks[1]]]
+      cs <- matrix(1, 1, nrow(E1)) %*% E1; nlo <- s$alk[[ks[1]]]$nl_obs; nr <- nrow(E1)
+      for (k in ks[-1]) { cs <- cs + matrix(1, 1, nrow(Ealk[[k]])) %*% Ealk[[k]]; nlo <- nlo + s$alk[[k]]$nl_obs; nr <- nr + nrow(Ealk[[k]]) }
+      wa <- settings$lambda.alk * s$va_alk[[s$alk[[ks[1]]]$gear]]
+      nll_a <- nll_a - wa * (Reduce(`+`, lapply(ks, function(k) sum(s$alk[[k]]$N * log(Ealk[[k]] + 1e-12)))) -
+                             sum(nlo * log(cs + nr * 1e-12)))
     }
     # marginal age compositions: catch at read age through the gear's selectivity, at its timing
     nll_aa <- 0 * R0; Ecaa <- list()
@@ -1059,7 +1089,11 @@ flacc_objective <- function(data, settings, s) {
       for (code in c("F", "M", "U")) {
         if (sum(ca$obs[, code]) <= 0 && !(code != "U" && sum(ca$obs[, c("F", "M")]) > 0)) next
         e <- 0
-        for (kk in seq_along(tm$tau)) {
+        if (isTRUE(settings$comp_catch) && ca$gear %in% data$fleets) {
+          # fishery samples: the catch at age (Baranov, by season with the season's F and mid-season selectivity, as SS3)
+          ff <- match(ca$gear, data$fleets)
+          for (q in seq_len(nse)) e <- e + Fse[[y]][[q]][ff] * (s$Asex[[code]] %*% (gm(CFse[[y]][[q]], j) * vrow(j, y, s$smid[q])))
+        } else for (kk in seq_along(tm$tau)) {
           nn <- gm(N_at(y, tm$tau[kk]), j)
           fw <- if (nse > 1 && ca$gear %in% data$fleets) F_at(y, tm$tau[kk], match(ca$gear, data$fleets)) else 1
           e <- e + tm$w[kk] * fw * (s$Asex[[code]] %*% (nn * vrow(j, y, tm$tau[kk])))
@@ -1087,9 +1121,10 @@ flacc_objective <- function(data, settings, s) {
     nll_i <- 0 * R0; Ilog <- list()
     q <- exp(log_q); sdi <- exp(log_sdi)
     for (i in seq_len(s$ni)) {
-      ix <- s$idx[[i]]; tau <- ix$tau; j <- match(ix$sel, data$gears)
+      ix <- s$idx[[i]]; tau0 <- ix$tau; j <- match(ix$sel, data$gears)
       Ip <- rep(0, ny) * R0
       for (y in seq_len(ny)) {
+        tau <- if (!is.null(ix$tau_y) && !is.na(ix$tau_y[y])) ix$tau_y[y] else tau0     # the year's own time, if given
         nn <- N_at(y, tau)
         if (!is.null(s$area$imask[[i]])) nn <- nn * s$area$imask[[i]]
         if (ix$sel == "SSB") Ip[y] <- sum(nn * fec_at(y))

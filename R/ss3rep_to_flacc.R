@@ -91,7 +91,17 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     else d$Nsamp_adj
   }
   # length compositions
-  lbin <- rep$lbins; nlb <- length(lbin)
+  # length grid: SS3's population bins when they extend beyond the data bins (SS3 accumulates the expected
+  # composition outside the data bins into the first and last data bin; here through the tail pooling below)
+  lbin <- rep$lbins
+  lpop <- rep$lbinspop
+  if (length(lpop) > length(lbin) && all(abs(lbin - lpop[match(round(lbin, 3), round(lpop, 3))]) < 1e-6, na.rm = FALSE) &&
+      !anyNA(match(round(lbin, 3), round(lpop, 3)))) {
+    note("length grid: SS3's population bins (", signif(min(lpop), 3), "-", max(lpop), "); the data bins (", min(lbin), "-", max(lbin),
+         ") take the expected numbers outside them, as in SS3")
+    lbin <- lpop
+  }
+  nlb <- length(lbin)
   lb <- rep$lendbase
   lb <- if (is.null(lb) || !nrow(lb)) data.frame() else lb[!is.na(lb$Yr) & lb$Yr %in% years, ]
   ack <- intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(lb))
@@ -146,7 +156,9 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     for (k in which(ok)) a[ii[k, 1], ii[k, 2], ii[k, 3]] <- a[ii[k, 1], ii[k, 2], ii[k, 3]] + d$N[k]
     dn <- dimnames(a)
     lfd[[gn]] <- FLCore::FLQuant(array(a, c(dim(a), 1, 1, 1)), dimnames = list(len = dn$len, year = dn$year, unit = dn$unit), units = "cm")
-    timing[[gn]] <- if (f %in% surv) (stats::median(d$Month) - 1) / 12 else "continuous"
+    timing[[gn]] <- if (!f %in% surv) "continuous" else if (length(unique(d$Month)) > 1) {   # survey month by year
+      mo <- stats::aggregate(Month ~ Yr, d, function(m) m[1]); data.frame(year = mo$Yr, tau = (mo$Month - 1) / 12)
+    } else (d$Month[1] - 1) / 12
     if (gn != fnames[f]) link_gears <- c(link_gears, gn)
   }
   # a retention fleet whose samples are all discards or whole catch still needs its own gear (its selectivity)
@@ -236,6 +248,22 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     ac <- agecurve(f)
     if (!is.null(ac) && min(ac[-1]) < 0.99) note("fleet ", g, ": age-based selectivity in SS3 not represented")
   }
+  # gears with length data and no SS3 selectivity parameters whose curve equals another gear's in every year (SS3
+  # mirror, size pattern 5 / 15): the gear takes the source gear's selectivity (settings$sel_mirror), its own form fixed
+  cfy <- function(ff) { d <- ss_all[ss_all$Factor == "Lsel" & ss_all$Fleet == ff & ss_all$Yr <= rep$endyr, ]
+    if (!nrow(d)) NULL else as.matrix(d[order(d$Sex, d$Yr), lcols]) }
+  sel_mir <- list()
+  for (g in names(sel_src)[sel_src == "matched curve"]) {
+    a <- cfy(match(g, fnames)); if (is.null(a)) next
+    for (h in setdiff(names(sel_src)[sel_src != "matched curve"], g)) {
+      b <- cfy(match(h, fnames))
+      if (!is.null(b) && identical(dim(a), dim(b)) && max(abs(a - b)) < 1e-4) { sel_mir[[g]] <- h; break }
+    }
+    if (!is.null(sel_mir[[g]])) {
+      h <- sel_mir[[g]]; sel_fun[g] <- sel_fun[[h]]; sel_ss3[[g]] <- sel_ss3[[h]]; sel_fix[[g]] <- sel_ss3[[h]]; sel_src[g] <- paste("mirror of", h)
+      note("fleet ", g, ": selectivity mirrors ", h, " (SS3 mirror): the source's curve")
+    }
+  }
   # linked sample gears (discards, whole catch of retention fleets): predicted through their fleet; their own
   # selectivity parameters are not used (mapped off in fit_flacc), the form is the fleet's
   comp_fleet <- list(); comp_part <- list()
@@ -277,6 +305,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
         xsd[[nm]] <- c(value = p$Value[ixs], lo = p$Min[ixs], hi = p$Max[ixs])
       }
       indices[[nm]] <- data.frame(year = d$Yr, value = d$Obs, se = d$SE)
+      if (length(unique(d$Month)) > 1) indices[[nm]]$tau <- (d$Month - 1) / 12    # survey month by year
       index.units[nm] <- if (su[f] == 0) "numbers" else "biomass"
       index.time[nm] <- (stats::median(d$Month) - 1) / 12
       ac <- agecurve(f)
@@ -352,7 +381,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   aa <- if (nsex == 2) at_age else at_age[[1]]
   ffem <- pv("FracFemale_GP_1", 0.5)
   # ages
-  AE <- NULL; alk <- NULL; caa <- NULL
+  AE <- NULL; alk <- NULL; caa <- NULL; st_alk_joint <- FALSE
   agebin <- rep$agebins
   cb <- rep$condbase; ab <- rep$agedbase
   aca <- list(add = numeric(0))
@@ -388,6 +417,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       alk$ae[is.na(alk$ae)] <- ""
       alk <- stats::aggregate(n ~ gear + year + sex + age + len + ae, alk, sum); alk <- alk[alk$n > 0, ]
       alk$ae[alk$ae == ""] <- NA
+      if ("Sexes" %in% names(d) && any(d$Sexes == 3)) {
+        st_alk_joint <- TRUE; note("conditional age-at-length of both sexes fitted jointly (age and sex at length, SS3 Sexes 3)") }
     }
     if (have_ab) {
       d <- ab[!is.na(ab$Yr) & ab$Yr %in% years & ab$Part != 1, ]
@@ -489,6 +520,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   # fishery length samples from the catch of their season at the season's mid-time key, as SS3 (not the numbers spread
   # through the year: for fast-growing young fish, such as discards, the expected lengths differ by about 1 cm)
   st$comp_catch <- TRUE
+  if (length(sel_mir)) st$sel_mirror <- sel_mir
+  if (isTRUE(st_alk_joint)) st$alk_sex_joint <- TRUE
   # SS3 F method: 2 = F as parameters, 3 = hybrid, 4 = parameters for the fleets with F_fleet_<f>_YR_ parameters
   fmeth <- suppressWarnings(as.integer(rep$F_method))
   if (length(fmeth) == 1 && !is.na(fmeth)) {
@@ -638,6 +671,10 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   # natural mortality estimated in SS3 (one active NatM parameter, M constant at age): estimated in FLacc as a multiplier,
   # with SS3's prior (Log_Norm: on log M; Normal: on M) and bounds
   im <- which(grepl("^NatM", p$Label) & is.finite(p$Phase) & p$Phase > 0)
+  nM <- sum(grepl("^NatM", p$Label))
+  if (length(im) == 1 && nM > 1) {     # e.g. one breakpoint of age-specific M, or one sex: not a multiplier of all M
+    note("SS3 estimates ", p$Label[im], " (one of ", nM, " M parameters): M fixed at SS3's estimates"); im <- integer(0)
+  }
   if (length(im) == 1) {
     pm <- p[im, ]; ptp <- as.character(pm$Pr_type %||% "")
     st$est_M <- TRUE; st$M.bounds <- c(pm$Min, pm$Max)
