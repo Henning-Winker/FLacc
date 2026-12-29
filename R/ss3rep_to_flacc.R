@@ -393,6 +393,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   if (!is.null(ab) && nrow(ab)) { ab <- ab[!is.na(ab$Yr), ]
     aca <- ss3_addtocomp(ab, intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(ab)),
                          ss3_info_add(rep$age_data_info %||% rep$Age_comp_error_controls, rep$FleetNames)); ab <- aca$d }
+  if (!length(aca$add)) { ka <- ss3_info_add(rep$age_data_info %||% rep$Age_comp_error_controls, rep$FleetNames)   # age-at-length only
+    if (!is.null(ka)) aca$add <- ka }
   have_cb <- !is.null(cb) && any(!is.na(cb$Yr)); have_ab <- !is.null(ab) && any(!is.na(ab$Yr))
   if (have_cb || have_ab) {
     am <- rep$age_error_mean; asd <- rep$age_error_sd

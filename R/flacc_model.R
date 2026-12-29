@@ -1097,6 +1097,12 @@ flacc_objective <- function(data, settings, s) {
       cs <- matrix(1, 1, nrow(E1)) %*% E1; nlo <- s$alk[[ks[1]]]$nl_obs; nr <- nrow(E1)
       for (k in ks[-1]) { cs <- cs + matrix(1, 1, nrow(Ealk[[k]])) %*% Ealk[[k]]; nlo <- nlo + s$alk[[k]]$nl_obs; nr <- nr + nrow(Ealk[[k]]) }
       wa <- settings$lambda.alk * s$va_alk[[s$alk[[ks[1]]]$gear]]
+      ad <- addc("age", s$alk[[ks[1]]]$gear)
+      if (ad > 0) {          # SS3 addtocomp on the proportions at each length (ages, and sexes of a joint sample)
+        csr <- rep(cs, each = nrow(E1))
+        nll_a <- nll_a - wa * Reduce(`+`, lapply(ks, function(k) { Nk <- s$alk[[k]]$N; nl <- rep(nlo, each = nrow(Nk))
+          o <- (Nk / nl + ad) / (1 + nr * ad); pp <- (Ealk[[k]] / csr + ad) / (1 + nr * ad); sum(nl * o * log(pp)) }))
+      } else
       nll_a <- nll_a - wa * (Reduce(`+`, lapply(ks, function(k) sum(s$alk[[k]]$N * log(Ealk[[k]] + 1e-12)))) -
                              sum(nlo * log(cs + nr * 1e-12)))
     }
