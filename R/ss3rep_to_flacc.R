@@ -95,10 +95,12 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   # composition outside the data bins into the first and last data bin; here through the tail pooling below)
   lbin <- rep$lbins
   lpop <- rep$lbinspop
-  if (length(lpop) > length(lbin) && all(abs(lbin - lpop[match(round(lbin, 3), round(lpop, 3))]) < 1e-6, na.rm = FALSE) &&
-      !anyNA(match(round(lbin, 3), round(lpop, 3)))) {
+  inner <- lpop[lpop >= min(lbin) - 1e-6 & lpop <= max(lbin) + 1e-6]
+  comp_bins <- NULL
+  if (length(lpop) > length(lbin) && !anyNA(match(round(lbin, 4), round(lpop, 4)))) {   # data bins among the pop bins
+    if (length(inner) != length(lbin)) comp_bins <- lbin    # wider data bins: pop bins pooled into them (settings$comp_bins)
     note("length grid: SS3's population bins (", signif(min(lpop), 3), "-", max(lpop), "); the data bins (", min(lbin), "-", max(lbin),
-         ") take the expected numbers outside them, as in SS3")
+         if (!is.null(comp_bins)) ", some wider than the population bins" else "", ") take the expected numbers outside them, as in SS3")
     lbin <- lpop
   }
   nlb <- length(lbin)
@@ -274,6 +276,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   for (g in rfl) if (g %in% gears) comp_part[[g]] <- "retained"
   # catch fleets without length data whose selectivity mirrors a gear's (SS3 size pattern 5; same curve for both
   # sexes): their catch is added to that gear's fleet (the same dynamics as two fleets with one selectivity)
+  f_merged <- list()
   for (f in fish) {
     nm <- fnames[f]; if (nm %in% gears) next
     cf <- function(ff, sx) { d <- ss_all[ss_all$Factor == "Lsel" & ss_all$Fleet == ff & ss_all$Sex == sx & ss_all$Yr <= rep$endyr, ]
@@ -284,6 +287,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       if (ok) { mir <- g; break } }
     if (is.na(mir)) next
     catch[[mir]] <- catch[[mir]] + catch[[nm]]; catch <- catch[setdiff(names(catch), nm)]; fish <- setdiff(fish, f)
+    f_merged[[nm]] <- c(from = f, to = match(mir, fnames))
     note("fleet ", nm, ": no length data, selectivity mirrors ", mir, " (SS3 pattern 5): catch added to ", mir)
   }
   # indices
@@ -522,6 +526,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   st$comp_catch <- TRUE
   if (length(sel_mir)) st$sel_mirror <- sel_mir
   if (isTRUE(st_alk_joint)) st$alk_sex_joint <- TRUE
+  if (!is.null(comp_bins)) st$comp_bins <- comp_bins
   # SS3 F method: 2 = F as parameters, 3 = hybrid, 4 = parameters for the fleets with F_fleet_<f>_YR_ parameters
   fmeth <- suppressWarnings(as.integer(rep$F_method))
   if (length(fmeth) == 1 && !is.na(fmeth)) {
@@ -562,6 +567,13 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   }
   if (isTRUE(rep$SRRtype == 7)) {       # survival-based stock-recruitment (sharks)
     st$sr <- "survival"; st$sr.zfrac <- p$Value[p$Label == "SR_surv_zfrac"]; st$sr.beta <- p$Value[p$Label == "SR_surv_Beta"]
+    # SS3 applies the deviations inside the survival function too (expected recruitment with the deviation and bias
+    # correction); the years whose deviation SS3 also applies outside (dev reported in rep$recruit)
+    rti <- rep$recruit
+    if (is.data.frame(rti) && all(c("dev", "Yr") %in% names(rti))) {
+      st$sr_ss3_dev <- as.integer(rti$Yr[is.finite(rti$dev) & abs(rti$dev) > 1e-10 & rti$Yr %in% years])
+      if (!length(st$sr_ss3_dev)) st$sr_ss3_dev <- integer(0)
+    }
     note("survival-based stock-recruitment (SS3 SRR type 7): zfrac ", round(st$sr.zfrac, 3), ", beta ", round(st$sr.beta, 2), " (fixed)")
   }
   # SS3 addtocomp by gear (length and age compositions)
@@ -780,7 +792,11 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   tsF <- rep$timeseries; tsF <- tsF[tsF$Era == "TIME" & tsF$Yr %in% years, ]
   fcol <- paste0("F:_", fish)
   if (all(fcol %in% names(tsF)) && nrow(tsF)) {
-    Fm <- sapply(fcol, function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))])
+    Fy <- function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))]
+    # fleets merged into their mirror (same selectivity): their F adds to the mirror's
+    Fm <- sapply(fish, function(f) { v <- Fy(paste0("F:_", f))
+      for (mg in f_merged) if (mg[["to"]] == f && paste0("F:_", mg[["from"]]) %in% names(tsF)) v <- v + Fy(paste0("F:_", mg[["from"]]))
+      v })
     Fm <- matrix(Fm, length(years)); Fm[!is.finite(Fm)] <- 0
     start_ss3$log_F <- log(pmax(Fm, 1e-8))
   }

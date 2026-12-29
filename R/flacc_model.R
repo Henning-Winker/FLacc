@@ -350,6 +350,11 @@ flacc_setup <- function(data, settings) {
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
+       # data length bins wider than the grid (settings$comp_bins, lower edges among data$LB): expected numbers of the
+       # grid bins pooled into the data bin that holds them
+       comp_pool = if (!is.null(settings$comp_bins)) {
+         tb <- findInterval(data$LB, settings$comp_bins); tb[tb < 1] <- 1
+         Pcb <- matrix(0, length(data$LB), length(data$LB)); Pcb[cbind(seq_along(tb), match(settings$comp_bins[tb], data$LB))] <- 1; Pcb },
        mirror = lapply(names(settings$sel_mirror), function(g) {
          j <- match(g, data$gears); k <- match(settings$sel_mirror[[g]], data$gears)
          if (is.na(j) || is.na(k) || !identical(data$sel_fun[[j]], data$sel_fun[[k]])) stop("sel_mirror: ", g, " and its source need the same sel_fun")
@@ -844,7 +849,7 @@ flacc_objective <- function(data, settings, s) {
       }
     }
     # initial equilibrium at a recruitment offset (SS3 SR_regime block before the first year, InitEQ_Regime)
-    if (!is.null(s$init_regime)) N <- N * exp(log_rinit)
+    if (!is.null(s$init_regime)) { N <- N * exp(log_rinit); if (!is.null(Ceq)) Ceq <- Ceq * exp(log_rinit) }  # catch of the offset equilibrium
     if (s$n_init > 0) {        # early deviations: initial numbers at ages 1..n_init (SS3 early devs)
       mult <- rep(1, s$na) * R0 / R0
       for (a in seq_len(s$n_init)) mult[a + 1] <- exp(rdev_init[a] - 0.5 * s$badj_init[a] * sigR^2)
@@ -866,6 +871,10 @@ flacc_objective <- function(data, settings, s) {
         mR <- rmult[s$reg_y[y]]
         Ry <- (if (rtype == "R0") srf(SSBy, R0 * mR, SSB0 * mR) else mR * srf(SSBy, R0, SSB0)) *
           (if (s$rec_on[y]) exp(rdev[y] - 0.5 * s$badj[y] * sigR^2) else 1)
+        # SS3 survival-based SRR (type 7, settings$sr_ss3_dev): the deviation also enters the expected recruitment, so the
+        # bias correction applies twice, and in the years of sr_ss3_dev (SS3's late deviations) the deviation twice
+        if (!is.null(settings$sr_ss3_dev) && s$rec_on[y])
+          Ry <- Ry * exp(-0.5 * s$badj[y] * sigR^2 + (if (data$years[y] %in% settings$sr_ss3_dev) rdev[y] else 0))
         N[s$age0] <- Ry * wby(y)
       }
       SSB[y] <- sum(N * fec_at(y)); R[y] <- sum(N[s$age0])
@@ -1024,6 +1033,7 @@ flacc_objective <- function(data, settings, s) {
             }
           }
           es[[i]] <- if (s$sel_age[j]) as.vector(e) else as.vector(e) * sel_sex(j, y, i) * pv
+          if (!is.null(s$comp_pool)) es[[i]] <- as.vector(es[[i]] %*% s$comp_pool)   # into the wider data bins
           if (!is.na(nk)) es[[i]] <- flacc_compress(es[[i]], nk)      # SS3 CompressBins: upper bins pooled
         }
         eT <- es[[1]]; if (two) eT <- eT + es[[2]]
