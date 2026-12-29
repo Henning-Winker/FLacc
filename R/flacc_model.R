@@ -244,8 +244,8 @@ flacc_setup <- function(data, settings) {
       if (y < ba[4]) 1 - (y - ba[3]) / (ba[4] - ba[3]) else 0
     badj <- mx * vapply(yrs, ramp, 1)
   }
-  # early deviations on ages 1..n_init, at most the oldest age below the plus group (na ages 0..na-1)
-  n_init <- if (settings$rec_devs == "none") 0L else min(as.integer(settings$early_devs), na - 2L)
+  # early deviations on ages 1..n_init, at most the plus group (na ages 0..na-1; SS3 Early_InitAge reaches the plus group)
+  n_init <- if (settings$rec_devs == "none") 0L else min(as.integer(settings$early_devs), na - 1L)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
   vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x) && g %in% names(x)) x[[g]] else d, 1)
@@ -334,6 +334,7 @@ flacc_setup <- function(data, settings) {
        WlC = WlC, selwt = identical(settings$catch_wt, "selected") && any(WlC > 0),
        gp_L1 = gp_L1, A1 = A1, L1_in = L1_in, L1_shared = L1_shared, sex_offset = sex_offset,
        est_Mm = est_Mm, M_vF = M_vF, male_row = male_row, dM0 = dM0,
+       est_M = isTRUE(settings$est_M), M_ref = { m1 <- bs[[1]]$M_a; stats::median(m1[m1 > 0]) },
        lor = lor, lor_on = if (lor) lor_on, lor_age = if (lor) ml$age_ref, lor_sex = if (lor) (if (own) 0 else min(ml$sex_ref, ns)),
        lor_Mref = if (lor) lor_Mref, lor_c = if (lor) ml$c, lor_est = lor && isTRUE(ml$est_c), lor_csd = if (lor) ml$c.sd,
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
@@ -386,10 +387,10 @@ flacc_start <- function(data, settings = flacc_settings()) {
        area_x = if (is.null(s$area)) 0 else log(s$area$frac0[-1] / s$area$frac0[1]),
        area_dev = if (is.null(s$area$dev)) 0 else matrix(0, length(s$area$dev$yi), s$area$n - 1),
        sel_off = if (s$off$n) unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$off %||% c(0, 0, 0, 0, 1))) else 0,
-       log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
+       log_q = rep(0, s$nq), log_sdi = if (!is.null(settings$sdi.start)) log(rep_len(settings$sdi.start, s$nv)) else rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
        log_k = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_k, t0 = gv("t0"),
-       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1), log_rp = log(abs(rep_len(settings$rp %||% 1, s$ns))),
+       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_Mmult = 0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1), log_rp = log(abs(rep_len(settings$rp %||% 1, s$ns))),
        log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
 
@@ -565,6 +566,8 @@ flacc_objective <- function(data, settings, s) {
       if (s$est_Mm) Ml <- Ml * exp((log_dM - s$dM0) * s$male_row)   # male M scaled from its input ratio to females
       M_v <- M_v * (1 - s$lor_on) + Ml * s$a0f * s$lor_on
     }
+    # natural mortality estimated (settings$est_M, SS3 NatM with a prior): a multiplier on M at all ages and sexes
+    Mmult <- exp(log_Mmult); if (s$est_M) M_v <- M_v * Mmult
     cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
@@ -584,7 +587,7 @@ flacc_objective <- function(data, settings, s) {
     fec_at <- function(y) if (is.null(wtaa$fec)) wt_v * mat_v else wtaa$fec[y, ]
     cwt_at <- function(f, y) if (is.null(wtaa$cwt)) cwt_v else wtaa$cwt[[f]][y, ]
     # natural mortality by year (wtatage M: M at age by year), else the life history's (or Lorenzen / estimated) M
-    M_at <- function(y) if (is.null(wtaa$M)) M_v else wtaa$M[y, ] * s$a0f
+    M_at <- function(y) if (is.null(wtaa$M)) M_v else wtaa$M[y, ] * s$a0f * (if (s$est_M) Mmult else 1)
     # a floor of 1e-6 keeps predicted catch and indices positive when a curve moves off the data
     sel <- lapply(seq_along(data$gears), function(j)
       1e-6 + (1 - 1e-6) * sel_packed(s$sel_x[[j]], data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$sel_scale[j]))
@@ -1090,7 +1093,7 @@ flacc_objective <- function(data, settings, s) {
       ok <- which(!is.na(ix$obs))
       se_i <- ix$se_use[ok] + s$va_index[i]
       sdv <- if (isTRUE(settings$sdi.est) || (length(settings$sdi.est) > 1 && settings$sdi.est[s$sets.var[i]]))
-        sqrt(se_i^2 + sdi[s$sets.var[i]]^2) else se_i
+        (if (identical(settings$obs.error, "ss3")) se_i + sdi[s$sets.var[i]] else sqrt(se_i^2 + sdi[s$sets.var[i]]^2)) else se_i
       nll_i <- nll_i - lam_i[i] * sum(RTMB::dnorm(log(ix$obs[ok]), lI[ok], sdv, TRUE))
     }
     if (s$nv > 0 && !is.null(settings$sdi.prior)) {
@@ -1114,6 +1117,11 @@ flacc_objective <- function(data, settings, s) {
       nll_g <- nll_g - sum(RTMB::dnorm(log_L1[iL], log(s$L1_in[iL]), rep_len(settings$L1.sd, length(iL)), TRUE))
     }
     if (s$est_Mm && !is.null(settings$Mm.sd)) nll_g <- nll_g - RTMB::dnorm(log_dM, s$dM0, settings$Mm.sd, TRUE)
+    if (s$est_M && !is.null(settings$M.prior)) {       # prior on M (at the reference: the median input M of sex 1)
+      Mp <- settings$M.prior; Mr <- s$M_ref * Mmult
+      nll_g <- nll_g + if (identical(Mp$type %||% "lognormal", "normal")) 0.5 * ((Mr - Mp$mean) / Mp$sd)^2 else 0.5 * ((log(Mr) - Mp$mean) / Mp$sd)^2
+    }
+    M_est <- s$M_ref * Mmult; RTMB::REPORT(M_est)
     if ("rp" %in% settings$est_growth && !is.null(settings$rp.sd)) nll_g <- nll_g - sum(RTMB::dnorm(log_rp, log(abs(rep_len(settings$rp %||% 1, s$ns))), settings$rp.sd, TRUE))
     if (!is.null(settings$k_change$kmult.sd)) nll_g <- nll_g - RTMB::dnorm(log_kmult, log(settings$k_change$kmult %||% 1), settings$k_change$kmult.sd, TRUE)
     if (s$lor_est && !is.null(s$lor_csd)) nll_g <- nll_g - RTMB::dnorm(log_cM, log(s$lor_c), s$lor_csd, TRUE)
@@ -1228,7 +1236,7 @@ flacc_objective <- function(data, settings, s) {
       RTMB::REPORT(cwt_y)
     }
     if (!is.null(wtaa$M)) {   # M by year; the benchmark M (reference points, forecasts) is the mean over bio.years
-      M_y <- sweep(wtaa$M, 2, s$a0f, `*`); M_v <- colMeans(M_y[wtaa$bio_y, , drop = FALSE]); RTMB::REPORT(M_y)
+      M_y <- sweep(wtaa$M, 2, s$a0f, `*`) * (if (s$est_M) Mmult else 1); M_v <- colMeans(M_y[wtaa$bio_y, , drop = FALSE]); RTMB::REPORT(M_y)
     }
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     # for FLR conversion and plots: length keys, numbers and Z by season, seasonal catch weights
@@ -1271,7 +1279,8 @@ flacc_objective <- function(data, settings, s) {
 #' @param start optional list of start values (see [flacc_start()]).
 #' @param map optional RTMB map (named list of factors) to fix further parameters.
 #' @param control passed to [stats::nlminb()].
-#' @param newton maximum number of Newton steps after nlminb.
+#' @param newton maximum number of Newton steps after nlminb (taken only while the gradient is above newton_tol, and only
+#'   when the step lowers the objective, or leaves it unchanged and lowers the gradient).
 #' @param newton_tol Newton steps are taken only while the largest gradient exceeds this.
 #' @param se compute standard errors ([RTMB::sdreport()]).
 #' @param silent passed to [RTMB::MakeADFun()].
@@ -1284,7 +1293,7 @@ flacc_objective <- function(data, settings, s) {
 #' @return an object of class `flacc_fit`.
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
-                      control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
+                      control = list(iter.max = 20000, eval.max = 40000), newton = 3, newton_tol = 1e-3,
                       se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL, fleets = NULL) {
   t0 <- Sys.time(); data_in <- data; start_in <- start
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
@@ -1415,6 +1424,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   if ("L1" %in% settings$est_growth && s$L1_shared && is.null(map_user$log_L1)) map$log_L1 <- factor(rep(1, s$ns))
   if (!s$est_Mm) map$log_dM <- factor(NA)
+  if (!s$est_M) map$log_Mmult <- factor(NA)
   if (is.null(settings$k_change) || isFALSE(settings$k_change$est)) map$log_kmult <- factor(NA)
   if (!isTRUE(settings$k_change$est_linf2)) map$log_l2mult <- factor(NA)
   if (!"rp" %in% settings$est_growth) map$log_rp <- factor(rep(NA, s$ns))
@@ -1475,6 +1485,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # bounds that keep the optimiser out of regions where the population collapses (F) or overflows
   lo <- rep(-Inf, length(p0)); hi <- rep(Inf, length(p0)); pn <- names(p0)
   lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
+  if (s$est_M && !is.null(settings$M.bounds)) { lo[pn == "log_Mmult"] <- log(settings$M.bounds[1] / s$M_ref); hi[pn == "log_Mmult"] <- log(settings$M.bounds[2] / s$M_ref) }
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
   lo[pn == "sel_dev"] <- -10; hi[pn == "sel_dev"] <- 10
   sbx <- flacc_sel_bounds(data, settings, s)
@@ -1520,6 +1531,17 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (!is.null(Hd) && all(is.finite(Hd))) psc <- sqrt(pmax(abs(Hd), 1e-6))
   }
   opt <- stats::nlminb(p0, obj$fn, obj$gr, scale = psc, control = control, lower = lo, upper = hi)
+  # nlminb can stop on relative convergence with a sizeable gradient along a ridge (e.g. M and R0): restart it from
+  # where it stopped (settings$restarts, default 1), keeping the better solution
+  free_grad <- function(par) { g <- as.numeric(obj$gr(par)); ab <- (par <= lo + 1e-8 & g > 0) | (par >= hi - 1e-8 & g < 0)
+    if (any(!ab)) max(abs(g[!ab])) else 0 }
+  for (k in seq_len(settings$restarts %||% 2)) {
+    if (!is.finite(opt$objective) || free_grad(opt$par) <= 0.1) break
+    o2 <- tryCatch(stats::nlminb(opt$par, obj$fn, obj$gr, scale = psc, control = control, lower = lo, upper = hi), error = function(e) NULL)
+    if (getOption("flacc.debug", FALSE)) message("restart ", k, ": objective ", opt$objective, " -> ", o2$objective, ", grad ", free_grad(o2$par), ", it ", o2$iterations, " ", o2$message)
+    if (is.null(o2) || !is.finite(o2$objective) || o2$objective > opt$objective + 1e-8) break
+    o2$iterations <- opt$iterations + o2$iterations; opt <- o2
+  }
   # Newton steps only while the gradient is above newton_tol; the last Hessian is reused by sdreport
   H <- NULL
   for (i in seq_len(newton)) {
@@ -1533,7 +1555,11 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (is.null(st)) break
     step[!hold] <- st
     p1 <- pmin(pmax(opt$par - step, lo), hi); f1 <- obj$fn(p1)
-    if (is.finite(f1) && f1 <= opt$objective + 1e-8) { opt$par <- p1; opt$objective <- f1 } else break
+    if (getOption("flacc.debug", FALSE)) message("newton ", i, ": objective ", opt$objective, " -> ", f1, ", grad ", free_grad(opt$par), " -> ", free_grad(p1))
+    # accept a step that lowers the gradient without raising the objective (a step that only shaves the objective at
+    # rounding level while the gradient grows, as on a flat ridge, is not taken)
+    if (is.finite(f1) && (f1 < opt$objective - 1e-4 || (f1 <= opt$objective + 1e-8 && free_grad(p1) < free_grad(opt$par)))) {
+      opt$par <- p1; opt$objective <- f1 } else break
   }
   t_opt <- as.numeric(difftime(Sys.time(), t1, units = "secs"))
   obj$fn(opt$par)
@@ -1547,7 +1573,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
   # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
   if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
-  if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$lor) || !is.null(fit$report$M_y)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
+  if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$est_M) || isTRUE(fit$setup$lor) || !is.null(fit$report$M_y)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref

@@ -12,6 +12,8 @@
 #'   FLicc's GTGs have none, which a model with explicit ages needs for smooth gradients).
 #'   `gtg_warm` (TRUE): with `ngtg` > 1 and no start values, start from a fit with one group (fitted first, without
 #'   the Hessian); a fit with many groups from the default start can drift to a large-stock solution with F near zero.
+#'   `restarts` (2): when nlminb stops with a gradient above 0.1 (e.g. relative convergence along a ridge such as M and
+#'   R0), restart it from where it stopped, up to this many times, keeping the better solution.
 #'   `runaway_retry` (TRUE): when a fit without start values is a runaway (F near zero in all years), refit from R0
 #'   starts of 2, 0.5 and 4 times the default and keep the first refit that is not a runaway and has a lower objective
 #'   (`fit$runaway_retry` records it). A runaway that remains is the optimum for these data (e.g. no information on the
@@ -120,7 +122,8 @@
 #'   age-length likelihood of each gear). [tune_flacc()] sets `lfd` by Francis (2011) weighting.
 #'
 #' **Indices (JABBA3)**
-#' * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`).
+#' * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`); `"ss3"`: SS3's
+#'   extra SD (Q_extraSD), total SD = se + sdi. `sdi.start` (NULL): start values of the additional SD by variance group.
 #' * `sdi.est` (TRUE): estimate the additional SD by variance group (or one logical per group);
 #'   `sdi.bound` (1): soft upper bound. `sdi.prior` (`c(0.001, 0.001)`): JABBA's gamma prior on
 #'   1/sdi^2, which keeps sdi from drifting to 0 (a flat direction that slows convergence) without
@@ -158,6 +161,10 @@
 #'   male estimates move together and `linf.sd` / `k.sd` for males are priors on the offsets (around
 #'   the input ratio). Estimating only the male offsets (map female `NA`) is the same model as
 #'   estimating male values directly.
+#' * `est_M` (FALSE): estimate natural mortality as a multiplier on the input M at all ages and sexes (SS3 NatM
+#'   estimated); `M.prior` (NULL): `list(type = "lognormal", mean = , sd = )` on log M (SS3 Pr_type 3; `mean` on the log
+#'   scale) or `type = "normal"` on M, at the reference M (median input M of the first sex); `M.bounds` (NULL):
+#'   bounds on that M. Reported as `M_est`. [ss3rep_to_flacc()] sets them when SS3 estimates a constant M.
 #' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
 #'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
 #'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
@@ -331,16 +338,16 @@
 #' @return a list.
 #' @export
 flacc_settings <- function(...) {
-  d <- list(ngtg = 13, gtg_grid = "equal", gtg_warm = TRUE, runaway_retry = TRUE, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
+  d <- list(ngtg = 13, gtg_grid = "equal", gtg_warm = TRUE, runaway_retry = TRUE, restarts = 2, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
-            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
+            est_Mm = FALSE, Mm.sd = NULL, est_M = FALSE, M.prior = NULL, M.bounds = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, Finit_bounds = NULL, Finit_phase = TRUE, q_group = NULL, var_group = NULL, par_bounds = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, est_rho = FALSE, rho.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
-            obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
+            obs.error = "additive", sdi.start = NULL, sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
             nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
@@ -368,7 +375,7 @@ flacc_settings <- function(...) {
     warning("est_rho with ", s$rec_devs, " deviations: the estimate is biased towards +-1 (Johnson et al. 2016); ",
             "use rec_devs = 'random', or flacc_rho() on a fit with rho_R = 0", call. = FALSE)
   if (abs(s$rho_R %||% 0) >= 1) stop("rho_R must be between -1 and 1")
-  if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
+  if (!s$obs.error %in% c("additive", "ss3")) stop("obs.error: 'additive' or 'ss3'")
   for (g in names(s$sel_tv)) {
     lk <- s$sel_tv[[g]]$link %||% 23
     if (!lk %in% c(3, 23)) stop("sel_tv (", g, "): only the random walk (link 3 or 23) is implemented")
