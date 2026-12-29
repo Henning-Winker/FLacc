@@ -46,7 +46,8 @@
 #'   `dsnormalf`, `logistic`); `"ss3"`: as the SS3 forms in SS3's parameters (`ss3_dnormal`, `ss3_logistic`; see
 #'   [sel_functions()]), with SS3's fixed parameters, bounds and random-walk deviations. Age patterns 12 and 20 are always
 #'   the SS3 forms.
-#' @param nseason use SS3's seasons in the dynamics (catch by season) when SS3 has more than one.
+#' @param nseason use SS3's seasons in the dynamics (catch, F and samples by season) when SS3 has more than one (default);
+#'   FALSE collapses them to an annual model.
 #' @param comp_error composition likelihood: `"mn"` (default) the multinomial with SS3's effective sample sizes
 #'   (`Nsamp_DM` where SS3 uses the Dirichlet-multinomial); `"dm"` the Dirichlet-multinomial as in SS3: input sample
 #'   sizes (`Nsamp_adj`), SS3's ln(theta) by fleet as start values, fixed where SS3 fixes them (negative phase).
@@ -55,7 +56,7 @@
 #' @return a list of class `flacc_ss3` as [ss3_to_flacc()], plus `ss3`: SS3's SSB, SSB0,
 #'   recruitment and F by year for comparison ([flacc_vs_ss3()]).
 #' @export
-ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
+ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
                             comp_error = c("mn", "dm"), retention = TRUE, verbose = TRUE) {
   sel <- match.arg(sel); sel_form <- match.arg(sel_form); comp_error <- match.arg(comp_error)
   if (is.character(rep)) rep <- readRDS(rep)
@@ -797,12 +798,15 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   tsF <- rep$timeseries; tsF <- tsF[tsF$Era == "TIME" & tsF$Yr %in% years, ]
   fcol <- paste0("F:_", fish)
   if (all(fcol %in% names(tsF)) && nrow(tsF)) {
-    Fy <- function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))]
+    Fy <- if (nse > 1) {          # by year and season (rows (y - 1) * nse + q), SS3's F of the season
+      function(cn) { v <- rep(0, length(years) * nse); k <- (match(tsF$Yr, years) - 1) * nse + tsF$Seas
+        ok <- !is.na(k) & tsF$Seas <= nse; v[k[ok]] <- tsF[[cn]][ok] * as.numeric(Sys.getenv("FLACC_SS3_FSCALE", "1")); v }
+    } else function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))]
     # fleets merged into their mirror (same selectivity): their F adds to the mirror's
     Fm <- sapply(fish, function(f) { v <- Fy(paste0("F:_", f))
       for (mg in f_merged) if (mg[["to"]] == f && paste0("F:_", mg[["from"]]) %in% names(tsF)) v <- v + Fy(paste0("F:_", mg[["from"]]))
       v })
-    Fm <- matrix(Fm, length(years)); Fm[!is.finite(Fm)] <- 0
+    Fm <- matrix(Fm, length(years) * nse); Fm[!is.finite(Fm)] <- 0
     start_ss3$log_F <- log(pmax(Fm, 1e-8))
   }
   if (length(data$indices)) {

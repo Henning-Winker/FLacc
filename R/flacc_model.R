@@ -1723,13 +1723,16 @@ print.flacc_fit <- function(x, ...) {
 flacc_wtaa_rows <- function(data, row_age, nse, settings) {
   w <- data$wtatage
   if (is.null(w)) return(NULL)
-  if (nse > 1) stop("empirical weight at age is not yet available with explicit seasons")
-  if (data$biol$nsex == 2) stop("empirical weight at age / M at age by year are not yet available with two sexes")
+  # with explicit seasons the catch weights come from the season's length keys; stock and spawning weight and M by year
+  # apply as in the annual model. Two sexes: M by year only (the same for both sexes)
+  if (data$biol$nsex == 2 && (!is.null(w$stock) || !is.null(w$spawn)))
+    stop("empirical weight at age by year is not yet available with two sexes (M at age by year is)")
+  if (nse > 1) w$catch <- NULL
   ex <- function(m) if (is.null(m)) NULL else m[, row_age, drop = FALSE]
   by <- settings$bio.years
   bio_y <- if (is.null(by)) utils::tail(seq_along(data$years), 3) else which(data$years >= min(by) & data$years <= max(by))
   if (!length(bio_y)) stop("bio.years outside the model years")
-  list(wt = ex(w$stock), fec = ex(w$spawn), cwt = if (!is.null(w$stock)) lapply(data$fleets, function(f) ex(w$catch[[f]] %||% w$stock)),
+  list(wt = ex(w$stock), fec = ex(w$spawn), cwt = if (!is.null(w$stock) && nse == 1) lapply(data$fleets, function(f) ex(w$catch[[f]] %||% w$stock)),
        M = ex(w$M), bio_y = bio_y)
 }
 
