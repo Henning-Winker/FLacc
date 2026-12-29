@@ -601,7 +601,13 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   rd <- rep$recruitment_dist$recruit_dist
   if (is.data.frame(rd) && "Settle_Month" %in% names(rd) && nrow(rd)) {
     sm <- suppressWarnings(as.numeric(as.character(rd$Settle_Month)))
-    w <- rowSums(rd[, grep("^recr_dist", names(rd)), drop = FALSE], na.rm = TRUE)
+    w <- rowSums(rd[, grep("^recr_dist|^Frac", names(rd)), drop = FALSE], na.rm = TRUE)
+    if (sum(w > 0) > 1) {
+      warning("SS3 has ", sum(w > 0), " settlement events (months ", paste(sm[w > 0], collapse = ", "), "; fractions ",
+              paste(round(w[w > 0] / sum(w), 3), collapse = ", "), "): FLacc does not yet have settlement morphs, so all recruits settle in month ",
+              sm[which.max(w)], " and the fit will not reproduce SS3", call. = FALSE)
+      note("SS3 settlement events: ", sum(w > 0), " (months ", paste(sm[w > 0], collapse = ", "), "); only the largest is used (no settlement morphs yet)")
+    }
     sm <- sm[if (any(w > 0)) which.max(w) else 1]
     if (is.finite(sm) && sm > 1) { st$settle <- (sm - 1) / 12; note("settlement in month ", sm, ": settle = ", round(st$settle, 3), " (age-0 M and F scaled by 1 - settle)") }
   }
