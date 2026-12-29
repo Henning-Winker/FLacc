@@ -476,19 +476,35 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   # SS3 tail compression (mintailcomp): the used bins of each length sample (lendbase lists them after compression);
   # the bins outside are pooled into the first and last used bin, for observed and expected
   if (nrow(lb)) {
-    ct <- lapply(split(lb, lb$gear), function(d) {
+    ctl <- lapply(split(lb, lb$gear), function(d) {
       z <- do.call(rbind, lapply(split(d, d$Yr), function(x) data.frame(year = x$Yr[1], lo = min(x$Bin), hi = max(x$Bin))))
       z[z$lo > min(lbin) | z$hi < max(lbin), , drop = FALSE] })
-    ct <- ct[vapply(ct, nrow, 1L) > 0]
-    if (length(ct)) {
-      st$comp_tail <- ct
-      note("SS3 tail compression of length samples (", sum(vapply(ct, nrow, 1L)), " samples): outer bins pooled into the first and last used bin")
+    ctl <- ctl[vapply(ctl, nrow, 1L) > 0]
+    if (length(ctl)) {
+      st$comp_tail <- ctl
+      note("SS3 tail compression of length samples (", sum(vapply(ctl, nrow, 1L)), " samples): outer bins pooled into the first and last used bin")
     }
   }
   note("catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3")
   # fishery length samples from the catch of their season at the season's mid-time key, as SS3 (not the numbers spread
   # through the year: for fast-growing young fish, such as discards, the expected lengths differ by about 1 cm)
   st$comp_catch <- TRUE
+  # SS3 F method: 2 = F as parameters, 3 = hybrid, 4 = parameters for the fleets with F_fleet_<f>_YR_ parameters
+  fmeth <- suppressWarnings(as.integer(rep$F_method))
+  if (length(fmeth) == 1 && !is.na(fmeth)) {
+    pff <- unique(as.integer(sub("^F_fleet_([0-9]+)_YR_.*", "\\1", grep("^F_fleet_[0-9]+_YR_", p$Label, value = TRUE))))
+    pfl <- if (fmeth == 2) fnames[fish] else if (fmeth == 4) fnames[intersect(pff, fish)] else character(0)
+    st$F_method <- if (fmeth == 3 || !length(pfl)) "hybrid" else "auto"
+    if (length(pfl)) st$F_param_fleets <- pfl
+    st$catch_lik <- "ss3"       # SS3's robust lognormal for fleets with F as parameters (hybrid fleets take the catch)
+    note("SS3 F method ", fmeth, ": F as parameters for ", if (length(pfl)) paste(pfl, collapse = ", ") else "no fleet",
+         ", hybrid for the others; SS3's catch likelihood 0.5 ((log(1.1 C) - log(Cpred + 0.1 C)) / se)^2")
+  }
+  st$znodes <- "ss3"          # SS3: fishing selectivity at age from the mid-season length key
+  if (is.numeric(rep$N_sub_seasons) && length(rep$N_sub_seasons) == 1 && rep$N_sub_seasons >= 2) {
+    st$alk_subseasons <- as.integer(rep$N_sub_seasons)
+    note("length keys of samples at the start of the SS3 sub-season that holds the sampling time (N_sub_seasons ", st$alk_subseasons, ")")
+  }
   if (length(sel_tv)) st$sel_tv <- sel_tv
   if (length(ret_ss3)) {
     rr <- ret_ss3[names(ret_ss3) %in% names(catch)]
@@ -722,6 +738,19 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     v[ia[ok]] <- p$Value[ril][ok]; start_ss3$rdev_init <- v }
   if (isTRUE(st$est_h) && "SR_BH_steep" %in% p$Label) start_ss3$logit_h <- h_to_logit(pv("SR_BH_steep"), st$h.bounds)
   if (!is.finite(start_ss3$log_R0)) start_ss3$log_R0 <- NULL
+  # SS3's F by year and fleet, and catchability, as start values (FLacc then starts in SS3's basin; a fit from the
+  # default start can end in another local optimum, e.g. a survey selectivity at its bound)
+  tsF <- rep$timeseries; tsF <- tsF[tsF$Era == "TIME" & tsF$Yr %in% years, ]
+  fcol <- paste0("F:_", fish)
+  if (all(fcol %in% names(tsF)) && nrow(tsF)) {
+    Fm <- sapply(fcol, function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))])
+    Fm <- matrix(Fm, length(years)); Fm[!is.finite(Fm)] <- 0
+    start_ss3$log_F <- log(pmax(Fm, 1e-8))
+  }
+  if (length(data$indices)) {
+    lq <- vapply(names(data$indices), function(nm) { k <- grep(paste0("^LnQ_base_", nm, "\\("), p$Label); if (length(k)) p$Value[k[1]] else NA_real_ }, 1)
+    if (all(is.finite(lq))) start_ss3$log_q <- unname(lq)
+  }
   if (verbose && length(notes)) { cat("ss3rep_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
   sfx <- switch(sel, ss3 = sel_fix[lengths(sel_fix) > 0], fixed = sel_ss3, estimated = NULL)
   if (!length(sfx)) sfx <- NULL

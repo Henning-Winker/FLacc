@@ -68,7 +68,13 @@ flacc_setup <- function(data, settings) {
   if (!is.null(area)) gtgs <- lapply(gtgs, function(g) { g$z <- rep(g$z, area$n); g$w <- rep(g$w, area$n) * rep(area$frac0, each = g$n)
     g$n <- g$n * area$n; g })
   gtg <- gtgs[[1]]; rho <- gtg$cv_res / gtg$cv
-  zn <- flacc_timing("continuous", settings$znodes)
+  # znodes: a number of equally spaced nodes, list(tau, w), or "ss3" (SS3: the fishing selectivity at age of each
+  # season from the length key at the season's middle)
+  zn <- if (identical(settings$znodes, "ss3")) {
+    nse_z <- as.integer(settings$nseason %||% 1); sdz <- flacc_season_dur(settings$season_dur, nse_z)
+    list(tau = c(0, cumsum(sdz)[-nse_z]) + sdz / 2, w = sdz / sum(sdz), type = "nodes")
+  } else if (is.list(settings$znodes)) list(tau = settings$znodes$tau, w = settings$znodes$w / sum(settings$znodes$w), type = "nodes")
+  else flacc_timing("continuous", settings$znodes)
   # length keys given by time (data$biol$keys: tau, P = list over tau of a list over sexes of age x length matrices,
   # znodes = list(tau, w) for the fishing selectivity at age), e.g. SS3's keys at the start and middle of each season
   kin <- data$biol$keys
@@ -85,6 +91,13 @@ flacc_setup <- function(data, settings) {
                    unlist(lapply(data$indices, function(x) x$tau)),
                    unlist(lapply(data$alks, function(x) x$timing$tau)),
                    unlist(lapply(data$caas, function(x) x$timing$tau))))
+  # SS3 N_sub_seasons (settings$alk_subseasons): the length key of a sample (survey, or fishery sampled at given times)
+  # is the one at the start of the sub-season that holds the sampling time; the numbers stay at the sampling time
+  nsub <- settings$alk_subseasons
+  nse0 <- as.integer(settings$nseason %||% 1); sd0 <- flacc_season_dur(settings$season_dur, nse0); st0 <- c(0, cumsum(sd0)[-nse0])
+  ktau <- if (is.null(nsub)) function(t) t else function(t) vapply(t, function(x) {
+    q <- flacc_season_of(x, st0); d <- sd0[q] / nsub; st0[q] + floor((x - st0[q]) / d + 1e-9) * d }, 1)
+  taus <- unique(c(taus, ktau(taus)))
   growth0 <- lapply(seq_len(ns), function(i) structure(c(linf = bs[[i]]$linf, k = bs[[i]]$k, t0 = bs[[i]]$t0, cv = cvl[i], cv2 = cvl_old[i]),
                                                        laa = bs[[i]]$laa))
   # SS3 form: length L1 at age A1 as parameter (shared by the sexes by default), t0 derived
@@ -327,7 +340,7 @@ flacc_setup <- function(data, settings) {
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
-       rho = rho, zn = zn, key = key, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp, a2 = a2,
+       rho = rho, zn = zn, key = key, ktau = ktau, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp, a2 = a2,
        use_rp = !is.null(settings$rp) || "rp" %in% settings$est_growth,
        rp_sign = rep_len(sign(settings$rp %||% 1), ns),
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
@@ -633,14 +646,15 @@ flacc_objective <- function(data, settings, s) {
     sel_sex <- function(j, y, i) if (s$off$has[j] && i == s$off$sexi[kof(j)]) seloj(j, y) else selj(j, y)
     # vulnerability of each row (age x growth group x sex) to gear j in year y at time tau: through the
     # length keys for selectivity at length, directly for selectivity at age
-    rowv <- function(j, sv, tau) if (s$sel_age[j]) sv[s$row_age] else as.vector(PL[[s$key(tau)]] %*% sv)
+    kt <- s$ktau %||% function(t) t                # key time of a sample (SS3 sub-seasons), see flacc_setup
+    rowv <- function(j, sv, tau) if (s$sel_age[j]) sv[s$row_age] else as.vector(PL[[s$key(kt(tau))]] %*% sv)
     vrow <- function(j, y, tau) {
       v <- rowv(j, selj(j, y), tau)
       if (s$off$has[j]) { w <- s$off$w[[kof(j)]]; v <- v * (1 - w) + rowv(j, seloj(j, y), tau) * w }
       v
     }
     # selected biomass per fish of each row at time tau: sum_L key x sel x w(L) (biomass indices with catch_wt "selected")
-    rowvw <- function(sv, tau) as.vector((PL[[s$key(tau)]] * s$WlC) %*% sv)
+    rowvw <- function(sv, tau) as.vector((PL[[s$key(kt(tau))]] * s$WlC) %*% sv)
     vrow_w <- function(j, y, tau) {
       v <- rowvw(selj(j, y), tau)
       if (s$off$has[j]) { w <- s$off$w[[kof(j)]]; v <- v * (1 - w) + rowvw(seloj(j, y), tau) * w }
@@ -988,7 +1002,7 @@ flacc_objective <- function(data, settings, s) {
             fw <- if (nse > 1 && !cp$survey && length(tm$tau) > 1) F_at(y, tm$tau[kk], jfl) else 1
             nr <- gm(gm(N_at(y, tm$tau[kk]), j0), j) * s$ind[[i]]
             if (s$sel_age[j]) nr <- nr * vrow(j, y, tm$tau[kk])
-            e <- e + tm$w[kk] * fw * (tPL[[s$key(tm$tau[kk])]] %*% nr)
+            e <- e + tm$w[kk] * fw * (tPL[[s$key(kt(tm$tau[kk]))]] %*% nr)
           }
           es[[i]] <- if (s$sel_age[j]) as.vector(e) else as.vector(e) * sel_sex(j, y, i) * pv
           if (!is.na(nk)) es[[i]] <- flacc_compress(es[[i]], nk)      # SS3 CompressBins: upper bins pooled
@@ -1029,7 +1043,7 @@ flacc_objective <- function(data, settings, s) {
       y <- al$y; tm <- al$timing; E <- 0
       for (kk in seq_along(tm$tau)) {
         nn <- N_at(y, tm$tau[kk]); ja <- match(al$gear, data$gears); if (!is.na(ja)) nn <- gm(nn, ja)
-        E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% al$S))
+        E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(kt(tm$tau[kk]))]] * nn) %*% al$S))
       }
       tA <- tAE_of(al); if (!is.null(tA)) E <- tA %*% E
       cs <- matrix(1, 1, nrow(E)) %*% E
@@ -1472,7 +1486,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, random = random, silent = silent)
   p0 <- obj$par
-  if (s$nq > 0) {
+  if (s$nq > 0 && is.null(start$log_q)) {        # catchability start: the mean log ratio at the start (unless given)
     r0 <- obj$report(obj$env$last.par)
     iq <- which(names(p0) == "log_q")
     for (k in seq_len(s$nq)) {
