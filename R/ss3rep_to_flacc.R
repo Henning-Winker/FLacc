@@ -217,7 +217,7 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
       a1 <- if (!is.null(as_)) as.numeric(as_[as_$Fleet == f & as_$Yr == y0, acols][1, ]) else NULL
       sel_rmse[g] <- if (!is.null(a1)) sqrt(mean((sel_flacc(0:rep$accuage, sa$sel_fun, sa$pars) - a1)^2)) else NA
       if (length(sa$tv)) { sel_tv[[g]] <- sa$tv; sel_devs[[g]] <- sa$devs
-        note("fleet ", g, ": SS3 random walk on ", paste(names(sa$devs), collapse = ", "), " (", paste(range(sa$tv[[1]]$years), collapse = "-"), ")") }
+        note("fleet ", g, ": SS3 time variation (deviations or blocks) on ", paste(names(sa$devs), collapse = ", "), " (", paste(range(sa$tv[[1]]$years), collapse = "-"), ")") }
       next
     }
     sc <- selcurve(f); sl <- selcurve(f, keep = FALSE)
@@ -1022,6 +1022,19 @@ ss3_sel_age <- function(p, g, f, what = c("age", "size")) {
     lk <- if (any(grepl("_DEVadd_|_DEVmult_", p$Label[dl]))) 2 else 23
     tv[[length(tv) + 1]] <- list(par = k, years = range(yrs), se = if (is.finite(se)) se else 1, link = lk)
     devs[[names(pars)[k]]] <- stats::setNames(p$Value[dl], yrs)
+  }
+  # SS3 time blocks (_BLKnrepl_ / _BLKnadd_ year): steps at the block start years, kept to the next block (FLacc
+  # blocks run on to the next one; a block that ends before the next starts returns to the base value only in SS3),
+  # nearly free (SD 10 on the parameter's scale)
+  for (k in seq_along(labs)) {
+    if (names(pars)[k] %in% names(devs)) next
+    bl <- which(startsWith(p$Label, paste0(labs[k], "_BLK")) & grepl("_BLK[0-9]+(repl|add|mult)_[0-9]+$", p$Label))
+    if (!length(bl)) next
+    yrs <- as.numeric(sub(".*_", "", p$Label[bl])); o <- order(yrs); yrs <- yrs[o]; v <- p$Value[bl][o]
+    val <- if (all(grepl("repl", p$Label[bl]))) v else pars[k] + v          # block values on the parameter's scale
+    se <- 10
+    tv[[length(tv) + 1]] <- list(par = k, years = range(yrs), at = yrs, se = se, link = 23)
+    devs[[names(pars)[k]]] <- stats::setNames(diff(c(pars[k], val)) / se, yrs)   # standardised steps
   }
   list(sel_fun = fun, pars = pars, fixed = stats::setNames(fixed, names(pars)), tv = tv, devs = devs,
        bounds = list(lo = p$Min[r], hi = p$Max[r]), symbeta = ss3_symbeta_sd(p, r))

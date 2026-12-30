@@ -6,7 +6,7 @@
         "names": {
           "type": "character",
           "attributes": {},
-          "value": ["base", "F_parameter", "gtg_gh5", "rec_random", "rec_rho", "regimes", "est_h_beta", "sr_hockey", "sr_survival", "sr_ricker", "sr_shepherd", "sr_ricker_power", "sr_bh_flat", "sr_none", "dm", "init_F", "spinup", "lorenzen_estM", "sel_tv", "sel_ss3_forms", "sel_dlogistic", "index_power_t", "index_dep", "catch_mult", "areas", "settle_groups", "retention", "seasons", "two_sex_alk", "two_sex_change"]
+          "value": ["base", "F_parameter", "gtg_gh5", "rec_random", "rec_rho", "regimes", "est_h_beta", "sr_hockey", "sr_survival", "sr_ricker", "sr_shepherd", "sr_ricker_power", "sr_bh_flat", "sr_none", "dm", "init_F", "spinup", "lorenzen_estM", "sel_tv", "sel_tv_flicc", "sel_ss3_forms", "sel_dlogistic", "index_power_t", "index_dep", "catch_mult", "areas", "settle_groups", "retention", "seasons", "two_sex_alk", "two_sex_change"]
         }
       },
       "value": [
@@ -218,6 +218,17 @@
             }
           },
           "value": [7273.8206, 0, 0, 1647.0042, 0, 43.785, 5573.9827, 1.6972, 7.3515, 7.3515, 0, 0]
+        },
+        {
+          "type": "double",
+          "attributes": {
+            "names": {
+              "type": "character",
+              "attributes": {},
+              "value": ["total", "nll_a", "nll_aa", "nll_c", "nll_g", "nll_i.cpue_traps", "nll_l.traps", "nll_r", "nll_s", "nll_seldev", "nll_selprior", "nll_softbounds"]
+            }
+          },
+          "value": [7272.8956, 0, 0, 1646.9988, 0, 43.785, 5573.982, 1.6972, 6.4326, 6.4326, 0, 0]
         },
         {
           "type": "double",

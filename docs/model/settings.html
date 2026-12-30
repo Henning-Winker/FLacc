@@ -804,11 +804,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="time-variation-and-priors-on-selectivity" class="level2">
 <h2 class="anchored" data-anchor-id="time-variation-and-priors-on-selectivity">Time variation and priors on selectivity</h2>
-<p>Selectivity parameters can vary in time or take priors by fleet and parameter name:</p>
+<p>Selectivity parameters of any form, the FLicc forms included, can vary in time or take priors by fleet and parameter name. Three kinds of time variation:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Change</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tv_rw(years, se)</code></td>
+<td>random walk from year to year, last value kept after the range</td>
+<td>gradual drift (targeting, fleet behaviour)</td>
+</tr>
+<tr class="even">
+<td><code>tv_rw(years, se, additive = TRUE, after = "base")</code></td>
+<td>independent deviation in each year, back to the base value outside the range</td>
+<td>year-to-year noise around one curve</td>
+</tr>
+<tr class="odd">
+<td><code>tv_block(years, se = 10)</code></td>
+<td>step at each given year, held to the next step</td>
+<td>mesh or hook changes, regulations (SS3 time blocks)</td>
+</tr>
+</tbody>
+</table>
+<p><code>se</code> is in cm for the location of the FLicc forms (<code>mode</code>, <code>SL50</code>) and on the packed (log) scale for widths such as <code>lsd</code> and <code>rsd</code>. Deviations are N(0, 1) times <code>se</code>; a block’s large default <code>se</code> leaves its value nearly free.</p>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>))),   <span class="co"># random walk in one parameter</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>)),             <span class="co"># drift in the mode</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>                         <span class="at">GNS =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_block</span>(<span class="fu">c</span>(<span class="dv">2010</span>, <span class="dv">2018</span>)),                 <span class="co"># mesh changes in 2010 and 2018</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>                                    <span class="at">rsd =</span> <span class="fu">tv_rw</span>(<span class="dv">2015</span><span class="sc">:</span><span class="dv">2020</span>, <span class="at">se =</span> <span class="fl">0.2</span>, <span class="at">additive =</span> <span class="cn">TRUE</span>, <span class="at">after =</span> <span class="st">"base"</span>))),</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
+<p><code>ss3rep_to_flacc()</code> reads SS3 parameter deviations (<code>_DEVrwalk_</code>, <code>_DEVadd_</code>) and selectivity time blocks (<code>_BLKnrepl_</code>, <code>_BLKnadd_</code>) into the same settings. SS3 blocks that end and return to the base value before the next block are read as running on to the next one.</p>
 <p>The same can be given in the <a href="../model/parameters.html">parameter table</a>.</p>
 
 
@@ -1456,15 +1491,31 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb5-163"><a href="#cb5-163" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-164"><a href="#cb5-164" aria-hidden="true" tabindex="-1"></a><span class="fu">## Time variation and priors on selectivity</span></span>
 <span id="cb5-165"><a href="#cb5-165" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-166"><a href="#cb5-166" aria-hidden="true" tabindex="-1"></a>Selectivity parameters can vary in time or take priors by fleet and parameter name:</span>
-<span id="cb5-167"><a href="#cb5-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-170"><a href="#cb5-170" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-171"><a href="#cb5-171" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb5-172"><a href="#cb5-172" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>))),   <span class="co"># random walk in one parameter</span></span>
-<span id="cb5-173"><a href="#cb5-173" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span>
-<span id="cb5-174"><a href="#cb5-174" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-175"><a href="#cb5-175" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-176"><a href="#cb5-176" aria-hidden="true" tabindex="-1"></a>The same can be given in the <span class="co">[</span><span class="ot">parameter table</span><span class="co">](parameters.qmd)</span>.</span>
+<span id="cb5-166"><a href="#cb5-166" aria-hidden="true" tabindex="-1"></a>Selectivity parameters of any form, the FLicc forms included, can vary in time or take priors by fleet and parameter</span>
+<span id="cb5-167"><a href="#cb5-167" aria-hidden="true" tabindex="-1"></a>name. Three kinds of time variation:</span>
+<span id="cb5-168"><a href="#cb5-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-169"><a href="#cb5-169" aria-hidden="true" tabindex="-1"></a>| Function | Change | Use |</span>
+<span id="cb5-170"><a href="#cb5-170" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-171"><a href="#cb5-171" aria-hidden="true" tabindex="-1"></a>| <span class="in">`tv_rw(years, se)`</span> | random walk from year to year, last value kept after the range | gradual drift (targeting, fleet behaviour) |</span>
+<span id="cb5-172"><a href="#cb5-172" aria-hidden="true" tabindex="-1"></a>| <span class="in">`tv_rw(years, se, additive = TRUE, after = "base")`</span> | independent deviation in each year, back to the base value outside the range | year-to-year noise around one curve |</span>
+<span id="cb5-173"><a href="#cb5-173" aria-hidden="true" tabindex="-1"></a>| <span class="in">`tv_block(years, se = 10)`</span> | step at each given year, held to the next step | mesh or hook changes, regulations (SS3 time blocks) |</span>
+<span id="cb5-174"><a href="#cb5-174" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-175"><a href="#cb5-175" aria-hidden="true" tabindex="-1"></a><span class="in">`se`</span> is in cm for the location of the FLicc forms (<span class="in">`mode`</span>, <span class="in">`SL50`</span>) and on the packed (log) scale for widths such as <span class="in">`lsd`</span></span>
+<span id="cb5-176"><a href="#cb5-176" aria-hidden="true" tabindex="-1"></a>and <span class="in">`rsd`</span>. Deviations are N(0, 1) times <span class="in">`se`</span>; a block's large default <span class="in">`se`</span> leaves its value nearly free.</span>
+<span id="cb5-177"><a href="#cb5-177" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-180"><a href="#cb5-180" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb5-181"><a href="#cb5-181" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb5-182"><a href="#cb5-182" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>)),             <span class="co"># drift in the mode</span></span>
+<span id="cb5-183"><a href="#cb5-183" aria-hidden="true" tabindex="-1"></a>                         <span class="at">GNS =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_block</span>(<span class="fu">c</span>(<span class="dv">2010</span>, <span class="dv">2018</span>)),                 <span class="co"># mesh changes in 2010 and 2018</span></span>
+<span id="cb5-184"><a href="#cb5-184" aria-hidden="true" tabindex="-1"></a>                                    <span class="at">rsd =</span> <span class="fu">tv_rw</span>(<span class="dv">2015</span><span class="sc">:</span><span class="dv">2020</span>, <span class="at">se =</span> <span class="fl">0.2</span>, <span class="at">additive =</span> <span class="cn">TRUE</span>, <span class="at">after =</span> <span class="st">"base"</span>))),</span>
+<span id="cb5-185"><a href="#cb5-185" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span>
+<span id="cb5-186"><a href="#cb5-186" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-187"><a href="#cb5-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-188"><a href="#cb5-188" aria-hidden="true" tabindex="-1"></a><span class="in">`ss3rep_to_flacc()`</span> reads SS3 parameter deviations (<span class="in">`_DEVrwalk_`</span>, <span class="in">`_DEVadd_`</span>) and selectivity time blocks (<span class="in">`_BLKnrepl_`</span>,</span>
+<span id="cb5-189"><a href="#cb5-189" aria-hidden="true" tabindex="-1"></a><span class="in">`_BLKnadd_`</span>) into the same settings. SS3 blocks that end and return to the base value before the next block are</span>
+<span id="cb5-190"><a href="#cb5-190" aria-hidden="true" tabindex="-1"></a>read as running on to the next one.</span>
+<span id="cb5-191"><a href="#cb5-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-192"><a href="#cb5-192" aria-hidden="true" tabindex="-1"></a>The same can be given in the <span class="co">[</span><span class="ot">parameter table</span><span class="co">](parameters.qmd)</span>.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

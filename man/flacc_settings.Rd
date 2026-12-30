@@ -291,7 +291,11 @@ indices, so the three packages can be set up alike.
     23 = the same, keeping the last value after the last year (SS3 21-25). Deviations are N(0, 1)
     (SS3 dev_PH > 0, dev_autocorr 0). 2 (or 22) = additive, P(y) = P + dev(y) se in the deviation years only
     (SS3 _DEVadd_; 1, multiplicative, is read as additive on the parameter's scale).
+  - `at` (optional): years of the deviations, in place of the range in `years`: with link 23, a step at each
+    year that holds to the next (time blocks; [tv_block()]).
   E.g. the SS3 hake OTB peak: `list(OTB = list(par = 1, years = c(2002, 2024), se = 1.5, link = 23))`.
+  Parameters can be named (FLicc forms: `mode`, `lsd`, `rsd`, `SL50`, ...), with [tv_rw()] and [tv_block()]:
+  `list(gillnet = list(mode = tv_block(c(2010, 2018)), rsd = tv_rw(2015:2024, se = 0.2)))`; several per gear.
   Several parameters of one gear: an unnamed list of specs, e.g. a block from 2013 on all three parameters of a
   double normal: `list(net = lapply(1:3, function(k) list(par = k, years = c(2013, 2013), se = 5, link = 23)))`.
   Reference points, forecasts and the SS3-style report use the end-year selectivity.

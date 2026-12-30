@@ -143,6 +143,8 @@ flacc_configs <- function() {
     spinup           = list(data = em, settings = list(spinup = list(years = 5))),
     lorenzen_estM    = list(data = em, settings = list(M_lorenzen = list(age_ref = 3), est_M = TRUE, M.prior = list(mean = log(0.3), sd = 0.3))),
     sel_tv           = list(data = em, settings = list(sel_tv = list(traps = list(par = 1, years = c(2018, 2025), se = 2)))),
+    sel_tv_flicc     = list(data = em, settings = list(sel_tv = list(gillnet = list(mode = tv_block(c(2010, 2018), se = 10)),
+                                                                     traps = list(rsd = tv_rw(2015:2020, se = 0.2, additive = TRUE, after = "base"))))),
     sel_ss3_forms    = list(data = function() emperor_sel(list(traps = "ss3_dnormal", gillnet = "ss3_dnormal_plateau",
                                                                 linefish = "ss3_logistic", survey = "ss3_explogistic")), settings = list()),
     sel_dlogistic    = list(data = function() emperor_sel(list(traps = "ss3_dlogistic")), settings = list()),

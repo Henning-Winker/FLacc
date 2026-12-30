@@ -17,3 +17,18 @@ test_that("pack and unpack are inverse", {
   u <- sel_unpack("bidsnormal", sel_pack("bidsnormal", p, 70), 70)
   expect_equal(unlist(u), unlist(p), tolerance = 1e-10)
 })
+
+test_that("time-varying selectivity of FLicc forms: blocks hold steps, additive deviations last one year", {
+  em <- readRDS(system.file("extdata", "emperor.rds", package = "FLacc")); d <- do.call(flacc_data, em$inputs)
+  j <- match("gillnet", d$gears)
+  mode_y <- function(r) sapply(r$sel_y[[j]], which.max)   # length bin of the mode
+  b <- fit_flacc(d, settings = list(ngtg = 1, sel_tv = list(gillnet = list(mode = tv_block(c(2010, 2018), se = 10)))), build_only = TRUE)
+  p <- b$p0; i <- which(names(p) == "sel_dev"); expect_length(i, 2); p[i] <- c(0.5, -0.3)
+  m <- stats::setNames(mode_y(b$obj$report(p)), d$years)
+  expect_true(m["2009"] < m["2010"] && m["2010"] == m["2017"] && m["2018"] < m["2017"] && m["2018"] == m["2025"])
+  b2 <- fit_flacc(d, settings = list(ngtg = 1, sel_tv = list(gillnet = list(mode = tv_rw(2015:2020, se = 1, additive = TRUE, after = "base")))),
+                  build_only = TRUE)
+  p2 <- b2$p0; i2 <- which(names(p2) == "sel_dev"); p2[i2] <- c(0, 0, 4, 0, 0, 0)
+  m2 <- stats::setNames(mode_y(b2$obj$report(p2)), d$years)
+  expect_true(m2["2017"] > m2["2016"] && m2["2018"] == m2["2016"] && m2["2021"] == m2["2014"])
+})

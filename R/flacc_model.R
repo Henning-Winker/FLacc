@@ -348,7 +348,8 @@ flacc_setup <- function(data, settings) {
     j <- match(g, data$gears)
     if (is.na(j)) stop("sel_tv: unknown gear ", g)
     for (x in xs) {
-      yr <- x$years %||% range(data$years); yi <- which(data$years >= yr[1] & data$years <= yr[2])
+      yr <- x$years %||% range(data$years)
+      yi <- if (!is.null(x$at)) which(data$years %in% x$at) else which(data$years >= yr[1] & data$years <= yr[2])   # blocks: steps at `at`
       if (!length(yi)) stop("sel_tv (", g, "): no years in range")
       k <- x$par %||% 1
       if (k < 1 || k > np[j]) stop("sel_tv (", g, "): par must be 1..", np[j])
