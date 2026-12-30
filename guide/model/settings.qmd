@@ -65,6 +65,7 @@ flacc_spec(dat, st)
 | `F_method` | `"auto"` | F as parameters, or solved from the catch (`"hybrid"`); `"auto"` uses parameters for precise catches |
 | `catch.sd` | 0.05 | SD of log catch, one value or one per fleet |
 | `sigmaF` | `NULL` | `NULL` F free by year; a number is a random-walk penalty on log F |
+| `catch_mult`, `catch_mult_est` | `NULL` | catch multipliers by fleet (SS3: observed = multiplier × model catch), fixed or estimated |
 | `catch_lik` | `"lognormal"` | or `"ss3"`: SS3's robust catch likelihood 0.5 ((log(1.1 C) − log(Ĉ + 0.1 C)) / se)² |
 
 ## Recruitment and stock-recruitment
@@ -76,7 +77,7 @@ flacc_spec(dat, st)
 | `rec_years` | all | first and last year of the deviations |
 | `rho_R` | 0 | lag-1 autocorrelation of the deviations (fixed; also used in forecasts) |
 | `est_rho`, `rho.prior` | `FALSE`, `NULL` | estimate the autocorrelation (with `rec_devs = "random"`), with an optional prior; otherwise `flacc_rho(fit)` estimates it afterwards from the informative deviations for forecasts |
-| `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"`, `"hockey"` (hockey-stick) or `"survival"` |
+| `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"`, `"hockey"` (hockey-stick), `"survival"`, and as SS3 `"ricker"`, `"bh_flat"`, `"shepherd"` (shape `sr.c`), `"ricker_power"` (power `sr.gamma`) or `"none"` (mean R0) |
 | `est_h`, `h.prior` | `FALSE`, `NULL` | estimate steepness, with a prior `c(mean, SD)` |
 | `h.prior_type`, `h.prior_bounds` | `"logitnormal"`, `h.bounds` | prior form (`"beta"`: SS3's full beta) and the bounds it is defined on (SS3's parameter bounds) |
 | `sr_ss3_dev` | `NULL` | years in which the deviation also enters the expected recruitment, as SS3's survival-based curve (type 7) |
@@ -92,6 +93,8 @@ flacc_spec(dat, st)
 | `alk_sex_joint` | `FALSE` | female and male age-at-length samples fitted jointly (SS3 Sexes 3) |
 | `lambda.lfd`, `lambda.alk` | 1 | likelihood weights of the length compositions and the age-length samples |
 | `sdi.est` | `TRUE` | estimate an additional SD of the indices (JABBA3) |
+| `q_power` | `NULL` | indices with I = q x^(1 + c), c estimated (SS3 Q link 3) |
+| `index_dist` | `NULL` | by index: `"lognormal"`, a number (Student's t on the log scale with that many degrees of freedom) or `"normal"` |
 | `obs.error` | `"additive"` | how the additional SD combines with the input SE: sqrt(se² + sd²), or `"ss3"`: se + sd (SS3's extra SD) |
 | `var_adj` | `NULL` | variance adjustments (SS3): added index SE, sample-size multipliers; `tune_flacc()` sets them by Francis weighting |
 

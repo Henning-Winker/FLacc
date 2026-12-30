@@ -52,7 +52,10 @@ SE of the log index) or named list of data frames `year, value[, se]`.}
 
 \item{index.sel}{named character: gear whose selectivity each index uses, or `"B"`, `"SSB"`,
 `"R"` (recruits, age 0; a recruitment survey) (default: a gear of the same name, else the first
-fleet).}
+fleet). Model quantities without
+selectivity, as SS3's special surveys: `"SSB"` (30), `"R"` (33), `"dep"` (SSB/SSB0, 34), `"rdev"` (exp of the
+recruitment deviation, 31) and `"SSBrdev"` (SSB x exp(deviation), 32); q is fixed at 1 for the last three
+(`settings$q_est = TRUE` estimates it).}
 
 \item{index.units}{named character: `"biomass"` (default) or `"numbers"`.}
 

@@ -45,19 +45,33 @@
 #' * `ss3_rw_age` (P1, ..., one per age 0:tmax): age pattern 17, the random walk over ages. The log selectivity is the
 #'   cumulative sum of the parameters (each the change from the previous age), scaled to a maximum of 1; -999 keeps the
 #'   previous age's value, and -1000 sets the selectivity at that age to zero (any age, as in SS3).
+#' * `ss3_explogistic` / `ss3_explogistic_age` (asc_rate, peak_frac, desc_rate): size 25 / age 26, exponential
+#'   logistic.
+#' * `ss3_dlogistic` / `ss3_dlogistic_age` (asc_infl, asc_slope, desc_infl, desc_slope, first, offset): size 9 / age
+#'   19, simple double logistic; `first` (a length or age here) and `offset` (0/1) are fixed specifications.
+#' * `ss3_dnormal_plateau` (peak1, peak2, ascend_se, descend_se): size 22, double normal with a plateau (CASAL).
+#' * `ss3_range` / `ss3_range_age` (first, last): size or age 11, selectivity 1 from `first` to `last` (lengths or
+#'   ages), near 0 elsewhere; fixed.
+#' * `ss3_revise_age` (P1, ..., one per age): age 14, 1 / (1 + exp(-(p + 9 - max(p)))).
 #' @export
 sel_functions <- function() {
   data.frame(
     sel_fun = c("logistic", "dsnormal", "normal", "binormal", "bidsnormal", "hnormal", "dsnormalf", "jabba5",
                 "logistic_age", "dsnormal_age", "bidsnormal_age",
-                "ss3_logistic", "ss3_dnormal", "ss3_logistic_age", "ss3_dnormal_age", "ss3_rw_age"),
-    npar = c(2L, 3L, 2L, 5L, 6L, 2L, 4L, 5L, 2L, 3L, 6L, 2L, 6L, 2L, 6L, NA),
+                "ss3_logistic", "ss3_dnormal", "ss3_logistic_age", "ss3_dnormal_age", "ss3_rw_age",
+                "ss3_explogistic", "ss3_explogistic_age", "ss3_dlogistic", "ss3_dlogistic_age", "ss3_dnormal_plateau",
+                "ss3_range", "ss3_range_age", "ss3_revise_age"),
+    npar = c(2L, 3L, 2L, 5L, 6L, 2L, 4L, 5L, 2L, 3L, 6L, 2L, 6L, 2L, 6L, NA, 3L, 3L, 6L, 6L, 4L, 2L, 2L, NA),
     pars = c("SL50, SL95", "mode, lsd, rsd", "mode, sd", "mode1, sd1, mode2, sd2, h",
              "mode1, sd1, mode2, lsd2, rsd2, h", "mode, lsd", "mode, lsd, rsd, final",
              "SL50, SL95, SLdesc, CVdesc, Smin", "SL50, SL95", "mode, lsd, rsd", "mode1, sd1, mode2, lsd2, rsd2, h",
              "inflection, width95", "peak, top, ascend_se, descend_se, start, end",
-             "inflection, width95", "peak, top, ascend_se, descend_se, start, end", "P1, ..., one per age"),
-    scale = c(rep("length", 8), rep("age", 3), "length", "length", "age", "age", "age"),
+             "inflection, width95", "peak, top, ascend_se, descend_se, start, end", "P1, ..., one per age",
+             "asc_rate, peak_frac, desc_rate", "asc_rate, peak_frac, desc_rate",
+             "asc_infl, asc_slope, desc_infl, desc_slope, first, offset", "asc_infl, asc_slope, desc_infl, desc_slope, first, offset",
+             "peak1, peak2, ascend_se, descend_se", "first, last", "first, last", "P1, ..., one per age"),
+    scale = c(rep("length", 8), rep("age", 3), "length", "length", "age", "age", "age",
+              "length", "age", "length", "age", "length", "length", "age", "age"),
     stringsAsFactors = FALSE)
 }
 
@@ -69,8 +83,45 @@ sel_is_ss3 <- function(sel_fun) grepl("^ss3_", sel_fun)
 sel_base <- function(sel_fun) if (!sel_is_ss3(sel_fun)) sub("_age$", "", sel_fun) else sel_fun
 sel_ss3_names <- list(ss3_logistic = c("inflection", "width95"), ss3_dnormal = c("peak", "top", "ascend_se", "descend_se", "start", "end"))
 sel_ss3_names$ss3_logistic_age <- sel_ss3_names$ss3_logistic; sel_ss3_names$ss3_dnormal_age <- sel_ss3_names$ss3_dnormal
+sel_ss3_names$ss3_explogistic <- sel_ss3_names$ss3_explogistic_age <- c("asc_rate", "peak_frac", "desc_rate")
+sel_ss3_names$ss3_dlogistic <- sel_ss3_names$ss3_dlogistic_age <- c("asc_infl", "asc_slope", "desc_infl", "desc_slope", "first", "offset")
+sel_ss3_names$ss3_dnormal_plateau <- c("peak1", "peak2", "ascend_se", "descend_se")
+sel_ss3_names$ss3_range <- sel_ss3_names$ss3_range_age <- c("first", "last")
+# per-age forms (one parameter per age)
+sel_per_age <- function(sel_fun) unlist(sel_fun) %in% c("ss3_rw_age", "ss3_revise_age")
 # parameter names of a form (ss3_rw_age: one per age, P1, P2, ...)
-sel_par_names <- function(sel_fun, n = NULL) if (sel_fun == "ss3_rw_age") paste0("P", seq_len(n)) else sel_ss3_names[[sel_fun]]
+sel_par_names <- function(sel_fun, n = NULL) if (sel_per_age(sel_fun)) paste0("P", seq_len(n)) else sel_ss3_names[[sel_fun]]
+
+# SS3 size 25 / age 26, exponential logistic (Thompson 1994): peak = min(x) + p2 (max(x) - min(x)),
+# S = exp(p3 p1 (peak - x)) / (1 - p3 (1 - exp(p1 (peak - x))))
+ss3_explogistic <- function(x, p) {
+  pk <- x[1] + p[2] * (x[length(x)] - x[1]); d <- pk - x
+  exp(p[3] * p[1] * d) / (1 - p[3] * (1 - exp(p[1] * d)))
+}
+# SS3 size 9 / age 19, simple double logistic: 0 below `first` (p5, a length or age here), the product of an ascending
+# and a descending logistic (descending inflection an offset from the ascending one when p6 = 1), rescaled to max 1
+ss3_dlogistic <- function(x, p) {
+  di <- p[3] + p[6] * p[1]                                   # p6 = 0: p3 itself; 1: p3 offset from p1
+  sl <- 1 / (1 + exp(-p[2] * (x - p[1]))) * (1 - 1 / (1 + exp(-p[4] * (x - di))))
+  sl <- (sl * ad_step(x - p[5] + 0.5, 1e-3) + 1e-6)          # selected from `first` on (inclusive)
+  sl / exp(ad_max(log(sl), 0))
+}
+# SS3 size 22, double normal with a plateau (CASAL): 1 between peak1 and peak2 (peak2 a logistic fraction of the way
+# from peak1 to 0.99 of the last length), ln(variance) on each side
+ss3_dnormal_plateau <- function(x, p) {
+  pk1 <- p[1]; pk2 <- pk1 + (0.99 * x[length(x)] - pk1) / (1 + exp(-p[2]))
+  t1 <- x - pk1; t2 <- x - pk2
+  join1 <- 1 / (1 + exp(-(20 / (1 + abs(t1))) * t1)); join2 <- 1 / (1 + exp(-(20 / (1 + abs(t2))) * t2))   # SS3's joiners
+  exp(-t1^2 / exp(p[3])) * (1 - join1) + join1 * (1 - join2 + exp(-t2^2 / exp(p[4])) * join2)
+}
+# SS3 pattern 11: selectivity 1 from `first` to `last` (lengths or ages here), near 0 elsewhere
+ss3_range <- function(x, p) 1e-10 + (1 - 1e-10) * ad_step(x - p[1] + 0.5, 1e-3) * ad_step(p[2] - x + 0.5, 1e-3)   # inclusive
+# SS3 age pattern 14 (revise age): S_a = 1 / (1 + exp(-(p_a + 9 - max(p))))
+ss3_revise <- function(x, p) {
+  if (length(x) != length(p)) stop("ss3_revise_age: one parameter per age")
+  m <- ad_max(p, 20)
+  1 / (1 + exp(-(p + 9 - m)))
+}
 
 # SS3 age pattern 17, random walk over ages: log selectivity = cumulative sum of the parameters, max 1; -999 = no
 # change from the previous age, -1000 = zero at that age. AD-safe (smooth switches and maximum).
@@ -106,8 +157,8 @@ ss3_dnormal <- function(x, p) {
 
 sel_npar <- function(sel_fun, nage = NULL) {
   tb <- sel_functions(); n <- tb$npar[match(sel_fun, tb$sel_fun)]
-  rw <- unlist(sel_fun) == "ss3_rw_age"
-  if (any(rw)) { if (is.null(nage)) stop("ss3_rw_age: the number of ages is needed"); n[rw] <- nage }
+  rw <- sel_per_age(sel_fun)
+  if (any(rw)) { if (is.null(nage)) stop("ss3_rw_age / ss3_revise_age: the number of ages is needed"); n[rw] <- nage }
   if (anyNA(n)) stop("unknown sel_fun: ", paste(sel_fun[is.na(n)], collapse = ", "), "; use one of ", paste(tb$sel_fun, collapse = ", "))
   unname(n)
 }
@@ -189,6 +240,11 @@ sel_packed <- function(L, sel_fun, p, Linf) {
     ss3_logistic = , ss3_logistic_age = 1 / (1 + exp(-log(19) * (L - p[1]) / p[2])),
     ss3_dnormal = , ss3_dnormal_age = ss3_dnormal(L, p),
     ss3_rw_age = ss3_rw(L, p),
+    ss3_explogistic = , ss3_explogistic_age = ss3_explogistic(L, p),
+    ss3_dlogistic = , ss3_dlogistic_age = ss3_dlogistic(L, p),
+    ss3_dnormal_plateau = ss3_dnormal_plateau(L, p),
+    ss3_range = , ss3_range_age = ss3_range(L, p),
+    ss3_revise_age = ss3_revise(L, p),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -223,6 +279,9 @@ sel_flacc <- function(L, sel_fun, pars) {
     ss3_logistic = , ss3_logistic_age = 1 / (1 + exp(-log(19) * (L - p$inflection) / p$width95)),
     ss3_dnormal = , ss3_dnormal_age = ss3_dnormal(L, unlist(p[sel_ss3_names$ss3_dnormal])),
     ss3_rw_age = ss3_rw(L, as.numeric(unlist(p))),
+    ss3_revise_age = ss3_revise(L, as.numeric(unlist(p))),
+    ss3_explogistic = , ss3_explogistic_age = , ss3_dlogistic = , ss3_dlogistic_age = , ss3_dnormal_plateau = ,
+    ss3_range = , ss3_range_age = sel_packed(L, sel_fun, as.numeric(unlist(p[sel_ss3_names[[sel_fun]]])), 1),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -245,8 +304,9 @@ sel_pack <- function(sel_fun, pars, Linf) {
     hnormal = log(c(p$mode, p$lsd) / Linf),
     dsnormalf = c(log(c(p$mode, p$lsd, p$rsd) / Linf), stats::qlogis(min(max(p$final, 1e-6), 1 - 1e-6))),
     jabba5 = c(log(c(p$SL50, p$SL95 - p$SL50, p$SLdesc) / Linf), log(p$CVdesc), stats::qlogis(min(max(p$Smin, 1e-6), 1 - 1e-6))),
-    ss3_logistic = , ss3_dnormal = , ss3_logistic_age = , ss3_dnormal_age = as.numeric(unlist(p[sel_ss3_names[[sel_fun]]])),
-    ss3_rw_age = as.numeric(unlist(p)),
+    ss3_logistic = , ss3_dnormal = , ss3_logistic_age = , ss3_dnormal_age = , ss3_explogistic = , ss3_explogistic_age = ,
+    ss3_dlogistic = , ss3_dlogistic_age = , ss3_dnormal_plateau = , ss3_range = , ss3_range_age = as.numeric(unlist(p[sel_ss3_names[[sel_fun]]])),
+    ss3_rw_age = , ss3_revise_age = as.numeric(unlist(p)),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -268,8 +328,9 @@ sel_unpack <- function(sel_fun, p, Linf) {
     hnormal = list(mode = e[1] * Linf, lsd = e[2] * Linf),
     dsnormalf = list(mode = e[1] * Linf, lsd = e[2] * Linf, rsd = e[3] * Linf, final = stats::plogis(p[4])),
     jabba5 = list(SL50 = e[1] * Linf, SL95 = (e[1] + e[2]) * Linf, SLdesc = e[3] * Linf, CVdesc = e[4], Smin = stats::plogis(p[5])),
-    ss3_logistic = , ss3_dnormal = , ss3_logistic_age = , ss3_dnormal_age = as.list(stats::setNames(as.numeric(p), sel_ss3_names[[sel_fun]])),
-    ss3_rw_age = as.list(stats::setNames(as.numeric(p), sel_par_names(sel_fun, length(p)))),
+    ss3_logistic = , ss3_dnormal = , ss3_logistic_age = , ss3_dnormal_age = , ss3_explogistic = , ss3_explogistic_age = ,
+    ss3_dlogistic = , ss3_dlogistic_age = , ss3_dnormal_plateau = , ss3_range = , ss3_range_age = as.list(stats::setNames(as.numeric(p), sel_ss3_names[[sel_fun]])),
+    ss3_rw_age = , ss3_revise_age = as.list(stats::setNames(as.numeric(p), sel_par_names(sel_fun, length(p)))),
     stop("unknown sel_fun ", sel_fun))
 }
 
@@ -291,7 +352,13 @@ sel_start <- function(sel_fun, mode_rel, mode_abs = NULL, nage = NULL) {
     ss3_dnormal = c(ma, -5, log(2 * (0.2 * ma)^2), log(2 * (0.4 * ma)^2), -999, -999),
     ss3_dnormal_age = c(ma, -5, 0, 3, -5, -5),
     # random walk: zero at age 0, rising to the modal age, flat after it
-    ss3_rw_age = { n <- nage %||% stop("ss3_rw_age: nage needed"); c(-1000, 1, ifelse(seq_len(n - 2) < ma, 0.5, 0)) })
+    ss3_rw_age = { n <- nage %||% stop("ss3_rw_age: nage needed"); c(-1000, 1, ifelse(seq_len(n - 2) < ma, 0.5, 0)) },
+    ss3_revise_age = { n <- nage %||% stop("ss3_revise_age: nage needed"); ifelse(seq_len(n) - 1 < ma, -5 + 10 * (seq_len(n) - 1) / max(ma, 1), 5) },
+    ss3_explogistic = , ss3_explogistic_age = c(0.1, 0.5, 0.01),
+    ss3_dlogistic = c(ma, 2 / max(0.2 * ma, 1e-3), 2 * ma, 2 / max(0.2 * ma, 1e-3), 0, 0),
+    ss3_dlogistic_age = c(ma, 2, ma + 5, 1, 0, 0),
+    ss3_dnormal_plateau = c(ma, 0, log(2 * (0.2 * ma)^2), log(2 * (0.4 * ma)^2)),
+    ss3_range = c(0, 1e6), ss3_range_age = c(0, 1e3))
 }
 
 # Packed scale of each selectivity parameter, for priors: the transform from the length (natural)
@@ -308,6 +375,8 @@ sel_par_transform <- function(sel_fun, par, Linf) {
     dsnormalf = list(mode = lg, lsd = lg, rsd = lg, final = stats::qlogis),
     jabba5 = list(SL50 = lg, SLdesc = lg, CVdesc = log, Smin = stats::qlogis),
     ss3_logistic = , ss3_logistic_age = list(inflection = identity, width95 = identity),
+    ss3_explogistic = , ss3_explogistic_age = , ss3_dlogistic = , ss3_dlogistic_age = , ss3_dnormal_plateau = ,
+    ss3_range = , ss3_range_age = stats::setNames(rep(list(identity), length(sel_ss3_names[[sel_fun]])), sel_ss3_names[[sel_fun]]),
     ss3_dnormal = , ss3_dnormal_age = stats::setNames(rep(list(identity), 6), sel_ss3_names$ss3_dnormal),
     list())
   pos <- switch(sel_fun, logistic = c(SL50 = 1), dsnormal = c(mode = 1, lsd = 2, rsd = 3), normal = c(mode = 1, sd = 2),
@@ -315,8 +384,9 @@ sel_par_transform <- function(sel_fun, par, Linf) {
                 jabba5 = c(SL50 = 1, SLdesc = 3, CVdesc = 4, Smin = 5),
                 ss3_logistic = , ss3_logistic_age = c(inflection = 1, width95 = 2),
                 ss3_dnormal = , ss3_dnormal_age = stats::setNames(1:6, sel_ss3_names$ss3_dnormal),
-                ss3_rw_age = { k <- as.integer(sub("^P", "", par)); if (is.na(k)) integer(0) else stats::setNames(k, par) }, integer(0))
-  if (sel_fun == "ss3_rw_age" && length(pos)) return(list(f = identity, pos = pos[[par]]))
+                ss3_rw_age = , ss3_revise_age = { k <- as.integer(sub("^P", "", par)); if (is.na(k)) integer(0) else stats::setNames(k, par) },
+                if (sel_is_ss3(sel_fun) && !is.null(sel_ss3_names[[sel_fun]])) stats::setNames(seq_along(sel_ss3_names[[sel_fun]]), sel_ss3_names[[sel_fun]]) else integer(0))
+  if (sel_per_age(sel_fun) && length(pos)) return(list(f = identity, pos = pos[[par]]))
   if (!par %in% names(tr)) return(NULL)
   list(f = tr[[par]], pos = pos[[par]])
 }

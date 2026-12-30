@@ -453,7 +453,8 @@ flacc_start <- function(data, settings = flacc_settings()) {
        set_x = if (is.null(s$setl)) 0 else log(s$setl$frac0[-1] / s$setl$frac0[1]),
        set_dev = if (is.null(s$setl$dev)) 0 else matrix(0, length(s$setl$dev$yi), s$setl$n - 1),
        sel_off = if (s$off$n) unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$off %||% c(0, 0, 0, 0, 1))) else 0,
-       log_q = rep(0, s$nq), log_sdi = if (!is.null(settings$sdi.start)) log(rep_len(settings$sdi.start, s$nv)) else rep(log(0.1), s$nv),
+       log_cmult = log(vapply(data$fleets, function(f) { v <- settings$catch_mult[f]; if (length(v) && is.finite(v)) v else 1 }, 1)),
+       log_q = rep(0, s$nq), q_pow = rep(0, max(1, s$ni)), log_sdi = if (!is.null(settings$sdi.start)) log(rep_len(settings$sdi.start, s$nv)) else rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
        log_k = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_k, t0 = gv("t0"),
        log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_Mmult = 0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1), log_rp = log(abs(rep_len(settings$rp %||% 1, s$ns))),
@@ -847,7 +848,7 @@ flacc_objective <- function(data, settings, s) {
         R0x * g(S) / g(S0x)
       }
     } else if (settings$sr == "survival") function(S, R0x, S0x) sr_survival(S, R0x, S0x, settings$sr.zfrac, settings$sr.beta)
-    else function(S, R0x, S0x) 4 * h * R0x * S / (S0x * (1 - h) + S * (5 * h - 1))
+    else function(S, R0x, S0x) sr_curve(S, R0x, S0x, settings$sr, h, list(c = settings$sr.c, gamma = settings$sr.gamma))
     ny <- s$ny; nf <- s$nf; nse <- s$nse; dur <- s$sdur %||% rep(1 / nse, nse)
     SSB <- R <- Ftot <- rep(0, ny) * R0
     Cpred <- Fyear <- Dpred <- matrix(0, ny, nf) * R0
@@ -1003,14 +1004,17 @@ flacc_objective <- function(data, settings, s) {
     # with F as parameters (hybrid fleets take their catch exactly)
     rob <- identical(settings$catch_lik, "ss3")
     cl <- function(ob, pr, sd) if (rob) -0.5 * ((log(1.1 * ob) - log(pr + 0.1 * ob)) / sd)^2 else RTMB::dnorm(log(ob), log(pr), sd, TRUE)
+    # SS3 catch multiplier (observed catch = multiplier x model catch), for fleets with F as parameters
+    cmult <- exp(log_cmult); Cpred_obs <- Cpred * rep(cmult, each = ny)
+    Cps_obs <- if (!is.null(s$Cseason)) Cps * rep(cmult, each = ny * nse) else NULL
     if (!is.null(s$Cseason)) {
       for (f in seq_len(nf)) for (y in seq_len(ny)) for (q in seq_len(nse)) if (s$Cseason[y, q, f] > 0 && !(rob && s$hybrid[f]))
-        nll_c <- nll_c - cl(s$Cseason[y, q, f], Cps[y, q, f], csd_m[y, f])
+        nll_c <- nll_c - cl(s$Cseason[y, q, f], Cps_obs[y, q, f], csd_m[y, f])
     } else if (rob) {
-      for (f in which(!s$hybrid)) for (y in seq_len(ny)) if (data$C[y, f] > 0) nll_c <- nll_c - cl(data$C[y, f], Cpred[y, f], csd_m[y, f])
+      for (f in which(!s$hybrid)) for (y in seq_len(ny)) if (data$C[y, f] > 0) nll_c <- nll_c - cl(data$C[y, f], Cpred_obs[y, f], csd_m[y, f])
     } else {
       for (f in seq_len(nf)) for (y in seq_len(ny)) if (data$C[y, f] > 0)
-        nll_c <- nll_c - RTMB::dnorm(log(data$C[y, f]), log(Cpred[y, f]), csd_m[y, f], TRUE)
+        nll_c <- nll_c - RTMB::dnorm(log(data$C[y, f]), log(Cpred_obs[y, f]), csd_m[y, f], TRUE)
     }
     # discards (biomass; data$discards: year, fleet, obs, cv[, season]): lognormal with SD = cv, or SS3's normal with
     # SD = cv x obs (settings$discard_lik = "normal")
@@ -1198,6 +1202,9 @@ flacc_objective <- function(data, settings, s) {
         nn <- N_at(y, tau)
         if (!is.null(s$area$imask[[i]])) nn <- nn * s$area$imask[[i]]
         if (ix$sel == "SSB") Ip[y] <- sum(nn * fec_at(y))
+        else if (ix$sel == "dep") Ip[y] <- sum(nn * fec_at(y)) / SSB0                    # SS3 survey 34
+        else if (ix$sel == "rdev") Ip[y] <- exp(rdev[y])                                  # SS3 survey 31
+        else if (ix$sel == "SSBrdev") Ip[y] <- sum(nn * fec_at(y)) * exp(rdev[y])         # SS3 survey 32
         else if (ix$sel == "R") Ip[y] <- sum(nn[s$age0])
         else if (ix$sel == "B") Ip[y] <- sum(nn * wt_at(y))
         else {
@@ -1207,13 +1214,19 @@ flacc_objective <- function(data, settings, s) {
                    else sum(nn * v * wt_at(y))
         }
       }
-      lI <- log(q[s$sets.q[i]]) + log(Ip)
+      lI <- log(q[s$sets.q[i]]) + (1 + q_pow[i]) * log(Ip)     # SS3 Q link 3: I = q x^(1 + c)
       Ilog[[i]] <- lI
       ok <- which(!is.na(ix$obs))
       se_i <- ix$se_use[ok] + s$va_index[i]
       sdv <- if (isTRUE(settings$sdi.est) || (length(settings$sdi.est) > 1 && settings$sdi.est[s$sets.var[i]]))
         (if (identical(settings$obs.error, "ss3")) se_i + sdi[s$sets.var[i]] else sqrt(se_i^2 + sdi[s$sets.var[i]]^2)) else se_i
-      nll_i <- nll_i - lam_i[i] * sum(RTMB::dnorm(log(ix$obs[ok]), lI[ok], sdv, TRUE))
+      dist_i <- settings$index_dist[[ix$name]] %||% "lognormal"
+      nll_i <- nll_i - lam_i[i] * (
+        if (is.numeric(dist_i)) {           # Student's t on the log scale with dist_i degrees of freedom (SS3 error type > 0)
+          zz <- (log(ix$obs[ok]) - lI[ok]) / sdv
+          sum(lgamma((dist_i + 1) / 2) - lgamma(dist_i / 2) - 0.5 * log(dist_i * pi) - log(sdv) - (dist_i + 1) / 2 * log(1 + zz^2 / dist_i))
+        } else if (identical(dist_i, "normal")) sum(RTMB::dnorm(ix$obs[ok], exp(lI[ok]), sdv, TRUE))   # SS3 error type -1 (SD in index units)
+        else sum(RTMB::dnorm(log(ix$obs[ok]), lI[ok], sdv, TRUE)))
     }
     if (s$nv > 0 && !is.null(settings$sdi.prior)) {
       tau <- 1 / sdi^2; ab <- settings$sdi.prior
@@ -1526,6 +1539,17 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   if (s$ntv == 0) map$sel_dev <- factor(NA)
   if (is.null(settings$init_regime) || isFALSE(settings$init_regime$est)) map$log_rinit <- factor(NA)
+  cm_on <- data$fleets %in% (settings$catch_mult_est %||% character(0))
+  map$log_cmult <- factor(ifelse(cm_on, seq_along(cm_on), NA))
+  # catchability power (SS3 Q link 3): estimated for the indices in settings$q_power
+  qp_on <- names(data$indices) %in% (settings$q_power %||% character(0))
+  map$q_pow <- factor(if (s$ni && any(qp_on)) ifelse(qp_on, seq_len(s$ni), NA) else rep(NA, length(par$q_pow)))
+  # indices of model quantities without selectivity (SS3 special surveys 31, 32, 34): q fixed at 1 unless settings$q_est
+  if (s$nq > 0) {
+    spec <- vapply(s$idx, function(ix) ix$sel %in% c("dep", "rdev", "SSBrdev"), TRUE)
+    fixq <- vapply(seq_len(s$nq), function(k) all(spec[s$sets.q == k]) && !isTRUE(settings$q_est), TRUE)
+    if (any(fixq)) map$log_q <- factor(ifelse(fixq, NA, seq_len(s$nq)))
+  }
   if (is.null(s$area) || !isTRUE(s$area$est)) map$area_x <- factor(rep(NA, length(par$area_x)))
   if (is.null(s$area$dev)) map$area_dev <- factor(NA)
   if (is.null(s$setl) || !isTRUE(s$setl$est)) map$set_x <- factor(rep(NA, length(par$set_x)))
@@ -1574,6 +1598,15 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     }
     map$Sm <- factor(mS)
   }
+  # specification parameters of SS3 forms that are never estimated: first and offset of the simple double logistic
+  # (SS3 9 / 19), first and last of the range form (SS3 11)
+  spec <- list(ss3_dlogistic = 5:6, ss3_dlogistic_age = 5:6, ss3_range = 1:2, ss3_range_age = 1:2)
+  sj <- which(vapply(data$sel_fun, function(f) f %in% names(spec), TRUE))
+  if (length(sj)) {
+    mS <- if (is.null(map$Sm)) seq_along(par$Sm) else as.integer(map$Sm)
+    for (j in sj) mS[s$sel_start[j] + spec[[data$sel_fun[[j]]]]] <- NA
+    map$Sm <- factor(mS)
+  }
   # gears whose length compositions are predicted through a fleet (settings$comp_fleet, e.g. discard samples): their
   # own selectivity parameters are not used
   lk <- which(!is.na(s$comp_link))
@@ -1599,10 +1632,11 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$nq > 0 && is.null(start$log_q)) {        # catchability start: the mean log ratio at the start (unless given)
     r0 <- obj$report(obj$env$last.par)
     iq <- which(names(p0) == "log_q")
-    for (k in seq_len(s$nq)) {
-      ii <- which(s$sets.q == k)
+    qfree <- if (is.null(map$log_q)) seq_len(s$nq) else which(!is.na(map$log_q))
+    for (kk in seq_along(qfree)) {
+      k <- qfree[kk]; ii <- which(s$sets.q == k)
       d <- unlist(lapply(ii, function(i) { ok <- !is.na(s$idx[[i]]$obs); log(s$idx[[i]]$obs[ok]) - r0$Ilog[[i]][ok] }))
-      if (length(iq) >= k) p0[iq[k]] <- p0[iq[k]] + mean(d)
+      if (length(iq) >= kk) p0[iq[kk]] <- p0[iq[kk]] + mean(d)
     }
   }
   t1 <- Sys.time()
@@ -1833,8 +1867,12 @@ flacc_sel_bounds <- function(data, settings, s) {
     sf <- data$sel_fun[[j]]; k0 <- s$sel_start[j]; nq <- s$sel_n[j]
     if (sel_is_ss3(sf)) {
       xs <- s$sel_x[[j]]; A <- max(xs); x0 <- min(xs)
-      lb <- switch(sf, ss3_logistic = , ss3_logistic_age = c(x0, 0.01), ss3_rw_age = rep(-5, nq), c(x0, -15, -15, -15, -1000, -1000))
-      ub <- switch(sf, ss3_logistic = , ss3_logistic_age = c(A, A), ss3_rw_age = rep(9, nq), c(0.99 * A, 5, 15, 15, 5, 5))
+      lb <- switch(sf, ss3_logistic = , ss3_logistic_age = c(x0, 0.01), ss3_rw_age = , ss3_revise_age = rep(-5, nq),
+                   ss3_explogistic = , ss3_explogistic_age = c(0.02, 0.01, 0.001), ss3_dlogistic = , ss3_dlogistic_age = c(x0, 1e-3, x0, 1e-3, -Inf, -Inf),
+                   ss3_dnormal_plateau = c(x0, -15, -15, -15), ss3_range = , ss3_range_age = c(-Inf, -Inf), c(x0, -15, -15, -15, -1000, -1000))
+      ub <- switch(sf, ss3_logistic = , ss3_logistic_age = c(A, A), ss3_rw_age = , ss3_revise_age = rep(9, nq),
+                   ss3_explogistic = , ss3_explogistic_age = c(1, 0.99, 0.5), ss3_dlogistic = , ss3_dlogistic_age = c(A, 10, 2 * A, 10, Inf, Inf),
+                   ss3_dnormal_plateau = c(0.99 * A, 15, 15, 15), ss3_range = , ss3_range_age = c(Inf, Inf), c(0.99 * A, 5, 15, 15, 5, 5))
       sb <- settings$sel_bounds[[data$gears[j]]]
       nb <- if (!is.null(sb)) sel_bounds_natural(sb, sf, nq, s$sel_scale[j])
       if (!is.null(nb)) { lb[!is.na(nb$lo)] <- nb$lo[!is.na(nb$lo)]; ub[!is.na(nb$hi)] <- nb$hi[!is.na(nb$hi)] }

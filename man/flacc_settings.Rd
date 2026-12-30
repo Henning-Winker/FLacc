@@ -136,6 +136,14 @@ indices, so the three packages can be set up alike.
   age-length likelihood of each gear). [tune_flacc()] sets `lfd` by Francis (2011) weighting.
 
 **Indices (JABBA3)**
+* `catch_mult` (NULL): named by fleet, catch multipliers (SS3: observed catch = multiplier x model catch), start or
+  fixed values; `catch_mult_est`: fleets whose multiplier is estimated. Fleets with F as parameters only (hybrid fleets
+  take their catch exactly).
+* `q_power` (NULL): names of indices with a power relationship I = q x^(1 + c), c estimated (SS3 Q link 3);
+  `q_est` (FALSE): estimate q also for the indices `"dep"`, `"rdev"`, `"SSBrdev"` (fixed at 1 otherwise).
+* `index_dist` (NULL): named by index, `"lognormal"` (default), a number (Student's t on the log scale with that many
+  degrees of freedom, SS3 error type > 0) or `"normal"` (normal in index units, the SE in index units; SS3 error
+  type -1).
 * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`); `"ss3"`: SS3's
   extra SD (Q_extraSD), total SD = se + sdi. `sdi.start` (NULL): start values of the additional SD by variance group.
 * `sdi.est` (TRUE): estimate the additional SD by variance group (or one logical per group);
@@ -205,6 +213,10 @@ indices, so the three packages can be set up alike.
   Rochet 2010) with the breakpoint at `bp` x SSB0, scaled so that R(SSB0) = R0; `hs.gamma` (0.1)
   sets the smoothing as a fraction of the breakpoint. Its equivalent steepness R(0.2 SSB0)/R0
   = min(1, 0.2 / bp) is reported as `h_eq`.
+* Further curves as in SS3 (h estimable as for "bevholt"): "ricker" (SRR 2: R0 x exp(h (1 - x)), x = SSB/SSB0;
+  set `h.bounds` above 1), "bh_flat" (SRR 6: Beverton-Holt, R0 beyond SSB0), "shepherd" (SRR 8, shape `sr.c`),
+  "ricker_power" (SRR 9, power `sr.gamma`; Punt & Cope 2019) and "none" (SRR 4: mean recruitment R0, no
+  stock-recruitment relationship).
 * With `est_h = TRUE` the breakpoint is estimated on a bounded logit within `hs.bounds`
   (default c(0.01, 0.5), soft bounds as FLSRTMB's `lplim`/`uplim`; the upper bound 0.5 allows an
   equivalent steepness down to 0.4) with prior `hs.prior` = c(mean, CV) on the breakpoint

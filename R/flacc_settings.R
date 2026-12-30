@@ -122,6 +122,14 @@
 #'   age-length likelihood of each gear). [tune_flacc()] sets `lfd` by Francis (2011) weighting.
 #'
 #' **Indices (JABBA3)**
+#' * `catch_mult` (NULL): named by fleet, catch multipliers (SS3: observed catch = multiplier x model catch), start or
+#'   fixed values; `catch_mult_est`: fleets whose multiplier is estimated. Fleets with F as parameters only (hybrid fleets
+#'   take their catch exactly).
+#' * `q_power` (NULL): names of indices with a power relationship I = q x^(1 + c), c estimated (SS3 Q link 3);
+#'   `q_est` (FALSE): estimate q also for the indices `"dep"`, `"rdev"`, `"SSBrdev"` (fixed at 1 otherwise).
+#' * `index_dist` (NULL): named by index, `"lognormal"` (default), a number (Student's t on the log scale with that many
+#'   degrees of freedom, SS3 error type > 0) or `"normal"` (normal in index units, the SE in index units; SS3 error
+#'   type -1).
 #' * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`); `"ss3"`: SS3's
 #'   extra SD (Q_extraSD), total SD = se + sdi. `sdi.start` (NULL): start values of the additional SD by variance group.
 #' * `sdi.est` (TRUE): estimate the additional SD by variance group (or one logical per group);
@@ -191,6 +199,10 @@
 #'   Rochet 2010) with the breakpoint at `bp` x SSB0, scaled so that R(SSB0) = R0; `hs.gamma` (0.1)
 #'   sets the smoothing as a fraction of the breakpoint. Its equivalent steepness R(0.2 SSB0)/R0
 #'   = min(1, 0.2 / bp) is reported as `h_eq`.
+#' * Further curves as in SS3 (h estimable as for "bevholt"): "ricker" (SRR 2: R0 x exp(h (1 - x)), x = SSB/SSB0;
+#'   set `h.bounds` above 1), "bh_flat" (SRR 6: Beverton-Holt, R0 beyond SSB0), "shepherd" (SRR 8, shape `sr.c`),
+#'   "ricker_power" (SRR 9, power `sr.gamma`; Punt & Cope 2019) and "none" (SRR 4: mean recruitment R0, no
+#'   stock-recruitment relationship).
 #' * With `est_h = TRUE` the breakpoint is estimated on a bounded logit within `hs.bounds`
 #'   (default c(0.01, 0.5), soft bounds as FLSRTMB's `lplim`/`uplim`; the upper bound 0.5 allows an
 #'   equivalent steepness down to 0.4) with prior `hs.prior` = c(mean, CV) on the breakpoint
@@ -368,9 +380,9 @@ flacc_settings <- function(...) {
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, Finit_bounds = NULL, Finit_phase = TRUE, q_group = NULL, var_group = NULL, par_bounds = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, est_rho = FALSE, rho.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
-            obs.error = "additive", sdi.start = NULL, sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
+            obs.error = "additive", catch_mult = NULL, catch_mult_est = NULL, q_power = NULL, q_est = FALSE, index_dist = NULL, sdi.start = NULL, sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, settle_frac = NULL, settle_dt = NULL, settle_est = FALSE, settle_dev = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, settle_frac = NULL, settle_dt = NULL, settle_est = FALSE, settle_dev = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, sr.c = NULL, sr.gamma = NULL, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
@@ -387,7 +399,9 @@ flacc_settings <- function(...) {
   s$given <- u$given %||% names(u)    # the settings the user gave (presets fill in the rest)
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
-  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival"))
+  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival", "ricker", "bh_flat", "shepherd", "ricker_power", "none"))
+  if (s$sr == "shepherd" && is.null(s$sr.c)) stop("sr = 'shepherd' needs sr.c (shape)")
+  if (s$sr == "ricker_power" && is.null(s$sr.gamma)) stop("sr = 'ricker_power' needs sr.gamma (power)")
   if (s$sr == "survival" && (is.null(s$sr.zfrac) || is.null(s$sr.beta))) stop("sr = 'survival' needs sr.zfrac and sr.beta")
   s$cvl_pattern <- match.arg(s$cvl_pattern, c("length", "age"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")

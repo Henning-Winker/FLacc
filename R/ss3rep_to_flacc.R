@@ -294,13 +294,20 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   }
   # indices
   cp <- rep$cpue; indices <- list(); index.sel <- c(); index.units <- c(); index.time <- c(); xsd <- list()
+  idist <- list(); qpow <- character(0); qpow_start <- list()
   if (!is.null(cp) && nrow(cp)) {
     cp <- cp[cp$Yr %in% years & cp$Use > 0, ]
     su <- rep$survey_units; se_type <- rep$survey_error
     for (f in sort(unique(cp$Fleet))) {
       nm <- fnames[f]; d <- stats::aggregate(cbind(Obs, SE, Month) ~ Yr, cp[cp$Fleet == f, ], mean)
       if (su[f] == 2) { note("index ", nm, " in F units ignored"); next }
-      if (se_type[f] != 0) note("index ", nm, ": error type ", se_type[f], " read as lognormal")
+      if (se_type[f] > 0) { idist[[nm]] <- se_type[f]; note("index ", nm, ": Student's t with ", se_type[f], " df (SS3 error type)") }
+      else if (se_type[f] == -1) { idist[[nm]] <- "normal"; note("index ", nm, ": normal error (SS3 error type -1)") }
+      else if (se_type[f] != 0) note("index ", nm, ": error type ", se_type[f], " read as lognormal")
+      # SS3 Q power (link 3): Q_power parameter estimated
+      ipw <- which(p$Label == paste0("Q_power_", nm, "(", f, ")"))
+      if (length(ipw) == 1) { qpow <- c(qpow, nm); qpow_start[[nm]] <- p$Value[ipw]
+        note("index ", nm, ": SS3 Q power, I = q x^(1 + c), c ", round(p$Value[ipw], 3), if (isTRUE(p$Phase[ipw] > 0)) " (estimated)" else " (fixed)") }
       # SS3 extra SD (Q_extraSD) estimated: input SE here, the extra SD estimated in FLacc (SS3's additive form)
       ixs <- which(p$Label == paste0("Q_extraSD_", nm, "(", f, ")"))
       xsd_est <- length(ixs) == 1 && isTRUE(p$Phase[ixs] > 0)
@@ -314,6 +321,9 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
       if (length(unique(d$Month)) > 1) indices[[nm]]$tau <- (d$Month - 1) / 12    # survey month by year
       index.units[nm] <- if (su[f] == 0) "numbers" else "biomass"
       index.time[nm] <- (stats::median(d$Month) - 1) / 12
+      # SS3 special surveys (units 30-34): model quantities without selectivity
+      if (su[f] %in% 30:34) { index.sel[nm] <- c("30" = "SSB", "31" = "rdev", "32" = "SSBrdev", "33" = "R", "34" = "dep")[[as.character(su[f])]]
+        note("index ", nm, ": SS3 special survey ", su[f], " (index.sel \"", index.sel[[nm]], "\")"); next }
       ac <- agecurve(f)
       if (!is.null(ac) && ac[1] > 0.5 && all(ac[-1] < 0.01)) { index.sel[nm] <- "R"; next }
       if (nm %in% gears) { index.sel[nm] <- nm; next }
@@ -524,6 +534,19 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   # recruitment settings
   st <- list(sigR = sigR, catch.sd = if (!is.matrix(csd) && length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE, catch_wt = "selected")
+  if (length(idist)) st$index_dist <- idist
+  # SS3 catch multipliers (Catch_Mult parameters)
+  cmr <- p[grepl("^Catch_Mult", p$Label), , drop = FALSE]
+  if (nrow(cmr)) {
+    fl <- vapply(cmr$Label, function(l) { k <- which(vapply(fnames, function(n) grepl(paste0("_", n, "$|_", n, "\\("), l), TRUE)); if (length(k)) fnames[k[1]] else NA_character_ }, "")
+    ok <- !is.na(fl) & fl %in% fnames[fish]
+    if (any(ok)) {
+      st$catch_mult <- stats::setNames(cmr$Value[ok], fl[ok]); est <- fl[ok][cmr$Phase[ok] > 0]
+      if (length(est)) st$catch_mult_est <- est
+      note("SS3 catch multipliers: ", paste0(fl[ok], " ", round(cmr$Value[ok], 3), ifelse(cmr$Phase[ok] > 0, " (estimated)", ""), collapse = ", "))
+    }
+  }
+  if (length(qpow)) st$q_power <- qpow
   if (length(xsd)) {          # SS3's extra SD of these indices estimated (one variance group each), additive as in SS3
     inames <- names(indices); sv <- match(inames, names(xsd)); sv[is.na(sv)] <- 0
     grp <- cumsum(sv > 0) * (sv > 0); grp[grp == 0] <- max(grp) + seq_len(sum(grp == 0))
@@ -591,6 +614,22 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
            paste(round(st$sex_change$rate, 3), collapse = ", "), if (!seas_dyn && rep$nseasons > 1) paste0(" (SS3's ", rep$nseasons, " seasonal changes pooled to the year)"))
     }
   }
+  # other SS3 stock-recruitment types: Ricker (2), none (4), hockey stick (5), flat-top Beverton-Holt (6), Shepherd (8),
+  # Ricker with power (9); 10 (alpha, beta Beverton-Holt) is the Beverton-Holt with derived R0 and h
+  srt <- rep$SRRtype %||% 3
+  if (srt %in% c(2, 4, 6, 8, 9)) {
+    st$sr <- c("2" = "ricker", "4" = "none", "6" = "bh_flat", "8" = "shepherd", "9" = "ricker_power")[[as.character(srt)]]
+    hrow <- p[grepl("steep", p$Label), , drop = FALSE]
+    if (srt == 2 && nrow(hrow)) st$h.bounds <- c(hrow$Min[1], hrow$Max[1])
+    if (srt == 8) st$sr.c <- p$Value[grepl("^SR_Shepherd_c|^SR_shape", p$Label)][1]
+    if (srt == 9) st$sr.gamma <- p$Value[grepl("^SR_Ricker_beta|^SR_Ricker_power|^SR_power", p$Label)][1]
+    note("SS3 stock-recruitment type ", srt, ": sr = \"", st$sr, "\"")
+  } else if (srt == 5) {
+    st$sr <- "hockey"; hrow <- p[grepl("steep|hockey", p$Label, ignore.case = TRUE), , drop = FALSE]
+    if (nrow(hrow)) st$hs.prior <- c(hrow$Value[1], NA)
+    note("SS3 hockey stick (type 5): FLacc's smoothed hockey stick with the breakpoint at ", round(st$hs.prior[1] %||% NA, 3),
+         " SSB0 (SS3's Rmin, recruitment at SSB = 0, not reproduced)")
+  } else if (srt == 10) note("SS3 alpha-beta Beverton-Holt (type 10): fitted as Beverton-Holt with R0 and h")
   if (isTRUE(rep$SRRtype == 7)) {       # survival-based stock-recruitment (sharks)
     st$sr <- "survival"; st$sr.zfrac <- p$Value[p$Label == "SR_surv_zfrac"]; st$sr.beta <- p$Value[p$Label == "SR_surv_Beta"]
     # SS3 applies the deviations inside the survival function too (expected recruitment with the deviation and bias
@@ -864,6 +903,7 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   if (length(data$indices)) {
     lq <- vapply(names(data$indices), function(nm) { k <- grep(paste0("^LnQ_base_", nm, "\\("), p$Label); if (length(k)) p$Value[k[1]] else NA_real_ }, 1)
     if (all(is.finite(lq))) start_ss3$log_q <- unname(lq)
+    if (length(qpow_start)) start_ss3$q_pow <- vapply(names(data$indices), function(nm) qpow_start[[nm]] %||% 0, 0)
   }
   if (verbose && length(notes)) { cat("ss3rep_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
   sfx <- switch(sel, ss3 = sel_fix[lengths(sel_fix) > 0], fixed = sel_ss3, estimated = NULL)
@@ -958,6 +998,10 @@ ss3_sel_age <- function(p, g, f, what = c("age", "size")) {
     labs <- lab(c("Age_inflection", "Age_95%width")); fun <- "ss3_logistic_age"
   } else if (lab("Age_DblN_peak") %in% p$Label) {
     labs <- lab(paste0("Age_DblN_", c("peak", "top_logit", "ascend_se", "descend_se", "start_logit", "end_logit"))); fun <- "ss3_dnormal_age"
+  } else if (lab("minage@sel=1") %in% p$Label &&
+             !any(grepl(paste0("^(Size|SizeSel|SzSel|Retain).*_", g, "\\(", f, "\\)$"), p$Label))) {
+    # age pattern 11 as the fleet's only selectivity (with size selectivity it is SS3's usual "all ages", ignored)
+    labs <- lab(c("minage@sel=1", "maxage@sel=1")); fun <- "ss3_range_age"
   } else if (lab("AgeSel_P1") %in% p$Label && !lab("AgeSel_P3") %in% p$Label) {
     return(NULL)   # two-parameter age patterns other than 12 / 20 not handled here
   } else if (lab("AgeSel_P1") %in% p$Label) {
