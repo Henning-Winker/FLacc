@@ -24,3 +24,8 @@ test_that("Gauss-Hermite growth-type groups: weights sum to 1, mean 0, unit vari
   }
   expect_equal(flacc_gtg(1, 3, 0.1, grid = "gh")$n, 1L)
 })
+
+test_that("settlement shares: settings defaults", {
+  st <- flacc_settings()
+  expect_false(isTRUE(st$settle_est)); expect_null(st$settle_dev)
+})

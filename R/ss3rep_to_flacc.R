@@ -637,6 +637,17 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
       fix_laa <- function(x) { if (!is.null(x$laa) && is.null(x$laa$ss3) && !is.null(x$laa_set) && all(setno %in% names(x$laa_set)))
         x$laa$by_set <- unname(x$laa_set[setno]); x$laa_set <- NULL; x }
       aa <- if (nsex == 2) lapply(aa, fix_laa) else fix_laa(aa)
+      # SS3 recruitment-distribution parameters by settlement event: estimated shares, and their deviations by year
+      rdp <- p[grepl("^RecrDist_(month|Settle|settle|Bseas|seas)|^RecrDist_GP_[0-9]+_area_[0-9]+_(month|settle)", p$Label) & !grepl("_dev_se$|_dev_autocorr$", p$Label), , drop = FALSE]
+      if (nrow(rdp)) {
+        isdev <- grepl("_DEV", rdp$Label)
+        if (any(!isdev & rdp$Phase > 0, na.rm = TRUE)) { st$settle_est <- TRUE; note("SS3 estimates the settlement shares: settle_est = TRUE") }
+        if (any(isdev & rdp$Phase > 0, na.rm = TRUE)) {
+          dy <- as.integer(sub(".*_", "", rdp$Label[isdev])); dse <- p$Value[grepl("^RecrDist_.*_dev_se$", p$Label)][1]
+          st$settle_dev <- list(years = range(dy, na.rm = TRUE), sd = if (is.finite(dse)) dse else 0.5, type = if (any(grepl("rwalk", rdp$Label, ignore.case = TRUE))) "rw" else "iid")
+          note("SS3 settlement share deviations ", paste(range(dy), collapse = "-"), ": settle_dev (SD ", round(st$settle_dev$sd, 3), ", ", st$settle_dev$type, ")")
+        }
+      }
       note("SS3 settlement events: months ", paste(sm[k], collapse = ", "), " with shares ", paste(round(st$settle_frac, 3), collapse = ", "),
            ": settlement groups (age offset for growth ", paste(round(st$settle_dt %||% (st$settle - min(st$settle)), 3), collapse = ", "), ")")
     } else {

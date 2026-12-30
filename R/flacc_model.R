@@ -144,6 +144,19 @@ flacc_setup <- function(data, settings) {
   sc <- flacc_sexchange_setup(settings$sex_change, names(bs), ages, ng, as.integer(settings$nseason %||% 1),
                               flacc_season_dur(settings$season_dur, as.integer(settings$nseason %||% 1)))
   wb <- rep(gtg$w, ns) * rep(b$sex_ratio %||% 1, each = ng)
+  # settlement shares (settings$settle_est, settings$settle_dev): estimated as a multinomial logit against the first
+  # settlement, optionally with deviations by year (random walk or iid), as the recruitment split between areas
+  setl <- NULL
+  if (nset > 1) {
+    blk <- rep(gtg$set, ns); sdv <- settings$settle_dev
+    dv <- NULL
+    if (!is.null(sdv)) {
+      yr <- sdv$years %||% range(data$years); yi <- which(data$years >= yr[1] & data$years <= yr[2])
+      dv <- list(yi = yi, sd = sdv$sd %||% 0.5, type = match.arg(sdv$type %||% "rw", c("rw", "iid")))
+    }
+    if (any(fr <= 0) && (isTRUE(settings$settle_est) || !is.null(dv))) stop("settle_frac: shares must be positive to be estimated")
+    setl <- list(n = nset, frac0 = fr, block = blk, wb0 = wb / fr[blk], est = isTRUE(settings$settle_est) || !is.null(dv), dev = dv)
+  }
   if (!is.null(area)) {
     area$row <- rep(rep(seq_len(area$n), each = ng0 * na), ns); area$block <- rep(rep(seq_len(area$n), each = ng0), ns)
     area$wb0 <- wb / area$frac0[area$block]                       # recruit weights without the area shares
@@ -357,7 +370,7 @@ flacc_setup <- function(data, settings) {
               w = lapply(so, function(x) if ((x$sex %||% "M") == "M") male_row else 1 - male_row),
               has = data$gears %in% names(so), n = 5 * length(so))
   list(nse = nse, sdur = sdur, sstart = sstart, smid = smid, mseas = mseas, spri = spri, reg_y = reg_y, reg_ref = reg_ref, tv = tv, ntv = ntv, nreg = max(reg_y), h_logitsd = h_logitsd, bp0 = bp0, bp_logitsd = bp_logitsd, zseas = zseas, fshare = fsh, Cseason = if (nse > 1) Cs else NULL,
-       off = off, a0f = a0f, settle = settle, a0s = a0s, ret = ret, area = area, Mrows = Mrows,
+       off = off, a0f = a0f, settle = settle, a0s = a0s, ret = ret, area = area, setl = setl, Mrows = Mrows,
        comp_link = ret$link %||% rep(NA_integer_, length(data$gears)),
        rec_mi = { rm <- settings$rec_main; if (is.null(rm)) which(rec_on) else which(rec_on & yrs >= rm[1] & yrs <= rm[2]) },
        comp_nkeep = { nk <- rep(NA_integer_, length(data$gears)); cn <- settings$comp_nkeep
@@ -437,6 +450,8 @@ flacc_start <- function(data, settings = flacc_settings()) {
        ret_dev = if (is.null(s$ret$ndev) || s$ret$ndev == 0) 0 else unlist(lapply(s$ret$dev, function(d) d$start)),
        area_x = if (is.null(s$area)) 0 else log(s$area$frac0[-1] / s$area$frac0[1]),
        area_dev = if (is.null(s$area$dev)) 0 else matrix(0, length(s$area$dev$yi), s$area$n - 1),
+       set_x = if (is.null(s$setl)) 0 else log(s$setl$frac0[-1] / s$setl$frac0[1]),
+       set_dev = if (is.null(s$setl$dev)) 0 else matrix(0, length(s$setl$dev$yi), s$setl$n - 1),
        sel_off = if (s$off$n) unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$off %||% c(0, 0, 0, 0, 1))) else 0,
        log_q = rep(0, s$nq), log_sdi = if (!is.null(settings$sdi.start)) log(rep_len(settings$sdi.start, s$nv)) else rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
@@ -807,6 +822,17 @@ flacc_objective <- function(data, settings, s) {
         afrac_y[y, ] <- shr(area_x + dv)
       }
       wby <- function(y) s$area$wb0 * afrac_y[y, s$area$block]
+    } else if (!is.null(s$setl)) {
+      shr <- function(x) { e <- exp(c(0 * x[1], x)); e / sum(e) }
+      sfrac <- shr(set_x); wbt <- s$setl$wb0 * sfrac[s$setl$block]
+      sfrac_y <- matrix(0, s$ny, s$setl$n) * sfrac[1]
+      for (y in seq_len(s$ny)) {
+        k <- if (is.null(s$setl$dev)) NA else match(y, s$setl$dev$yi)
+        dv <- 0 * set_x
+        if (!is.na(k)) { if (s$setl$dev$type == "rw") for (kk in seq_len(k)) dv <- dv + set_dev[kk, ] else dv <- dv + set_dev[k, ] }
+        sfrac_y[y, ] <- shr(set_x + dv)
+      }
+      wby <- function(y) s$setl$wb0 * sfrac_y[y, s$setl$block]
     } else { wbt <- s$wb; wby <- function(y) s$wb }
     # M of season q (rows): M by season and age, or the annual M x the season's relative rate
     Mq <- function(y, q) if (!is.null(s$Mrows)) s$Mrows[[q]] else M_at(y) * s$mseas[q]
@@ -888,7 +914,7 @@ flacc_objective <- function(data, settings, s) {
       N[s$age0] <- R1 * wby(1)
     } else {
       if (s$rec_on[1]) N[s$age0] <- N[s$age0] * exp(rdev[1] - 0.5 * s$badj[1] * sigR^2)
-      if (!is.null(s$area$dev)) N[s$age0] <- N[s$age0] / wbt * wby(1)      # first year's recruitment split
+      if (!is.null(s$area$dev) || !is.null(s$setl$dev)) N[s$age0] <- N[s$age0] / wbt * wby(1)      # first year's recruitment split
     }
     for (y in seq_len(ny)) {
       if (y > 1) {
@@ -1241,6 +1267,7 @@ flacc_objective <- function(data, settings, s) {
     if (s$n_init > 0) nll_r <- nll_r - sum(RTMB::dnorm(rdev_init[seq_len(s$n_init)], 0, sigR, TRUE))
     if (!is.null(s$init_regime)) nll_r <- nll_r - RTMB::dnorm(log_rinit, s$init_regime$prior %||% 0, s$init_regime$sd %||% 1, TRUE)
     if (!is.null(s$area$dev)) nll_r <- nll_r - sum(RTMB::dnorm(area_dev, 0, s$area$dev$sd, TRUE))   # recruitment split deviations
+    if (!is.null(s$setl$dev)) nll_r <- nll_r - sum(RTMB::dnorm(set_dev, 0, s$setl$dev$sd, TRUE))    # settlement share deviations
     if (!is.null(settings$sigR.prior) && settings$est_sigR)
       nll_r <- nll_r - RTMB::dnorm(log_sigR, log(settings$sigR.prior[1]), settings$sigR.prior[2], TRUE)
     if (!is.null(settings$rho.prior) && isTRUE(settings$est_rho))      # normal prior on atanh(rho)
@@ -1296,6 +1323,7 @@ flacc_objective <- function(data, settings, s) {
       for (y in seq_len(ny)) for (a in seq_len(s$area$n)) SSB_area[y, a] <- sum(Nall[[y]] * fec_at(y) * (s$area$row == a))
       RTMB::REPORT(afrac); RTMB::REPORT(afrac_y); RTMB::REPORT(wbt); RTMB::REPORT(SSB_area)
     }
+    if (is.null(s$area) && !is.null(s$setl)) { RTMB::REPORT(sfrac); RTMB::REPORT(sfrac_y); RTMB::REPORT(wbt) }
     if (!is.null(s$ret)) {
       # retention at length, discards, and the retained-catch biomass per selected fish by fleet (end year; for the
       # yield in reference points and forecasts: landings)
@@ -1500,6 +1528,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (is.null(settings$init_regime) || isFALSE(settings$init_regime$est)) map$log_rinit <- factor(NA)
   if (is.null(s$area) || !isTRUE(s$area$est)) map$area_x <- factor(rep(NA, length(par$area_x)))
   if (is.null(s$area$dev)) map$area_dev <- factor(NA)
+  if (is.null(s$setl) || !isTRUE(s$setl$est)) map$set_x <- factor(rep(NA, length(par$set_x)))
+  if (is.null(s$setl$dev)) map$set_dev <- factor(NA)
   if (is.null(s$ret$ndev) || s$ret$ndev == 0) map$ret_dev <- factor(NA)
   if (length(par$log_Finit) > 1) { mFi <- seq_along(par$log_Finit); mFi[as.vector(settings$Finit) <= 0] <- NA; map$log_Finit <- factor(mFi) }
   if (isFALSE(settings$Finit_est)) map$log_Finit <- factor(rep(NA, length(par$log_Finit)))   # initial F fixed at settings$Finit
@@ -1582,6 +1612,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   if (s$est_M && !is.null(settings$M.bounds)) { lo[pn == "log_Mmult"] <- log(settings$M.bounds[1] / s$M_ref); hi[pn == "log_Mmult"] <- log(settings$M.bounds[2] / s$M_ref) }
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
   lo[pn == "sel_dev"] <- -10; hi[pn == "sel_dev"] <- 10
+  lo[pn %in% c("set_x", "area_x")] <- -10; hi[pn %in% c("set_x", "area_x")] <- 10   # shares between 4.5e-5 and 1
   sbx <- flacc_sel_bounds(data, settings, s)
   if (s$off$n) {   # sex offsets: SS3's bounds
     fm <- map$sel_off; fi <- if (is.null(fm)) seq_along(sbx$off_lo) else as.integer(fm)
@@ -1666,7 +1697,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   fit$args <- list(sel_fixed = sel_fixed0, sel_init = sel_init0, pars = pars, fleets = fleets, start = start, map = map_user, control = control, newton = newton, se = se)
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
   # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
-  if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
+  if ((!is.null(fit$setup$area) || !is.null(fit$setup$setl)) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
   if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$est_M) || isTRUE(fit$setup$lor) || !is.null(fit$report$M_y)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
