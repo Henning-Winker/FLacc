@@ -36,9 +36,22 @@ inp$data
 |---|---|
 | `sel` | `"ss3"` (default) estimate what SS3 estimates; `"fixed"` fix selectivity at SS3's values (the SS3 approximation); `"estimated"` estimate all |
 | `sel_form` | `"flicc"` (default) SS3 size patterns as the FLicc forms; `"ss3"` keep SS3's own forms |
-| `nseason` | use SS3's seasons in the dynamics |
+| `nseason` | use SS3's seasons in the dynamics (default `TRUE`: a seasonal SS3 model stays seasonal) |
 | `comp_error` | `"mn"` multinomial with SS3's effective sample sizes, or `"dm"` Dirichlet-multinomial |
 | `retention` | read SS3's retention curves and discards (default `TRUE`) |
+
+## What the converter carries over
+
+Besides data and structure, the converter sets the FLacc settings that reproduce SS3's details: the F method and SS3's
+catch likelihood, initial F by fleet and season, the estimated M with its prior, the extra SD of the indices, survey
+timing by year, length keys by sub-season, selectivity mirrors and SS3's small-fish rule, tail compression, shared
+Dirichlet-multinomial weights with their prior, joint-sex age-at-length samples, the steepness prior on SS3's bounds,
+and SS3's F and q as start values. Each is listed in `inp$notes`; they are ordinary settings
+([Settings](../model/settings.qmd)), so a converted model can switch any of them off, and any FLacc model can use them.
+
+```{r}
+head(inp$notes, 12)
+```
 
 ## Plot the data
 
