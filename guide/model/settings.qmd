@@ -33,6 +33,8 @@ flacc_spec(dat, st)
 | `CVL` | 0.1 | CV of length at age (from the life history's `cvl` if given) |
 | `nseason` | 1 | seasons within the year; `season_F` and `season_dur` set the catch split and lengths |
 | `areas` | `NULL` | spatial areas with recruitment shares (estimated, with optional deviations by year `areas$dev`); no movement between areas |
+| `settle`, `settle_frac`, `settle_dt` | 0 | settlement time(s) as fractions of the year; several times give settlement groups (as SS3 settlement morphs) with their shares of the recruits and growth age offsets; with seasons each time must be a season start |
+| `settle_est`, `settle_dev` | `FALSE`, `NULL` | estimate the settlement shares; `list(years, sd, type = "rw"` or `"iid")` lets them vary by year |
 | `retention`, `comp_part` | `NULL` | retention curves and the part of the catch each gear samples (retained, discards) |
 
 ## Initial state
@@ -110,6 +112,9 @@ flacc_spec(dat, st)
 | `spr_x`, `sb_x` | 20-40 | the F at SPR x% and at SSB x% of SSB0 reported |
 | `blim` | 0.2 SSB0, 0.5 SSBmsy | limit reference points |
 | `fbar_range` | all ages | ages averaged for Fbar |
+
+With areas, `flacc_refpts_area()` gives SSB/SSB0 by area at the reference points and MSY with F allocated among areas
+or fleets (see [Pandalus](../integrated/pandalus.qmd)).
 
 ## Length keys and selectivity timing
 
