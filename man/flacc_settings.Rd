@@ -19,11 +19,15 @@ indices, so the three packages can be set up alike.
 }
 \details{
 **Growth groups and lengths (FLicc)**
+* `gtg_grid` (`"equal"`): spacing of the growth-type groups, `"equal"` (equally spaced over +-`maxsd`, normal
+  weights) or `"gh"` (Gauss-Hermite nodes and weights; the best approximation of a normal spread with few groups).
 * `ngtg` (13), `maxsd` (3), `CVL` (0.1): growth-type groups, their range in SDs of Linf and
   the total CV of length at age. `cv_res`: within-group CV (default `CVL / sqrt(ngtg)`, as FLOSS;
   FLicc's GTGs have none, which a model with explicit ages needs for smooth gradients).
   `gtg_warm` (TRUE): with `ngtg` > 1 and no start values, start from a fit with one group (fitted first, without
   the Hessian); a fit with many groups from the default start can drift to a large-stock solution with F near zero.
+  `restarts` (2): when nlminb stops with a gradient above 0.1 (e.g. relative convergence along a ridge such as M and
+  R0), restart it from where it stopped, up to this many times, keeping the better solution.
   `runaway_retry` (TRUE): when a fit without start values is a runaway (F near zero in all years), refit from R0
   starts of 2, 0.5 and 4 times the default and keep the first refit that is not a runaway and has a lower objective
   (`fit$runaway_retry` records it). A runaway that remains is the optimum for these data (e.g. no information on the
@@ -37,7 +41,9 @@ indices, so the three packages can be set up alike.
 
 **Catch, F and recruitment**
 * `catch.sd` (0.05): SD of log catch (FLicc); one value, or one per fleet (named, or in fleet order), e.g. a
-  larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets).
+  larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets); or a years x fleets
+  matrix (columns by fleet name or in fleet order), SD by year as SS3's catch SE ([ss3rep_to_flacc()] sets it when
+  SS3's SE changes over years). The F method (`"auto"`) and reference tables use the median by fleet.
 * `sigmaF`: `NULL` (default) = F free in each year and fleet (catch conditioning, as RCM and
   JABBA3 `frw = "gaps"`); a number = random walk penalty on log F with that SD (FLicc).
 * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
@@ -80,10 +86,13 @@ indices, so the three packages can be set up alike.
   Years without information on recruitment (before the first length data of the recruited ages,
   or the last years) are better left out or kept short.
 * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
-  deviations), for a first year that is not in equilibrium.
+  deviations), for a first year that is not in equilibrium; at most the oldest age below the plus group.
 * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
-  `h.prior = c(mean, SD)` on `h.bounds`.
+  `h.prior = c(mean, SD)` on `h.prior_bounds` (SS3's parameter bounds; default `h.bounds`).
 * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
+* `dm_share` (NULL): named by gear, the gear whose theta it uses (SS3: one theta per fleet for its retained,
+  discard and whole-catch samples). `dm_prior` (NULL): `c(mean, sd)`, normal prior on ln(theta) of each estimated
+  theta (SS3's DM parameter prior; both set by [ss3rep_to_flacc()]).
 * `sex_change` (NULL): sequential hermaphroditism, `list(from = "M", rate = )` with the fraction of fish of each age
   (0..tmax) that change sex (protandry from males, `from = "F"` protogyny), or `a50`, `sd`, `asym` (SS3:
   asym x pnorm((age - a50) / sd)); `timing = "age"` (default: on ageing, once a year) or `"season"` (at the start of
@@ -127,7 +136,8 @@ indices, so the three packages can be set up alike.
   age-length likelihood of each gear). [tune_flacc()] sets `lfd` by Francis (2011) weighting.
 
 **Indices (JABBA3)**
-* `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`).
+* `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`); `"ss3"`: SS3's
+  extra SD (Q_extraSD), total SD = se + sdi. `sdi.start` (NULL): start values of the additional SD by variance group.
 * `sdi.est` (TRUE): estimate the additional SD by variance group (or one logical per group);
   `sdi.bound` (1): soft upper bound. `sdi.prior` (`c(0.001, 0.001)`): JABBA's gamma prior on
   1/sdi^2, which keeps sdi from drifting to 0 (a flat direction that slows convergence) without
@@ -165,6 +175,10 @@ indices, so the three packages can be set up alike.
   male estimates move together and `linf.sd` / `k.sd` for males are priors on the offsets (around
   the input ratio). Estimating only the male offsets (map female `NA`) is the same model as
   estimating male values directly.
+* `est_M` (FALSE): estimate natural mortality as a multiplier on the input M at all ages and sexes (SS3 NatM
+  estimated); `M.prior` (NULL): `list(type = "lognormal", mean = , sd = )` on log M (SS3 Pr_type 3; `mean` on the log
+  scale) or `type = "normal"` on M, at the reference M (median input M of the first sex); `M.bounds` (NULL):
+  bounds on that M. Reported as `M_est`. [ss3rep_to_flacc()] sets them when SS3 estimates a constant M.
 * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
@@ -208,6 +222,12 @@ indices, so the three packages can be set up alike.
 **Settlement and the initial state**
 * `settle` (0): time of settlement as a fraction of the year (SS3 (Settle_Month - 1) / 12). Age-0 fish are in the
   stock after settlement only: their M and F are scaled by 1 - settle (dynamics, equilibria, reference points).
+  Several times give settlement groups (SS3 settlement morphs): the growth groups are repeated once per settlement,
+  with shares `settle_frac` of the recruits (default equal) and an age offset for growth `settle_dt` (real age =
+  age + time - settle_dt; default the settlement time less the earliest one). With seasons, each time must be the
+  start of a season. `settle_est = TRUE` estimates the shares (multinomial logit against the first settlement,
+  started at `settle_frac`); `settle_dev = list(years, sd = 0.5, type = "rw" or "iid")` adds deviations of the
+  shares by year with that SD (and estimates the base shares), as `areas$dev` for the recruitment split by area.
 * `catch_wt` (`"age"`): catch weight at age. `"age"`: each row's mean weight at mid-year; `"selected"`: the mean weight
   of the fish each fleet selects, from selectivity at length and weight at length through the mid-year length key (as
   SS3); fleets with selectivity at age, empirical weight at age and explicit seasons keep the mean weight. Reference
@@ -298,8 +318,25 @@ indices, so the three packages can be set up alike.
 * `comp_part` (NULL): by gear, the part of the catch its length samples measure: "retained" (default for fleets
   with retention), "discard" or "total".
 * `comp_nkeep` (NULL): by gear, SS3 CompressBins: length bins from `nkeep` on pooled (observed and expected).
+* `comp_tail` (NULL): SS3 tail compression (`mintailcomp`): by gear, a data frame `year, lo, hi` of the first and
+  last length bin used in each sample (lower limits); the bins below `lo` are pooled into `lo` and those above `hi`
+  into `hi`, observed and expected, before `add_to_comp`. [ss3rep_to_flacc()] sets it from SS3's `lendbase`.
 * `comp_sex_joint` (FALSE): sexed length samples always fitted jointly over length and sex (SS3), also when one
   sex has no fish in the sample (default: within the measured sex).
+* `sel_minL` (NULL): SS3's rule for population length bins below the first data bin: the selectivity of the SS3
+  forms is that at this length (mid of the first data bin) times (L / sel_minL)^2.
+* `comp_bins` (NULL): lower edges of data length bins wider than the length grid (all among `data$LB`): the
+  expected length compositions are pooled into these bins (SS3 data bins over finer population bins).
+* `sr_ss3_dev` (NULL): SS3's survival-based stock-recruitment (type 7) applies the recruitment deviation inside the
+  expected recruitment as well: the bias correction twice in every year, and the deviation twice in the years given
+  (SS3's late deviations). NULL: the deviation once.
+* `alk_sex_joint` (FALSE): female and male age-at-length samples of a gear and year with the same lengths are
+  fitted jointly (age and sex at length, SS3 Sexes 3) instead of age at length given sex.
+* `sel_mirror` (NULL): named list, gear = source gear: the gear's selectivity is the source's (SS3 mirror); both
+  need the same `sel_fun`, and the gear's own parameters should be fixed (`sel_fixed`).
+* `alk_subseasons` (NULL): SS3 N_sub_seasons. Samples taken at given times (surveys, age-length keys, fishery samples
+  without `comp_catch`) use the length key at the start of the sub-season that holds the sampling time (the season
+  split into this many equal parts), while the numbers stay at the sampling time. NULL: the key at the sampling time.
 * `comp_catch` (FALSE): fishery length samples predicted from the catch of their season (Baranov N (1 - e^-Zd) / Z
   at the season's mid key, per unit F, as SS3) instead of the numbers at their sampling times.
 * `catch_lik` ("lognormal"): or "ss3", SS3's robust lognormal for fleets with F as parameters (hybrid fleets take
@@ -313,7 +350,8 @@ indices, so the three packages can be set up alike.
 
 **Other**
 * `spr_ref` (40): SPR reference (%), as FLicc.
-* `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`).
+* `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`); or list(tau, w) of node times
+  and weights; or "ss3": one node at the middle of each season (SS3: selectivity at age from the mid-season length key).
 
 * `freeze_growth` (TRUE): when no growth parameter is estimated (including a fixed Richards/Schnute shape or
   two-phase growth), the length keys and biology at length are computed once before fitting instead of inside

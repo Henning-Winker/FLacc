@@ -365,6 +365,13 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
       note("growth of sex ", sx, ": SS3's mean length and SD at age (start and middle of the year) used for the length keys",
            " (SS3 growth option ", gm, "; von Bertalanffy differs by up to ", round(100 * rel), "%)")
     }
+    # SS3's mean length at age of each settlement morph (for settlement groups whose growth is SS3's laa)
+    if ("Settlement" %in% names(eg)) {
+      ea <- eg[eg$Sex == sexes[[sx]], ]; sset <- sort(unique(ea$Settlement))
+      if (length(sset) > 1) at_age[[sx]]$laa_set <- stats::setNames(lapply(sset, function(k) {
+        e2 <- ea[ea$Settlement == k, ]; e2 <- e2[e2$Morph == min(e2$Morph), ]; e2 <- e2[order(e2$int_Age), ]
+        list(beg = e2$Len_Beg, mid = e2$Len_Mid, sd_beg = e2$SD_Beg, sd_mid = e2$SD_Mid) }), sset)
+    }
     # CV young / old at A1 / A2 (Growth_Parameters CVmin, CVmax), else the mean CV at age
     cv1 <- g$CVmin %||% NA; cv2 <- g$CVmax %||% NA
     # SS3 CV_Growth_Pattern 2 and 3 give the SD (cm) at A1 / A2, not the CV
@@ -447,7 +454,11 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   ewaa <- isTRUE(rep$wtatage_switch) || isTRUE((rep$Empirical_wt_at_age %||% 0) > 0)
   if (ewaa && is.data.frame(rep$wtatage) && nrow(rep$wtatage)) {
     w <- rep$wtatage; names(w) <- tolower(names(w)); if (!"year" %in% names(w) && "yr" %in% names(w)) w$year <- w$yr   # r4ss versions differ
-    w <- w[abs(w$year) %in% years & w$seas == 1 & w$sex == 1, ]; w$year <- abs(w$year)   # SS3 3.30: negative years fill forward
+    w <- w[w$seas == 1 & w$sex == 1, ]
+    # SS3 3.30: a negative year fills forward; use it only for years without their own row
+    wn <- w[w$year < 0, ]; wn$year <- abs(wn$year); w <- w[w$year > 0, ]
+    if (nrow(wn)) { key <- paste(w$fleet, w$year); wn <- wn[!paste(wn$fleet, wn$year) %in% key, ]; w <- rbind(w, wn) }
+    w <- w[w$year %in% years, ]
     acw <- as.character(0:tmax)
     wm <- function(fl) { d <- w[w$fleet == fl, ]; if (!nrow(d)) return(NULL); m <- as.matrix(d[, acw]); rownames(m) <- d$year; m }
     wtatage <- list(stock = wm(0), spawn = wm(-2), catch = stats::setNames(lapply(fish, wm), fnames[fish]))
@@ -470,7 +481,16 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
     if (ncol(mm) == length(acw) - 1) mm <- cbind(mm, mm[, ncol(mm)])   # SS3 reports no M for the plus group: as the age before
     mm[is.na(mm)] <- mm[cbind(which(is.na(mm), arr.ind = TRUE)[, 1], pmax(which(is.na(mm), arr.ind = TRUE)[, 2] - 1, 1))]
     colnames(mm) <- acw; rownames(mm) <- ma$Yr
-    if (nrow(mm) > 1 && max(apply(mm, 2, function(v) diff(range(v)))) > 1e-6) {
+    # SS3's M_at_age report is not always the M of the dynamics (its last ages can differ by a few per cent, e.g.
+    # with M breakpoints): with one season, area and morph, M = Z_at_age - F at age (fatage), the plus group from natage
+    mm <- ss3_m_from_z(rep, mm, years, tmax)
+    # age 0: SS3 reports M averaged over the year with the fish present (settlement), FLacc scales M of age 0 by the
+    # exposure itself: the base M at age 0 (endgrowth); variation by year judged on ages 1 and older
+    # only when fish settle after 1 January; with settlement at the start of the year SS3's age-0 M is the M
+    mi <- rep$morph_indexing
+    late <- !is.null(mi) && "BirthAge_Rel_Jan1" %in% names(mi) && any(mi$BirthAge_Rel_Jan1 > 1e-6)
+    if (late) mm[, 1] <- at_age[[1]]$M[1]
+    if (nrow(mm) > 1 && max(apply(mm[, -1, drop = FALSE], 2, function(v) diff(range(v)))) > 1e-6) {
       wtatage <- c(wtatage %||% list(), list(M = mm))
       note("natural mortality by year from SS3 (M_at_age, ", nrow(mm), " years); reference points use its mean over bio.years")
     }
@@ -603,13 +623,37 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
     sm <- suppressWarnings(as.numeric(as.character(rd$Settle_Month)))
     w <- rowSums(rd[, grep("^recr_dist|^Frac", names(rd)), drop = FALSE], na.rm = TRUE)
     if (sum(w > 0) > 1) {
-      warning("SS3 has ", sum(w > 0), " settlement events (months ", paste(sm[w > 0], collapse = ", "), "; fractions ",
-              paste(round(w[w > 0] / sum(w), 3), collapse = ", "), "): FLacc does not yet have settlement morphs, so all recruits settle in month ",
-              sm[which.max(w)], " and the fit will not reproduce SS3", call. = FALSE)
-      note("SS3 settlement events: ", sum(w > 0), " (months ", paste(sm[w > 0], collapse = ", "), "); only the largest is used (no settlement morphs yet)")
+      # several settlement events (SS3 settlement morphs): FLacc settlement groups, each with its share of the recruits
+      # and its real age (growth offset: SS3 BirthAge_Rel_Jan1)
+      k <- which(w > 0); o <- order(sm[k]); k <- k[o]
+      st$settle <- (sm[k] - 1) / 12; st$settle_frac <- w[k] / sum(w[k])
+      mi <- rep$morph_indexing
+      if (is.data.frame(mi) && "BirthAge_Rel_Jan1" %in% names(mi)) {
+        ba <- tapply(mi$BirthAge_Rel_Jan1, mi$BirthSeas, `[`, 1); bs_k <- if ("Seas" %in% names(rd)) rd$Seas[k] else seq_along(k)
+        dtk <- as.numeric(ba[as.character(bs_k)]); if (all(is.finite(dtk))) st$settle_dt <- dtk - min(dtk)
+      }
+      # settlement groups with SS3's laa (not its exact growth formula): each group's own length at age
+      setno <- if ("Settle#" %in% names(rd)) as.character(rd[["Settle#"]][k]) else as.character(seq_along(k))
+      fix_laa <- function(x) { if (!is.null(x$laa) && is.null(x$laa$ss3) && !is.null(x$laa_set) && all(setno %in% names(x$laa_set)))
+        x$laa$by_set <- unname(x$laa_set[setno]); x$laa_set <- NULL; x }
+      aa <- if (nsex == 2) lapply(aa, fix_laa) else fix_laa(aa)
+      # SS3 recruitment-distribution parameters by settlement event: estimated shares, and their deviations by year
+      rdp <- p[grepl("^RecrDist_(month|Settle|settle|Bseas|seas)|^RecrDist_GP_[0-9]+_area_[0-9]+_(month|settle)", p$Label) & !grepl("_dev_se$|_dev_autocorr$", p$Label), , drop = FALSE]
+      if (nrow(rdp)) {
+        isdev <- grepl("_DEV", rdp$Label)
+        if (any(!isdev & rdp$Phase > 0, na.rm = TRUE)) { st$settle_est <- TRUE; note("SS3 estimates the settlement shares: settle_est = TRUE") }
+        if (any(isdev & rdp$Phase > 0, na.rm = TRUE)) {
+          dy <- as.integer(sub(".*_", "", rdp$Label[isdev])); dse <- p$Value[grepl("^RecrDist_.*_dev_se$", p$Label)][1]
+          st$settle_dev <- list(years = range(dy, na.rm = TRUE), sd = if (is.finite(dse)) dse else 0.5, type = if (any(grepl("rwalk", rdp$Label, ignore.case = TRUE))) "rw" else "iid")
+          note("SS3 settlement share deviations ", paste(range(dy), collapse = "-"), ": settle_dev (SD ", round(st$settle_dev$sd, 3), ", ", st$settle_dev$type, ")")
+        }
+      }
+      note("SS3 settlement events: months ", paste(sm[k], collapse = ", "), " with shares ", paste(round(st$settle_frac, 3), collapse = ", "),
+           ": settlement groups (age offset for growth ", paste(round(st$settle_dt %||% (st$settle - min(st$settle)), 3), collapse = ", "), ")")
+    } else {
+      sm <- sm[if (any(w > 0)) which.max(w) else 1]
+      if (is.finite(sm) && sm > 1) { st$settle <- (sm - 1) / 12; note("settlement in month ", sm, ": settle = ", round(st$settle, 3), " (age-0 M and F scaled by 1 - settle)") }
     }
-    sm <- sm[if (any(w > 0)) which.max(w) else 1]
-    if (is.finite(sm) && sm > 1) { st$settle <- (sm - 1) / 12; note("settlement in month ", sm, ": settle = ", round(st$settle, 3), " (age-0 M and F scaled by 1 - settle)") }
   }
   # recruitment offset of the initial equilibrium (SS3 SR_regime block in a year before the first model year)
   ir <- grep("^SR_regime_BLK[0-9]+(add|repl|mult)_[0-9]+$", p$Label)
@@ -726,7 +770,9 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
     st$rec_sum0 <- 0.001; st$rec_main <- range(mainy)
     note("SS3 main recruitment deviations (", min(mainy), "-", max(mainy), ") sum to zero (do_recdev 1): rec_sum0 = 0.001")
   }
-  ne <- length(grep("^Early_InitAge_", p$Label))
+  # initial-age deviations: SS3 Early_InitAge_<a>, or Main_InitAge_<a> when the main period starts before the model
+  ia_l <- grep("^(Early|Main)_InitAge_[0-9]+$", p$Label)
+  ne <- if (length(ia_l)) max(as.integer(sub(".*_", "", p$Label[ia_l]))) else 0
   if (ne) {
     st$early_devs <- min(ne, tmax)          # ages 1..tmax (SS3 Early_InitAge_<accuage> is the plus group)
     rti <- rep$recruit
@@ -794,7 +840,7 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   rdl <- grep("^(Early|Main|Late)_RecrDev_[0-9]+$", p$Label)
   if (length(rdl)) { dy <- as.integer(sub(".*_", "", p$Label[rdl])); rv <- rep(0, ny); m <- match(years, dy)
     rv[!is.na(m)] <- p$Value[rdl][m[!is.na(m)]]; start_ss3$rdev <- rv }
-  ne0 <- st$early_devs %||% 0; ril <- grep("^Early_InitAge_[0-9]+$", p$Label)
+  ne0 <- st$early_devs %||% 0; ril <- grep("^(Early|Main)_InitAge_[0-9]+$", p$Label)
   if (ne0 > 0 && length(ril)) { ia <- as.integer(sub(".*_", "", p$Label[ril])); v <- rep(0, ne0); ok <- ia >= 1 & ia <= ne0
     v[ia[ok]] <- p$Value[ril][ok]; start_ss3$rdev_init <- v }
   if (isTRUE(st$est_h) && "SR_BH_steep" %in% p$Label) start_ss3$logit_h <- h_to_logit(pv("SR_BH_steep"), st$h.bounds)
@@ -806,7 +852,7 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
   if (all(fcol %in% names(tsF)) && nrow(tsF)) {
     Fy <- if (nse > 1) {          # by year and season (rows (y - 1) * nse + q), SS3's F of the season
       function(cn) { v <- rep(0, length(years) * nse); k <- (match(tsF$Yr, years) - 1) * nse + tsF$Seas
-        ok <- !is.na(k) & tsF$Seas <= nse; v[k[ok]] <- tsF[[cn]][ok] * as.numeric(Sys.getenv("FLACC_SS3_FSCALE", "1")); v }
+        ok <- !is.na(k) & tsF$Seas <= nse; v[k[ok]] <- tsF[[cn]][ok]; v }
     } else function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))]
     # fleets merged into their mirror (same selectivity): their F adds to the mirror's
     Fm <- sapply(fish, function(f) { v <- Fy(paste0("F:_", f))
@@ -1025,4 +1071,36 @@ ss3_addtocomp <- function(d, key, known = NULL) {
   cc[!is.finite(cc)] <- 0
   d$Obs <- pmax(d$Obs * (1 + nb * cc) - cc, 0)
   list(d = d, add = add)
+}
+
+
+# M by year and age from SS3's Z_at_age minus F at age (all fleets), with the plus group solved from the numbers;
+# only for one season, one area and one morph, and only where it stays close to the reported M (else unchanged)
+ss3_m_from_z <- function(rep, mm, years, tmax) {
+  z <- rep$Z_at_age; fa <- rep$fatage; na <- rep$natage
+  if (is.null(z) || is.null(fa) || is.null(na) || !nrow(z) || !nrow(fa)) return(mm)
+  if (isTRUE(rep$nseasons > 1) || isTRUE(rep$nareas > 1) || length(unique(na$Morph)) > 1 || length(unique(na$Area)) > 1) return(mm)
+  ac <- as.character(0:tmax); a1 <- as.character(0:(tmax - 1))
+  fa <- fa[fa$Era == "TIME" & fa$Sex == 1, ]
+  if (!all(ac %in% names(fa)) || !all(a1 %in% names(z))) return(mm)
+  Fy <- rowsum(as.matrix(fa[, ac]), fa$Yr)
+  z <- z[z$Sex == 1 & (if ("Bio_Pattern" %in% names(z)) z$Bio_Pattern == 1 else TRUE), ]
+  na <- na[na[["Beg/Mid"]] == "B" & na$Sex == 1 & na$Era %in% c("TIME", "FORE"), ]
+  out <- mm
+  for (y in rownames(mm)) {
+    zz <- unlist(z[z$Yr == as.integer(y), a1])[seq_len(tmax)]; ff <- Fy[match(y, rownames(Fy)), ]
+    if (length(zz) != tmax || anyNA(zz) || anyNA(ff)) next
+    m <- zz - ff[seq_len(tmax)]
+    n0 <- unlist(na[na$Yr == as.integer(y), ac]); n1 <- unlist(na[na$Yr == as.integer(y) + 1, ac])
+    mp <- NA
+    if (length(n0) == tmax + 1 && length(n1) == tmax + 1) {
+      r <- (n1[tmax + 1] - n0[tmax] * exp(-zz[tmax])) / n0[tmax + 1]
+      if (is.finite(r) && r > 0) mp <- -log(r) - ff[tmax + 1]
+    }
+    if (!is.finite(mp)) mp <- m[tmax]
+    v <- c(m, mp)
+    ok <- is.finite(v) & v > 0 & abs(v - mm[y, ]) < 0.05 + 0.25 * mm[y, ]
+    out[y, ok] <- v[ok]
+  }
+  out
 }

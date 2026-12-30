@@ -4,7 +4,7 @@
 \alias{flacc_gtg}
 \title{Growth-type groups}
 \usage{
-flacc_gtg(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL)
+flacc_gtg(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL, grid = c("equal", "gh"))
 }
 \arguments{
 \item{n}{number of groups.}
@@ -14,6 +14,10 @@ flacc_gtg(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL)
 \item{cv}{total CV of length at age.}
 
 \item{cv_res}{within-group CV; default `cv / sqrt(n)` (`cv` when `n = 1`).}
+
+\item{grid}{`"equal"` (default): `n` equally spaced z over +-`maxsd` with normal weights, rescaled to unit
+variance; `"gh"`: Gauss-Hermite nodes and weights of the standard normal (the optimal quadrature for few groups;
+`maxsd` is not used).}
 }
 \value{
 list with `n`, `z`, `w`, `cv`, `cv_res`, `cv_between`.

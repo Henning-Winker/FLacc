@@ -29,9 +29,12 @@ flacc_spec(dat, st)
 | Setting | Default | Meaning |
 |---|---|---|
 | `ngtg` | 13 | growth-type groups within each cohort (FLicc); 1 is usually enough with a catch series |
+| `gtg_grid` | `"equal"` | spacing of the groups: equally spaced over ±`maxsd`, or `"gh"` (Gauss-Hermite nodes and weights: exact moments of Linf; 5 groups usually suffice) |
 | `CVL` | 0.1 | CV of length at age (from the life history's `cvl` if given) |
 | `nseason` | 1 | seasons within the year; `season_F` and `season_dur` set the catch split and lengths |
-| `areas` | `NULL` | spatial areas with recruitment shares |
+| `areas` | `NULL` | spatial areas with recruitment shares (estimated, with optional deviations by year `areas$dev`); no movement between areas |
+| `settle`, `settle_frac`, `settle_dt` | 0 | settlement time(s) as fractions of the year; several times give settlement groups (as SS3 settlement morphs) with their shares of the recruits and growth age offsets; with seasons each time must be a season start |
+| `settle_est`, `settle_dev` | `FALSE`, `NULL` | estimate the settlement shares; `list(years, sd, type = "rw"` or `"iid")` lets them vary by year |
 | `retention`, `comp_part` | `NULL` | retention curves and the part of the catch each gear samples (retained, discards) |
 
 ## Initial state
@@ -47,6 +50,14 @@ flacc_spec(dat, st)
 | `spinup` | `NULL` | `TRUE` or a list: years before the first data year in which F rises from unfished (no data); for series that start fished |
 | `dep_prior` | `NULL` | lognormal prior on SSB/SSB0 in one year (as Simple Stock Synthesis) |
 
+## Fitting
+
+| Setting / argument | Default | Meaning |
+|---|---|---|
+| `restarts` | 2 | restarts of nlminb when it stops with a gradient above 0.1 (e.g. along a ridge) |
+| `newton` (argument of `fit_flacc()`) | 3 | Newton steps after nlminb, taken only when they lower the objective without raising the gradient |
+| `runaway_retry` | `TRUE` | a fit without start values that ends with F near zero in all years is refitted from other R0 starts |
+
 ## Fishing mortality and catch
 
 | Setting | Default | Meaning |
@@ -54,6 +65,7 @@ flacc_spec(dat, st)
 | `F_method` | `"auto"` | F as parameters, or solved from the catch (`"hybrid"`); `"auto"` uses parameters for precise catches |
 | `catch.sd` | 0.05 | SD of log catch, one value or one per fleet |
 | `sigmaF` | `NULL` | `NULL` F free by year; a number is a random-walk penalty on log F |
+| `catch_lik` | `"lognormal"` | or `"ss3"`: SS3's robust catch likelihood 0.5 ((log(1.1 C) − log(Ĉ + 0.1 C)) / se)² |
 
 ## Recruitment and stock-recruitment
 
@@ -66,14 +78,21 @@ flacc_spec(dat, st)
 | `est_rho`, `rho.prior` | `FALSE`, `NULL` | estimate the autocorrelation (with `rec_devs = "random"`), with an optional prior; otherwise `flacc_rho(fit)` estimates it afterwards from the informative deviations for forecasts |
 | `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"`, `"hockey"` (hockey-stick) or `"survival"` |
 | `est_h`, `h.prior` | `FALSE`, `NULL` | estimate steepness, with a prior `c(mean, SD)` |
+| `h.prior_type`, `h.prior_bounds` | `"logitnormal"`, `h.bounds` | prior form (`"beta"`: SS3's full beta) and the bounds it is defined on (SS3's parameter bounds) |
+| `sr_ss3_dev` | `NULL` | years in which the deviation also enters the expected recruitment, as SS3's survival-based curve (type 7) |
 
 ## Likelihoods
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `obs_model` | `"mn"` | compositions: multinomial (`"mn"`) or Dirichlet-multinomial (`"dm"`, weight estimated) |
+| `dm_share`, `dm_prior` | `NULL` | gears sharing one Dirichlet-multinomial weight (SS3: retained and discards of a fleet); normal prior on ln(theta) |
+| `comp_tail`, `comp_bins` | `NULL` | SS3 tail compression of the length compositions by gear and year; data bins wider than the length grid (pooled) |
+| `comp_catch` | `FALSE` | fishery length, age and age-at-length samples predicted from the season's catch (as SS3) instead of the selected numbers at the sampling time |
+| `alk_sex_joint` | `FALSE` | female and male age-at-length samples fitted jointly (SS3 Sexes 3) |
 | `lambda.lfd`, `lambda.alk` | 1 | likelihood weights of the length compositions and the age-length samples |
 | `sdi.est` | `TRUE` | estimate an additional SD of the indices (JABBA3) |
+| `obs.error` | `"additive"` | how the additional SD combines with the input SE: sqrt(se² + sd²), or `"ss3"`: se + sd (SS3's extra SD) |
 | `var_adj` | `NULL` | variance adjustments (SS3): added index SE, sample-size multipliers; `tune_flacc()` sets them by Francis weighting |
 
 ## Growth and natural mortality
@@ -81,6 +100,7 @@ flacc_spec(dat, st)
 | Setting | Default | Meaning |
 |---|---|---|
 | `est_growth` | none | growth parameters to estimate (`"linf"`, `"k"`, `"t0"`), with priors `linf.sd`, `k.sd` |
+| `est_M`, `M.prior`, `M.bounds` | `FALSE`, `NULL`, `NULL` | estimate M (a multiplier on M at all ages and sexes), with a prior and bounds (as SS3's NatM parameter) |
 | `est_Mm` | `FALSE` | estimate male M (two sexes) |
 | `M_lorenzen` | `NULL` | M declining with size (Lorenzen) |
 | `sex_change` | `NULL` | sequential hermaphroditism |
@@ -92,6 +112,26 @@ flacc_spec(dat, st)
 | `spr_x`, `sb_x` | 20-40 | the F at SPR x% and at SSB x% of SSB0 reported |
 | `blim` | 0.2 SSB0, 0.5 SSBmsy | limit reference points |
 | `fbar_range` | all ages | ages averaged for Fbar |
+
+With areas, `flacc_refpts_area()` gives SSB/SSB0 by area at the reference points and MSY with F allocated among areas
+or fleets (see [Pandalus](../integrated/pandalus.qmd)).
+
+## Length keys and selectivity timing
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `znodes` | 12 | within-year nodes for the selectivity at age; `"ss3"` uses the length key at each season's middle (SS3) |
+| `alk_subseasons` | `NULL` | SS3 N_sub_seasons: samples use the length key at the start of the sub-season that holds the sampling time |
+| `sel_mirror` | `NULL` | `list(gear = source)`: a gear's selectivity is that of another gear (SS3 mirror) |
+| `sel_minL` | `NULL` | SS3's rule below the first data bin: selectivity at that length × (L / sel_minL)² |
+
+## Settings from Stock Synthesis
+
+`ss3rep_to_flacc()` sets many of the settings above from an SS3 report (`est_M`, `obs.error = "ss3"`, `catch_lik = "ss3"`,
+`comp_catch`, `comp_tail`, `dm_share`, `dm_prior`, `alk_subseasons`, `znodes = "ss3"`, `sel_mirror`, `sel_minL`,
+`alk_sex_joint`, `h.prior_bounds`, `sr_ss3_dev`, initial F by fleet, survey timing by year). They are ordinary FLacc
+settings: any model can use them, with or without SS3, and a converted model can switch them off to test what each
+SS3 detail does.
 
 ## Time variation and priors on selectivity
 
