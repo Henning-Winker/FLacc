@@ -12,7 +12,7 @@ fit_flacc(
   start = NULL,
   map = NULL,
   control = list(iter.max = 20000, eval.max = 40000),
-  newton = 1,
+  newton = 3,
   newton_tol = 0.001,
   se = TRUE,
   silent = TRUE,
@@ -38,7 +38,8 @@ scale (all parameters of the gear's function), e.g. from [ss3rep_to_flacc()].}
 
 \item{control}{passed to [stats::nlminb()].}
 
-\item{newton}{maximum number of Newton steps after nlminb.}
+\item{newton}{maximum number of Newton steps after nlminb (taken only while the gradient is above newton_tol, and only
+when the step lowers the objective, or leaves it unchanged and lowers the gradient).}
 
 \item{newton_tol}{Newton steps are taken only while the largest gradient exceeds this.}
 
