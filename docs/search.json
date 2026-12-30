@@ -1385,5 +1385,16 @@
       "Integrated (SS3)",
       "Pandalus (pra.27.3a4a): the SS3 structure in FLacc"
     ]
+  },
+  {
+    "objectID": "model/settings.html#selectivity-forms",
+    "href": "model/settings.html#selectivity-forms",
+    "title": "Settings",
+    "section": "Selectivity forms",
+    "text": "Selectivity forms\nEach gear’s form is set in the data (sel_fun); sel_functions() lists them with their parameters. Any form can be used in any model.\n\n\n\n\n\n\n\nForms\nShape\n\n\n\n\nlogistic, hnormal\nasymptotic (logistic; half-normal ascent)\n\n\ndsnormal, dsnormalf, normal\ndomes (double-sided normal; with a final level; symmetric)\n\n\nbinormal, bidsnormal\ntwo modes\n\n\njabba5\nlogistic ascent, normal descent to a floor (JABBA-Select)\n\n\nlogistic_age, dsnormal_age, bidsnormal_age\nthe same at age\n\n\nss3_logistic(_age), ss3_dnormal(_age)\nSS3 size 1 / age 12, size 24 / age 20\n\n\nss3_rw_age, ss3_revise_age\nSS3 age 17 (random walk over ages), age 14\n\n\nss3_explogistic(_age)\nSS3 size 25 / age 26, exponential logistic\n\n\nss3_dlogistic(_age)\nSS3 size 9 / age 19, simple double logistic (first, offset fixed)\n\n\nss3_dnormal_plateau\nSS3 size 22, double normal with a plateau (CASAL)\n\n\nss3_range(_age)\nSS3 pattern 11, selectivity 1 over a range (fixed)",
+    "crumbs": [
+      "Building a model",
+      "Settings"
+    ]
   }
 ]

@@ -231,6 +231,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#likelihoods" id="toc-likelihoods" class="nav-link" data-scroll-target="#likelihoods">Likelihoods</a></li>
   <li><a href="#growth-and-natural-mortality" id="toc-growth-and-natural-mortality" class="nav-link" data-scroll-target="#growth-and-natural-mortality">Growth and natural mortality</a></li>
   <li><a href="#reference-points" id="toc-reference-points" class="nav-link" data-scroll-target="#reference-points">Reference points</a></li>
+  <li><a href="#selectivity-forms" id="toc-selectivity-forms" class="nav-link" data-scroll-target="#selectivity-forms">Selectivity forms</a></li>
   <li><a href="#length-keys-and-selectivity-timing" id="toc-length-keys-and-selectivity-timing" class="nav-link" data-scroll-target="#length-keys-and-selectivity-timing">Length keys and selectivity timing</a></li>
   <li><a href="#settings-from-stock-synthesis" id="toc-settings-from-stock-synthesis" class="nav-link" data-scroll-target="#settings-from-stock-synthesis">Settings from Stock Synthesis</a></li>
   <li><a href="#time-variation-and-priors-on-selectivity" id="toc-time-variation-and-priors-on-selectivity" class="nav-link" data-scroll-target="#time-variation-and-priors-on-selectivity">Time variation and priors on selectivity</a></li>
@@ -695,6 +696,68 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>With areas, <code>flacc_refpts_area()</code> gives SSB/SSB0 by area at the reference points and MSY with F allocated among areas or fleets (see <a href="../integrated/pandalus.html">Pandalus</a>).</p>
+</section>
+<section id="selectivity-forms" class="level2">
+<h2 class="anchored" data-anchor-id="selectivity-forms">Selectivity forms</h2>
+<p>Each gear’s form is set in the data (<code>sel_fun</code>); <code>sel_functions()</code> lists them with their parameters. Any form can be used in any model.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Forms</th>
+<th>Shape</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>logistic</code>, <code>hnormal</code></td>
+<td>asymptotic (logistic; half-normal ascent)</td>
+</tr>
+<tr class="even">
+<td><code>dsnormal</code>, <code>dsnormalf</code>, <code>normal</code></td>
+<td>domes (double-sided normal; with a final level; symmetric)</td>
+</tr>
+<tr class="odd">
+<td><code>binormal</code>, <code>bidsnormal</code></td>
+<td>two modes</td>
+</tr>
+<tr class="even">
+<td><code>jabba5</code></td>
+<td>logistic ascent, normal descent to a floor (JABBA-Select)</td>
+</tr>
+<tr class="odd">
+<td><code>logistic_age</code>, <code>dsnormal_age</code>, <code>bidsnormal_age</code></td>
+<td>the same at age</td>
+</tr>
+<tr class="even">
+<td><code>ss3_logistic(_age)</code>, <code>ss3_dnormal(_age)</code></td>
+<td>SS3 size 1 / age 12, size 24 / age 20</td>
+</tr>
+<tr class="odd">
+<td><code>ss3_rw_age</code>, <code>ss3_revise_age</code></td>
+<td>SS3 age 17 (random walk over ages), age 14</td>
+</tr>
+<tr class="even">
+<td><code>ss3_explogistic(_age)</code></td>
+<td>SS3 size 25 / age 26, exponential logistic</td>
+</tr>
+<tr class="odd">
+<td><code>ss3_dlogistic(_age)</code></td>
+<td>SS3 size 9 / age 19, simple double logistic (<code>first</code>, <code>offset</code> fixed)</td>
+</tr>
+<tr class="even">
+<td><code>ss3_dnormal_plateau</code></td>
+<td>SS3 size 22, double normal with a plateau (CASAL)</td>
+</tr>
+<tr class="odd">
+<td><code>ss3_range(_age)</code></td>
+<td>SS3 pattern 11, selectivity 1 over a range (fixed)</td>
+</tr>
+</tbody>
+</table>
 </section>
 <section id="length-keys-and-selectivity-timing" class="level2">
 <h2 class="anchored" data-anchor-id="length-keys-and-selectivity-timing">Length keys and selectivity timing</h2>
@@ -1355,34 +1418,53 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb5-125"><a href="#cb5-125" aria-hidden="true" tabindex="-1"></a>With areas, <span class="in">`flacc_refpts_area()`</span> gives SSB/SSB0 by area at the reference points and MSY with F allocated among areas</span>
 <span id="cb5-126"><a href="#cb5-126" aria-hidden="true" tabindex="-1"></a>or fleets (see <span class="co">[</span><span class="ot">Pandalus</span><span class="co">](../integrated/pandalus.qmd)</span>).</span>
 <span id="cb5-127"><a href="#cb5-127" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-128"><a href="#cb5-128" aria-hidden="true" tabindex="-1"></a><span class="fu">## Length keys and selectivity timing</span></span>
+<span id="cb5-128"><a href="#cb5-128" aria-hidden="true" tabindex="-1"></a><span class="fu">## Selectivity forms</span></span>
 <span id="cb5-129"><a href="#cb5-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-130"><a href="#cb5-130" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
-<span id="cb5-131"><a href="#cb5-131" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-132"><a href="#cb5-132" aria-hidden="true" tabindex="-1"></a>| <span class="in">`znodes`</span> | 12 | within-year nodes for the selectivity at age; <span class="in">`"ss3"`</span> uses the length key at each season's middle (SS3) |</span>
-<span id="cb5-133"><a href="#cb5-133" aria-hidden="true" tabindex="-1"></a>| <span class="in">`alk_subseasons`</span> | <span class="in">`NULL`</span> | SS3 N_sub_seasons: samples use the length key at the start of the sub-season that holds the sampling time |</span>
-<span id="cb5-134"><a href="#cb5-134" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel_mirror`</span> | <span class="in">`NULL`</span> | <span class="in">`list(gear = source)`</span>: a gear's selectivity is that of another gear (SS3 mirror) |</span>
-<span id="cb5-135"><a href="#cb5-135" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel_minL`</span> | <span class="in">`NULL`</span> | SS3's rule below the first data bin: selectivity at that length × (L / sel_minL)² |</span>
-<span id="cb5-136"><a href="#cb5-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-137"><a href="#cb5-137" aria-hidden="true" tabindex="-1"></a><span class="fu">## Settings from Stock Synthesis</span></span>
-<span id="cb5-138"><a href="#cb5-138" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-139"><a href="#cb5-139" aria-hidden="true" tabindex="-1"></a><span class="in">`ss3rep_to_flacc()`</span> sets many of the settings above from an SS3 report (<span class="in">`est_M`</span>, <span class="in">`obs.error = "ss3"`</span>, <span class="in">`catch_lik = "ss3"`</span>,</span>
-<span id="cb5-140"><a href="#cb5-140" aria-hidden="true" tabindex="-1"></a><span class="in">`comp_catch`</span>, <span class="in">`comp_tail`</span>, <span class="in">`dm_share`</span>, <span class="in">`dm_prior`</span>, <span class="in">`alk_subseasons`</span>, <span class="in">`znodes = "ss3"`</span>, <span class="in">`sel_mirror`</span>, <span class="in">`sel_minL`</span>,</span>
-<span id="cb5-141"><a href="#cb5-141" aria-hidden="true" tabindex="-1"></a><span class="in">`alk_sex_joint`</span>, <span class="in">`h.prior_bounds`</span>, <span class="in">`sr_ss3_dev`</span>, initial F by fleet, survey timing by year). They are ordinary FLacc</span>
-<span id="cb5-142"><a href="#cb5-142" aria-hidden="true" tabindex="-1"></a>settings: any model can use them, with or without SS3, and a converted model can switch them off to test what each</span>
-<span id="cb5-143"><a href="#cb5-143" aria-hidden="true" tabindex="-1"></a>SS3 detail does.</span>
-<span id="cb5-144"><a href="#cb5-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-145"><a href="#cb5-145" aria-hidden="true" tabindex="-1"></a><span class="fu">## Time variation and priors on selectivity</span></span>
+<span id="cb5-130"><a href="#cb5-130" aria-hidden="true" tabindex="-1"></a>Each gear's form is set in the data (<span class="in">`sel_fun`</span>); <span class="in">`sel_functions()`</span> lists them with their parameters. Any form can be</span>
+<span id="cb5-131"><a href="#cb5-131" aria-hidden="true" tabindex="-1"></a>used in any model.</span>
+<span id="cb5-132"><a href="#cb5-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-133"><a href="#cb5-133" aria-hidden="true" tabindex="-1"></a>| Forms | Shape |</span>
+<span id="cb5-134"><a href="#cb5-134" aria-hidden="true" tabindex="-1"></a>|---|---|</span>
+<span id="cb5-135"><a href="#cb5-135" aria-hidden="true" tabindex="-1"></a>| <span class="in">`logistic`</span>, <span class="in">`hnormal`</span> | asymptotic (logistic; half-normal ascent) |</span>
+<span id="cb5-136"><a href="#cb5-136" aria-hidden="true" tabindex="-1"></a>| <span class="in">`dsnormal`</span>, <span class="in">`dsnormalf`</span>, <span class="in">`normal`</span> | domes (double-sided normal; with a final level; symmetric) |</span>
+<span id="cb5-137"><a href="#cb5-137" aria-hidden="true" tabindex="-1"></a>| <span class="in">`binormal`</span>, <span class="in">`bidsnormal`</span> | two modes |</span>
+<span id="cb5-138"><a href="#cb5-138" aria-hidden="true" tabindex="-1"></a>| <span class="in">`jabba5`</span> | logistic ascent, normal descent to a floor (JABBA-Select) |</span>
+<span id="cb5-139"><a href="#cb5-139" aria-hidden="true" tabindex="-1"></a>| <span class="in">`logistic_age`</span>, <span class="in">`dsnormal_age`</span>, <span class="in">`bidsnormal_age`</span> | the same at age |</span>
+<span id="cb5-140"><a href="#cb5-140" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ss3_logistic(_age)`</span>, <span class="in">`ss3_dnormal(_age)`</span> | SS3 size 1 / age 12, size 24 / age 20 |</span>
+<span id="cb5-141"><a href="#cb5-141" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ss3_rw_age`</span>, <span class="in">`ss3_revise_age`</span> | SS3 age 17 (random walk over ages), age 14 |</span>
+<span id="cb5-142"><a href="#cb5-142" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ss3_explogistic(_age)`</span> | SS3 size 25 / age 26, exponential logistic |</span>
+<span id="cb5-143"><a href="#cb5-143" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ss3_dlogistic(_age)`</span> | SS3 size 9 / age 19, simple double logistic (<span class="in">`first`</span>, <span class="in">`offset`</span> fixed) |</span>
+<span id="cb5-144"><a href="#cb5-144" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ss3_dnormal_plateau`</span> | SS3 size 22, double normal with a plateau (CASAL) |</span>
+<span id="cb5-145"><a href="#cb5-145" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ss3_range(_age)`</span> | SS3 pattern 11, selectivity 1 over a range (fixed) |</span>
 <span id="cb5-146"><a href="#cb5-146" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-147"><a href="#cb5-147" aria-hidden="true" tabindex="-1"></a>Selectivity parameters can vary in time or take priors by fleet and parameter name:</span>
+<span id="cb5-147"><a href="#cb5-147" aria-hidden="true" tabindex="-1"></a><span class="fu">## Length keys and selectivity timing</span></span>
 <span id="cb5-148"><a href="#cb5-148" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-151"><a href="#cb5-151" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-152"><a href="#cb5-152" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb5-153"><a href="#cb5-153" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>))),   <span class="co"># random walk in one parameter</span></span>
-<span id="cb5-154"><a href="#cb5-154" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span>
-<span id="cb5-155"><a href="#cb5-155" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-156"><a href="#cb5-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-157"><a href="#cb5-157" aria-hidden="true" tabindex="-1"></a>The same can be given in the <span class="co">[</span><span class="ot">parameter table</span><span class="co">](parameters.qmd)</span>.</span>
+<span id="cb5-149"><a href="#cb5-149" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
+<span id="cb5-150"><a href="#cb5-150" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb5-151"><a href="#cb5-151" aria-hidden="true" tabindex="-1"></a>| <span class="in">`znodes`</span> | 12 | within-year nodes for the selectivity at age; <span class="in">`"ss3"`</span> uses the length key at each season's middle (SS3) |</span>
+<span id="cb5-152"><a href="#cb5-152" aria-hidden="true" tabindex="-1"></a>| <span class="in">`alk_subseasons`</span> | <span class="in">`NULL`</span> | SS3 N_sub_seasons: samples use the length key at the start of the sub-season that holds the sampling time |</span>
+<span id="cb5-153"><a href="#cb5-153" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel_mirror`</span> | <span class="in">`NULL`</span> | <span class="in">`list(gear = source)`</span>: a gear's selectivity is that of another gear (SS3 mirror) |</span>
+<span id="cb5-154"><a href="#cb5-154" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel_minL`</span> | <span class="in">`NULL`</span> | SS3's rule below the first data bin: selectivity at that length × (L / sel_minL)² |</span>
+<span id="cb5-155"><a href="#cb5-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-156"><a href="#cb5-156" aria-hidden="true" tabindex="-1"></a><span class="fu">## Settings from Stock Synthesis</span></span>
+<span id="cb5-157"><a href="#cb5-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-158"><a href="#cb5-158" aria-hidden="true" tabindex="-1"></a><span class="in">`ss3rep_to_flacc()`</span> sets many of the settings above from an SS3 report (<span class="in">`est_M`</span>, <span class="in">`obs.error = "ss3"`</span>, <span class="in">`catch_lik = "ss3"`</span>,</span>
+<span id="cb5-159"><a href="#cb5-159" aria-hidden="true" tabindex="-1"></a><span class="in">`comp_catch`</span>, <span class="in">`comp_tail`</span>, <span class="in">`dm_share`</span>, <span class="in">`dm_prior`</span>, <span class="in">`alk_subseasons`</span>, <span class="in">`znodes = "ss3"`</span>, <span class="in">`sel_mirror`</span>, <span class="in">`sel_minL`</span>,</span>
+<span id="cb5-160"><a href="#cb5-160" aria-hidden="true" tabindex="-1"></a><span class="in">`alk_sex_joint`</span>, <span class="in">`h.prior_bounds`</span>, <span class="in">`sr_ss3_dev`</span>, initial F by fleet, survey timing by year). They are ordinary FLacc</span>
+<span id="cb5-161"><a href="#cb5-161" aria-hidden="true" tabindex="-1"></a>settings: any model can use them, with or without SS3, and a converted model can switch them off to test what each</span>
+<span id="cb5-162"><a href="#cb5-162" aria-hidden="true" tabindex="-1"></a>SS3 detail does.</span>
+<span id="cb5-163"><a href="#cb5-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-164"><a href="#cb5-164" aria-hidden="true" tabindex="-1"></a><span class="fu">## Time variation and priors on selectivity</span></span>
+<span id="cb5-165"><a href="#cb5-165" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-166"><a href="#cb5-166" aria-hidden="true" tabindex="-1"></a>Selectivity parameters can vary in time or take priors by fleet and parameter name:</span>
+<span id="cb5-167"><a href="#cb5-167" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-170"><a href="#cb5-170" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb5-171"><a href="#cb5-171" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb5-172"><a href="#cb5-172" aria-hidden="true" tabindex="-1"></a>st <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">OTB =</span> <span class="fu">list</span>(<span class="at">mode =</span> <span class="fu">tv_rw</span>(<span class="dv">2002</span><span class="sc">:</span><span class="dv">2024</span>, <span class="at">se =</span> <span class="fl">1.5</span>))),   <span class="co"># random walk in one parameter</span></span>
+<span id="cb5-173"><a href="#cb5-173" aria-hidden="true" tabindex="-1"></a>           <span class="at">sel_prior =</span> <span class="fu">list</span>(<span class="at">LLS =</span> <span class="fu">list</span>(<span class="at">rsd =</span> <span class="fu">pr_lnorm</span>(<span class="dv">12</span>, <span class="fl">0.3</span>))))</span>
+<span id="cb5-174"><a href="#cb5-174" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb5-175"><a href="#cb5-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-176"><a href="#cb5-176" aria-hidden="true" tabindex="-1"></a>The same can be given in the <span class="co">[</span><span class="ot">parameter table</span><span class="co">](parameters.qmd)</span>.</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
