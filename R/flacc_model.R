@@ -68,7 +68,13 @@ flacc_setup <- function(data, settings) {
   if (!is.null(area)) gtgs <- lapply(gtgs, function(g) { g$z <- rep(g$z, area$n); g$w <- rep(g$w, area$n) * rep(area$frac0, each = g$n)
     g$n <- g$n * area$n; g })
   gtg <- gtgs[[1]]; rho <- gtg$cv_res / gtg$cv
-  zn <- flacc_timing("continuous", settings$znodes)
+  # znodes: a number of equally spaced nodes, list(tau, w), or "ss3" (SS3: the fishing selectivity at age of each
+  # season from the length key at the season's middle)
+  zn <- if (identical(settings$znodes, "ss3")) {
+    nse_z <- as.integer(settings$nseason %||% 1); sdz <- flacc_season_dur(settings$season_dur, nse_z)
+    list(tau = c(0, cumsum(sdz)[-nse_z]) + sdz / 2, w = sdz / sum(sdz), type = "nodes")
+  } else if (is.list(settings$znodes)) list(tau = settings$znodes$tau, w = settings$znodes$w / sum(settings$znodes$w), type = "nodes")
+  else flacc_timing("continuous", settings$znodes)
   # length keys given by time (data$biol$keys: tau, P = list over tau of a list over sexes of age x length matrices,
   # znodes = list(tau, w) for the fishing selectivity at age), e.g. SS3's keys at the start and middle of each season
   kin <- data$biol$keys
@@ -81,10 +87,17 @@ flacc_setup <- function(data, settings) {
     k <- match(key(t), key(kin$tau)); if (is.na(k)) stop("data$biol$keys: no key at time ", round(t, 6))
     do.call(rbind, lapply(seq_len(ns), function(i) do.call(rbind, rep(list(kin$P[[k]][[i]]), gtgs[[i]]$n))))
   }
-  taus <- unique(c(0, 0.5, zn$tau, unlist(lapply(data$comps, function(x) x$timing$tau)),
-                   unlist(lapply(data$indices, function(x) x$tau)),
+  taus <- unique(c(0, 0.5, zn$tau, unlist(lapply(data$comps, function(x) c(x$timing$tau, stats::na.omit(x$timing$tau_y)))),
+                   unlist(lapply(data$indices, function(x) c(x$tau, stats::na.omit(x$tau_y)))),
                    unlist(lapply(data$alks, function(x) x$timing$tau)),
                    unlist(lapply(data$caas, function(x) x$timing$tau))))
+  # SS3 N_sub_seasons (settings$alk_subseasons): the length key of a sample (survey, or fishery sampled at given times)
+  # is the one at the start of the sub-season that holds the sampling time; the numbers stay at the sampling time
+  nsub <- settings$alk_subseasons
+  nse0 <- as.integer(settings$nseason %||% 1); sd0 <- flacc_season_dur(settings$season_dur, nse0); st0 <- c(0, cumsum(sd0)[-nse0])
+  ktau <- if (is.null(nsub)) function(t) t else function(t) vapply(t, function(x) {
+    q <- flacc_season_of(x, st0); d <- sd0[q] / nsub; st0[q] + floor((x - st0[q]) / d + 1e-9) * d }, 1)
+  taus <- unique(c(taus, ktau(taus)))
   growth0 <- lapply(seq_len(ns), function(i) structure(c(linf = bs[[i]]$linf, k = bs[[i]]$k, t0 = bs[[i]]$t0, cv = cvl[i], cv2 = cvl_old[i]),
                                                        laa = bs[[i]]$laa))
   # SS3 form: length L1 at age A1 as parameter (shared by the sexes by default), t0 derived
@@ -226,6 +239,16 @@ flacc_setup <- function(data, settings) {
     S <- matrix(0, nl, length(lc)); S[cbind(lc, seq_along(lc))] <- 1
     list(y = x$y, sex = x$sex, gear = x$gear, timing = x$timing, N = x$N[, lc, drop = FALSE], nl_obs = colSums(x$N)[lc], S = S, lc = lc)
   })
+  # joint female and male samples (settings$alk_sex_joint, SS3 Sexes = 3): the age and sex at length, one group per
+  # gear and year with the same lengths; otherwise each sample is its own group (age at length given sex)
+  alk_grp <- seq_along(alk)
+  if (isTRUE(settings$alk_sex_joint) && length(alk)) {
+    kk <- vapply(alk, function(a) paste(a$gear, a$y, paste(a$lc, collapse = ","), sep = "|"), "")
+    for (i in seq_along(alk)) if (alk[[i]]$sex %in% c("F", "M")) {
+      m <- which(kk == kk[i] & vapply(alk, function(a) a$sex %in% c("F", "M"), TRUE))
+      alk_grp[i] <- min(m)
+    }
+  }
   # recruitment deviations: active years, bias-adjustment ramp (SS3, Methot & Taylor 2011), early (initial) devs
   yrs <- data$years
   ry <- settings$rec_years %||% c(yrs[2], yrs[ny])
@@ -244,8 +267,8 @@ flacc_setup <- function(data, settings) {
       if (y < ba[4]) 1 - (y - ba[3]) / (ba[4] - ba[3]) else 0
     badj <- mx * vapply(yrs, ramp, 1)
   }
-  # early deviations on ages 1..n_init, at most the oldest age below the plus group (na ages 0..na-1)
-  n_init <- if (settings$rec_devs == "none") 0L else min(as.integer(settings$early_devs), na - 2L)
+  # early deviations on ages 1..n_init, at most the plus group (na ages 0..na-1; SS3 Early_InitAge reaches the plus group)
+  n_init <- if (settings$rec_devs == "none") 0L else min(as.integer(settings$early_devs), na - 1L)
   # variance adjustments (SS3 var_adj): added SE of indices, multipliers of input sample sizes
   va <- settings$var_adj %||% list()
   vadj <- function(x, nm, d) vapply(nm, function(g) if (!is.null(x) && g %in% names(x)) x[[g]] else d, 1)
@@ -320,19 +343,30 @@ flacc_setup <- function(data, settings) {
        rec_mi = { rm <- settings$rec_main; if (is.null(rm)) which(rec_on) else which(rec_on & yrs >= rm[1] & yrs <= rm[2]) },
        comp_nkeep = { nk <- rep(NA_integer_, length(data$gears)); cn <- settings$comp_nkeep
          for (g in names(cn)) nk[match(g, data$gears)] <- as.integer(cn[[g]]); nk }, comp_part = ret$part %||% rep("total", length(data$gears)),
+       comp_tail = flacc_comp_tail(settings$comp_tail, data, yrs),
        init_regime = settings$init_regime,
        rec_on = rec_on, badj = badj, n_init = n_init,
        badj_init = if (!is.null(settings$bias_adj_init)) rep_len(settings$bias_adj_init, max(n_init, 1)) else rep(badj[1], max(n_init, 1)),
        va_index = vadj(va$index, names(data$indices), 0), va_lfd = vadj(va$lfd, data$gears, 1),
        va_alk = vadj(va$alk, unique(c(data$gears, vapply(data$alks, `[[`, "", "gear"))), 1),
        na = na, ng = ng, ns = ns, nb = nb, R = R, nl = nl, ny = ny, nf = length(data$fleets), gtg = gtg, gtgs = gtgs,
-       rho = rho, zn = zn, key = key, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp, a2 = a2,
+       # data length bins wider than the grid (settings$comp_bins, lower edges among data$LB): expected numbers of the
+       # grid bins pooled into the data bin that holds them
+       comp_pool = if (!is.null(settings$comp_bins)) {
+         tb <- findInterval(data$LB, settings$comp_bins); tb[tb < 1] <- 1
+         Pcb <- matrix(0, length(data$LB), length(data$LB)); Pcb[cbind(seq_along(tb), match(settings$comp_bins[tb], data$LB))] <- 1; Pcb },
+       mirror = lapply(names(settings$sel_mirror), function(g) {
+         j <- match(g, data$gears); k <- match(settings$sel_mirror[[g]], data$gears)
+         if (is.na(j) || is.na(k) || !identical(data$sel_fun[[j]], data$sel_fun[[k]])) stop("sel_mirror: ", g, " and its source need the same sel_fun")
+         c(j, k) }),
+       rho = rho, zn = zn, key = key, ktau = ktau, taus = taus, growth0 = growth0, est_growth = est_growth, two_cv = two_cv, cvp = cvp, a2 = a2,
        use_rp = !is.null(settings$rp) || "rp" %in% settings$est_growth,
        rp_sign = rep_len(sign(settings$rp %||% 1), ns),
        wt_v = bio0$wt, cwt_v = bio0$cwt, mat_v = bio0$mat, M_v = M_v, bio_rows = bio_rows,
        WlC = WlC, selwt = identical(settings$catch_wt, "selected") && any(WlC > 0),
        gp_L1 = gp_L1, A1 = A1, L1_in = L1_in, L1_shared = L1_shared, sex_offset = sex_offset,
        est_Mm = est_Mm, M_vF = M_vF, male_row = male_row, dM0 = dM0,
+       est_M = isTRUE(settings$est_M), M_ref = { m1 <- bs[[1]]$M_a; stats::median(m1[m1 > 0]) },
        lor = lor, lor_on = if (lor) lor_on, lor_age = if (lor) ml$age_ref, lor_sex = if (lor) (if (own) 0 else min(ml$sex_ref, ns)),
        lor_Mref = if (lor) lor_Mref, lor_c = if (lor) ml$c, lor_est = lor && isTRUE(ml$est_c), lor_csd = if (lor) ml$c.sd,
        P = P, tP = tP, sel_start = cumsum(c(0, np[-length(np)])), sel_n = np,
@@ -347,7 +381,7 @@ flacc_setup <- function(data, settings) {
        fleet_gear = match(data$fleets, data$gears), hybrid = flacc_F_method(data, settings), hyb_iter = settings$hybrid_iter %||% 6,
        nsp = (if (is.list(settings$spinup)) settings$spinup$n) %||% 0, spin = seq_len(ny) <= ((if (is.list(settings$spinup)) settings$spinup$n) %||% 0),
        spin_share = if (is.list(settings$spinup)) settings$spinup$share,
-       Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk,
+       Linf = b$linf, sigR = settings$sigR %||% b$sigR, ni = ni, idx = idx, alk = alk, alk_grp = alk_grp,
        AE = data$ageing_error,
        sets.q = sets.q, sets.var = sets.var, nq = max(c(0, sets.q)), nv = max(c(0, sets.var)))
 }
@@ -385,10 +419,10 @@ flacc_start <- function(data, settings = flacc_settings()) {
        area_x = if (is.null(s$area)) 0 else log(s$area$frac0[-1] / s$area$frac0[1]),
        area_dev = if (is.null(s$area$dev)) 0 else matrix(0, length(s$area$dev$yi), s$area$n - 1),
        sel_off = if (s$off$n) unlist(lapply(settings$sel_sex[data$gears[s$off$j]], function(x) x$off %||% c(0, 0, 0, 0, 1))) else 0,
-       log_q = rep(0, s$nq), log_sdi = rep(log(0.1), s$nv),
+       log_q = rep(0, s$nq), log_sdi = if (!is.null(settings$sdi.start)) log(rep_len(settings$sdi.start, s$nv)) else rep(log(0.1), s$nv),
        log_linf = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_linf,
        log_k = flacc_growth_pars(gv("linf"), gv("k"), gv("t0"), s)$log_k, t0 = gv("t0"),
-       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1), log_rp = log(abs(rep_len(settings$rp %||% 1, s$ns))),
+       log_L1 = log(s$L1_in %||% rep(1, s$ns)), log_dM = s$dM0, log_Mmult = 0, log_cM = log(s$lor_c %||% 1), log_kmult = log(settings$k_change$kmult %||% 1), log_l2mult = log(settings$k_change$l2mult %||% 1), log_rp = log(abs(rep_len(settings$rp %||% 1, s$ns))),
        log_cvl = log(gv("cv")), log_cvl2 = log(gv("cv2")))
 }
 
@@ -564,6 +598,8 @@ flacc_objective <- function(data, settings, s) {
       if (s$est_Mm) Ml <- Ml * exp((log_dM - s$dM0) * s$male_row)   # male M scaled from its input ratio to females
       M_v <- M_v * (1 - s$lor_on) + Ml * s$a0f * s$lor_on
     }
+    # natural mortality estimated (settings$est_M, SS3 NatM with a prior): a multiplier on M at all ages and sexes
+    Mmult <- exp(log_Mmult); if (s$est_M) M_v <- M_v * Mmult
     cvl <- exp(log_cvl); cvl2 <- if (s$two_cv) exp(log_cvl2) else cvl
     # length keys and biology: precomputed, or in the tape when growth is estimated
     if (s$est_growth) {
@@ -583,10 +619,16 @@ flacc_objective <- function(data, settings, s) {
     fec_at <- function(y) if (is.null(wtaa$fec)) wt_v * mat_v else wtaa$fec[y, ]
     cwt_at <- function(f, y) if (is.null(wtaa$cwt)) cwt_v else wtaa$cwt[[f]][y, ]
     # natural mortality by year (wtatage M: M at age by year), else the life history's (or Lorenzen / estimated) M
-    M_at <- function(y) if (is.null(wtaa$M)) M_v else wtaa$M[y, ] * s$a0f
+    M_at <- function(y) if (is.null(wtaa$M)) M_v else wtaa$M[y, ] * s$a0f * (if (s$est_M) Mmult else 1)
     # a floor of 1e-6 keeps predicted catch and indices positive when a curve moves off the data
+    # SS3: below the first data length bin (settings$sel_minL, its mid-length), selectivity of the SS3 forms is that
+    # at the first data bin times (L / minL)^2
+    lowL <- function(v, j) {
+      if (is.null(settings$sel_minL) || s$sel_age[j] || !startsWith(data$sel_fun[[j]], "ss3")) return(v)
+      x <- s$sel_x[[j]]; k <- which.min(abs(x - settings$sel_minL)); m <- as.numeric(seq_along(x) >= k)
+      v * m + v[k] * (1 - m) * (x / x[k])^2 }
     sel <- lapply(seq_along(data$gears), function(j)
-      1e-6 + (1 - 1e-6) * sel_packed(s$sel_x[[j]], data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$sel_scale[j]))
+      1e-6 + (1 - 1e-6) * lowL(sel_packed(s$sel_x[[j]], data$sel_fun[[j]], Sm[s$sel_start[j] + seq_len(s$sel_n[j])], s$sel_scale[j]), j))
     # time-varying selectivity: random walk of one parameter (SS3 dev_link 3 / 23); sel_y[[j]][[y]] by year
     sel_y <- pyj <- vector("list", length(data$gears))
     tvj <- vapply(s$tv, `[[`, 0, "j")
@@ -609,7 +651,7 @@ flacc_objective <- function(data, settings, s) {
           sc <- s$sel_scale[j]
           pk <- if (ph$scale == "natural") log(softfloor(exp(base) * sc + cur, 1e-3 * sc, 1e-3 * sc) / sc) else base + cur
           py <- c(py[seq_len(kp - 1)], pk, py[-seq_len(kp)]) }
-        out[[y]] <- 1e-6 + (1 - 1e-6) * sel_packed(s$sel_x[[j]], data$sel_fun[[j]], py, s$sel_scale[j]); pys[[y]] <- py
+        out[[y]] <- 1e-6 + (1 - 1e-6) * lowL(sel_packed(s$sel_x[[j]], data$sel_fun[[j]], py, s$sel_scale[j]), j); pys[[y]] <- py
       }
       sel_y[[j]] <- out; pyj[[j]] <- pys
     }
@@ -619,24 +661,27 @@ flacc_objective <- function(data, settings, s) {
     selo <- selo_y <- vector("list", length(data$gears))
     if (s$off$n) for (ko in seq_along(s$off$j)) {
       j <- s$off$j[ko]; o <- sel_off[s$off$start[ko] + 1:5]
-      mk <- function(p) 1e-6 + (1 - 1e-6) * o[5] * ss3_dnormal(s$sel_x[[j]], p + c(o[1], 0, o[2], o[3], 0, o[4]))
+      mk <- function(p) 1e-6 + (1 - 1e-6) * o[5] * lowL(ss3_dnormal(s$sel_x[[j]], p + c(o[1], 0, o[2], o[3], 0, o[4])), j)
       selo[[j]] <- mk(Sm[s$sel_start[j] + seq_len(s$sel_n[j])])
       if (!is.null(sel_y[[j]])) selo_y[[j]] <- lapply(seq_len(s$ny), function(y) mk(pyj[[j]][[y]]))
     }
+    # mirrored selectivity (settings$sel_mirror, SS3 size pattern 5 / 15): the gear takes its source gear's curve
+    for (mm in s$mirror) { sel[[mm[1]]] <- sel[[mm[2]]]; sel_y[mm[1]] <- list(sel_y[[mm[2]]]) }
     seloj <- function(j, y) if (is.null(selo_y[[j]])) selo[[j]] else selo_y[[j]][[y]]
     kof <- function(j) match(j, s$off$j)
     # selectivity of sex i (1 F, 2 M) for gear j in year y
     sel_sex <- function(j, y, i) if (s$off$has[j] && i == s$off$sexi[kof(j)]) seloj(j, y) else selj(j, y)
     # vulnerability of each row (age x growth group x sex) to gear j in year y at time tau: through the
     # length keys for selectivity at length, directly for selectivity at age
-    rowv <- function(j, sv, tau) if (s$sel_age[j]) sv[s$row_age] else as.vector(PL[[s$key(tau)]] %*% sv)
+    kt <- s$ktau %||% function(t) t                # key time of a sample (SS3 sub-seasons), see flacc_setup
+    rowv <- function(j, sv, tau) if (s$sel_age[j]) sv[s$row_age] else as.vector(PL[[s$key(kt(tau))]] %*% sv)
     vrow <- function(j, y, tau) {
       v <- rowv(j, selj(j, y), tau)
       if (s$off$has[j]) { w <- s$off$w[[kof(j)]]; v <- v * (1 - w) + rowv(j, seloj(j, y), tau) * w }
       v
     }
     # selected biomass per fish of each row at time tau: sum_L key x sel x w(L) (biomass indices with catch_wt "selected")
-    rowvw <- function(sv, tau) as.vector((PL[[s$key(tau)]] * s$WlC) %*% sv)
+    rowvw <- function(sv, tau) as.vector((PL[[s$key(kt(tau))]] * s$WlC) %*% sv)
     vrow_w <- function(j, y, tau) {
       v <- rowvw(selj(j, y), tau)
       if (s$off$has[j]) { w <- s$off$w[[kof(j)]]; v <- v * (1 - w) + rowvw(seloj(j, y), tau) * w }
@@ -810,7 +855,7 @@ flacc_objective <- function(data, settings, s) {
       }
     }
     # initial equilibrium at a recruitment offset (SS3 SR_regime block before the first year, InitEQ_Regime)
-    if (!is.null(s$init_regime)) N <- N * exp(log_rinit)
+    if (!is.null(s$init_regime)) { N <- N * exp(log_rinit); if (!is.null(Ceq)) Ceq <- Ceq * exp(log_rinit) }  # catch of the offset equilibrium
     if (s$n_init > 0) {        # early deviations: initial numbers at ages 1..n_init (SS3 early devs)
       mult <- rep(1, s$na) * R0 / R0
       for (a in seq_len(s$n_init)) mult[a + 1] <- exp(rdev_init[a] - 0.5 * s$badj_init[a] * sigR^2)
@@ -832,6 +877,10 @@ flacc_objective <- function(data, settings, s) {
         mR <- rmult[s$reg_y[y]]
         Ry <- (if (rtype == "R0") srf(SSBy, R0 * mR, SSB0 * mR) else mR * srf(SSBy, R0, SSB0)) *
           (if (s$rec_on[y]) exp(rdev[y] - 0.5 * s$badj[y] * sigR^2) else 1)
+        # SS3 survival-based SRR (type 7, settings$sr_ss3_dev): the deviation also enters the expected recruitment, so the
+        # bias correction applies twice, and in the years of sr_ss3_dev (SS3's late deviations) the deviation twice
+        if (!is.null(settings$sr_ss3_dev) && s$rec_on[y])
+          Ry <- Ry * exp(-0.5 * s$badj[y] * sigR^2 + (if (data$years[y] %in% settings$sr_ss3_dev) rdev[y] else 0))
         N[s$age0] <- Ry * wby(y)
       }
       SSB[y] <- sum(N * fec_at(y)); R[y] <- sum(N[s$age0])
@@ -903,6 +952,7 @@ flacc_objective <- function(data, settings, s) {
     F_at <- function(y, tau, f) { q <- if (nse == 1) 1 else flacc_season_of(tau, s$sstart); Fse[[y]][[q]][f] }
     # catch (FLicc catch.sd; one value, or one per fleet, named or in fleet order)
     csd_f <- function(f) flacc_catch_sd(settings$catch.sd, data$fleets)[f]
+    csd_m <- flacc_catch_sd_y(settings$catch.sd, data$fleets, ny)
     nll_c <- 0 * R0
     # settings$catch_lik = "ss3": SS3's robust lognormal 0.5 ((log(1.1 obs) - log(pred + 0.1 obs)) / sd)^2, for fleets
     # with F as parameters (hybrid fleets take their catch exactly)
@@ -910,12 +960,12 @@ flacc_objective <- function(data, settings, s) {
     cl <- function(ob, pr, sd) if (rob) -0.5 * ((log(1.1 * ob) - log(pr + 0.1 * ob)) / sd)^2 else RTMB::dnorm(log(ob), log(pr), sd, TRUE)
     if (!is.null(s$Cseason)) {
       for (f in seq_len(nf)) for (y in seq_len(ny)) for (q in seq_len(nse)) if (s$Cseason[y, q, f] > 0 && !(rob && s$hybrid[f]))
-        nll_c <- nll_c - cl(s$Cseason[y, q, f], Cps[y, q, f], csd_f(f))
+        nll_c <- nll_c - cl(s$Cseason[y, q, f], Cps[y, q, f], csd_m[y, f])
     } else if (rob) {
-      for (f in which(!s$hybrid)) for (y in seq_len(ny)) if (data$C[y, f] > 0) nll_c <- nll_c - cl(data$C[y, f], Cpred[y, f], csd_f(f))
+      for (f in which(!s$hybrid)) for (y in seq_len(ny)) if (data$C[y, f] > 0) nll_c <- nll_c - cl(data$C[y, f], Cpred[y, f], csd_m[y, f])
     } else {
       for (f in seq_len(nf)) for (y in seq_len(ny)) if (data$C[y, f] > 0)
-        nll_c <- nll_c - RTMB::dnorm(log(data$C[y, f]), log(Cpred[y, f]), csd_f(f), TRUE)
+        nll_c <- nll_c - RTMB::dnorm(log(data$C[y, f]), log(Cpred[y, f]), csd_m[y, f], TRUE)
     }
     # discards (biomass; data$discards: year, fleet, obs, cv[, season]): lognormal with SD = cv, or SS3's normal with
     # SD = cv x obs (settings$discard_lik = "normal")
@@ -949,6 +999,7 @@ flacc_objective <- function(data, settings, s) {
     # length compositions at each source's within-year timing: unsexed (both sexes), and sexed
     # (joint over length and sex when both sexes are measured, else within the measured sex)
     nll_l <- 0 * R0; Lpred <- LpredF <- LpredM <- list()
+    nll_lg <- lapply(data$gears, function(g) 0 * R0)        # by gear, reported as nll_l_gear
     # part of the catch a fleet's samples measure (retained, discarded or whole catch), at length
     cpart <- function(jg, jf, y) {
       f <- match(data$gears[jf], data$fleets)
@@ -965,6 +1016,8 @@ flacc_objective <- function(data, settings, s) {
       # F, as SS3), else numbers at the sampling times
       ccat <- isTRUE(settings$comp_catch) && !cp$survey && !is.na(jfl)
       nk <- s$comp_nkeep[j0]
+      tl <- s$comp_tail[[j0]]                                           # SS3 tail compression: bins by year, or NULL
+      tc <- function(v, y) if (is.null(tl) || !is.na(nk) || is.na(tl[y, 1])) v else flacc_tail(v, tl[y, 1], tl[y, 2])
       Lp <- matrix(0, ny, s$nl) * R0; LpF <- LpM <- Lp
       for (y in which(cp$ess > 0 | cp$ghost %||% FALSE)) {  # ghost: peeled years, predicted but not fitted
         es <- vector("list", ns)
@@ -976,13 +1029,17 @@ flacc_objective <- function(data, settings, s) {
             nr <- gm(gm(CFse[[y]][[q]], j0), j) * s$ind[[i]]
             if (s$sel_age[j]) nr <- nr * vrow(j, y, s$smid[q])
             e <- tPL[[s$key(s$smid[q])]] %*% nr
-          } else for (kk in seq_along(tm$tau)) {
-            fw <- if (nse > 1 && !cp$survey && length(tm$tau) > 1) F_at(y, tm$tau[kk], jfl) else 1
-            nr <- gm(gm(N_at(y, tm$tau[kk]), j0), j) * s$ind[[i]]
-            if (s$sel_age[j]) nr <- nr * vrow(j, y, tm$tau[kk])
-            e <- e + tm$w[kk] * fw * (tPL[[s$key(tm$tau[kk])]] %*% nr)
+          } else {
+            ty <- if (!is.null(tm$tau_y) && !is.na(tm$tau_y[y])) list(tau = tm$tau_y[y], w = 1) else tm   # the year's own time
+            for (kk in seq_along(ty$tau)) {
+              fw <- if (nse > 1 && !cp$survey && length(ty$tau) > 1) F_at(y, ty$tau[kk], jfl) else 1
+              nr <- gm(gm(N_at(y, ty$tau[kk]), j0), j) * s$ind[[i]]
+              if (s$sel_age[j]) nr <- nr * vrow(j, y, ty$tau[kk])
+              e <- e + ty$w[kk] * fw * (tPL[[s$key(kt(ty$tau[kk]))]] %*% nr)
+            }
           }
           es[[i]] <- if (s$sel_age[j]) as.vector(e) else as.vector(e) * sel_sex(j, y, i) * pv
+          if (!is.null(s$comp_pool)) es[[i]] <- as.vector(es[[i]] %*% s$comp_pool)   # into the wider data bins
           if (!is.na(nk)) es[[i]] <- flacc_compress(es[[i]], nk)      # SS3 CompressBins: upper bins pooled
         }
         eT <- es[[1]]; if (two) eT <- eT + es[[2]]
@@ -993,21 +1050,23 @@ flacc_objective <- function(data, settings, s) {
           nu <- cp$ess_u[y] * s$va_lfd[j0]
           o <- cp$obsU[y, ] / sum(cp$obsU[y, ]) * nu
           if (!is.na(nk)) o <- flacc_compress(o, nk)
-          nll_l <- nll_l + lam_l[j0] * comp_nll(o, eT / sum(eT) + 1e-12, nu, settings, log_dm[j0], addc("len", data$gears[j0]))
+          lj <- lam_l[j0] * comp_nll(tc(o, y), tc(eT / sum(eT), y) + 1e-12, nu, settings, log_dm[j0], addc("len", data$gears[j0]))
+          nll_l <- nll_l + lj; nll_lg[[j0]] <- nll_lg[[j0]] + lj
         }
         if (two && cp$ess_s[y] > 0) {
           nF <- sum(cp$obsF[y, ]); nM <- sum(cp$obsM[y, ])
           if ((nF > 0 && nM > 0) || isTRUE(settings$comp_sex_joint)) {
-            p <- c(es[[1]], es[[2]]) / sum(eT) + 1e-12; ob <- c(cp$obsF[y, ], cp$obsM[y, ])
+            p <- c(tc(es[[1]], y), tc(es[[2]], y)) / sum(eT) + 1e-12; ob <- c(tc(cp$obsF[y, ], y), tc(cp$obsM[y, ], y))
             if (!is.na(nk)) ob <- c(flacc_compress(cp$obsF[y, ], nk), flacc_compress(cp$obsM[y, ], nk))
           } else if (nF > 0) {
-            p <- es[[1]] / sum(es[[1]]) + 1e-12; ob <- cp$obsF[y, ]; if (!is.na(nk)) ob <- flacc_compress(ob, nk)
+            p <- tc(es[[1]], y) / sum(es[[1]]) + 1e-12; ob <- tc(cp$obsF[y, ], y); if (!is.na(nk)) ob <- flacc_compress(cp$obsF[y, ], nk)
           } else {
-            p <- es[[2]] / sum(es[[2]]) + 1e-12; ob <- cp$obsM[y, ]; if (!is.na(nk)) ob <- flacc_compress(ob, nk)
+            p <- tc(es[[2]], y) / sum(es[[2]]) + 1e-12; ob <- tc(cp$obsM[y, ], y); if (!is.na(nk)) ob <- flacc_compress(cp$obsM[y, ], nk)
           }
           nsx <- cp$ess_s[y] * s$va_lfd[j0]
           o <- ob / sum(ob) * nsx
-          nll_l <- nll_l + lam_l[j0] * comp_nll(o, p, nsx, settings, log_dm[j0], addc("len", data$gears[j0]))
+          lj <- lam_l[j0] * comp_nll(o, p, nsx, settings, log_dm[j0], addc("len", data$gears[j0]))
+          nll_l <- nll_l + lj; nll_lg[[j0]] <- nll_lg[[j0]] + lj
         }
       }
       Lpred[[j0]] <- Lp; LpredF[[j0]] <- LpF; LpredM[[j0]] <- LpM
@@ -1016,16 +1075,36 @@ flacc_objective <- function(data, settings, s) {
     # at length cancels); multinomial over ages within each length class (as FLicc alk_flicc)
     nll_a <- 0 * R0; Ealk <- list()
     for (al in s$alk) {
-      y <- al$y; tm <- al$timing; E <- 0
-      for (kk in seq_along(tm$tau)) {
-        nn <- N_at(y, tm$tau[kk]); ja <- match(al$gear, data$gears); if (!is.na(ja)) nn <- gm(nn, ja)
-        E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(tm$tau[kk])]] * nn) %*% al$S))
+      y <- al$y; tm <- al$timing; E <- 0; ja <- match(al$gear, data$gears)
+      if (isTRUE(settings$comp_catch) && al$gear %in% data$fleets && !is.na(ja)) {
+        # fishery samples from the season's catch at the season's mid key (as the length samples, SS3)
+        q <- if (nse == 1) 1 else flacc_season_of(tm$tau[1], s$sstart)
+        nn <- gm(CFse[[y]][[q]], ja); if (s$sel_age[ja]) nn <- nn * vrow(ja, y, s$smid[q])
+        E <- s$Asex[[al$sex]] %*% ((PL[[s$key(s$smid[q])]] * nn) %*% al$S)
+      } else for (kk in seq_along(tm$tau)) {
+        nn <- N_at(y, tm$tau[kk]); if (!is.na(ja)) nn <- gm(nn, ja)
+        E <- E + tm$w[kk] * (s$Asex[[al$sex]] %*% ((PL[[s$key(kt(tm$tau[kk]))]] * nn) %*% al$S))
       }
       tA <- tAE_of(al); if (!is.null(tA)) E <- tA %*% E
-      cs <- matrix(1, 1, nrow(E)) %*% E
+      # selectivity at length of the sample's sex (cancels within a sex; sets the sex ratio at length of joint samples)
+      if (!is.na(ja) && !s$sel_age[ja] && al$sex %in% c("F", "M")) {
+        sv <- sel_sex(ja, y, if (al$sex == "F") 1 else 2)[al$lc]; E <- E * rep(sv, each = nrow(E)) }
       Ealk[[length(Ealk) + 1]] <- E
-      wa <- settings$lambda.alk * s$va_alk[[al$gear]]
-      nll_a <- nll_a - wa * (sum(al$N * log(E + 1e-12)) - sum(al$nl_obs * log(cs + nrow(E) * 1e-12)))
+    }
+    agrp <- s$alk_grp %||% seq_along(s$alk)
+    for (gk in unique(agrp)) {
+      ks <- which(agrp == gk); E1 <- Ealk[[ks[1]]]
+      cs <- matrix(1, 1, nrow(E1)) %*% E1; nlo <- s$alk[[ks[1]]]$nl_obs; nr <- nrow(E1)
+      for (k in ks[-1]) { cs <- cs + matrix(1, 1, nrow(Ealk[[k]])) %*% Ealk[[k]]; nlo <- nlo + s$alk[[k]]$nl_obs; nr <- nr + nrow(Ealk[[k]]) }
+      wa <- settings$lambda.alk * s$va_alk[[s$alk[[ks[1]]]$gear]]
+      ad <- addc("age", s$alk[[ks[1]]]$gear)
+      if (ad > 0) {          # SS3 addtocomp on the proportions at each length (ages, and sexes of a joint sample)
+        csr <- rep(cs, each = nrow(E1))
+        nll_a <- nll_a - wa * Reduce(`+`, lapply(ks, function(k) { Nk <- s$alk[[k]]$N; nl <- rep(nlo, each = nrow(Nk))
+          o <- (Nk / nl + ad) / (1 + nr * ad); pp <- (Ealk[[k]] / csr + ad) / (1 + nr * ad); sum(nl * o * log(pp)) }))
+      } else
+      nll_a <- nll_a - wa * (Reduce(`+`, lapply(ks, function(k) sum(s$alk[[k]]$N * log(Ealk[[k]] + 1e-12)))) -
+                             sum(nlo * log(cs + nr * 1e-12)))
     }
     # marginal age compositions: catch at read age through the gear's selectivity, at its timing
     nll_aa <- 0 * R0; Ecaa <- list()
@@ -1035,7 +1114,11 @@ flacc_objective <- function(data, settings, s) {
       for (code in c("F", "M", "U")) {
         if (sum(ca$obs[, code]) <= 0 && !(code != "U" && sum(ca$obs[, c("F", "M")]) > 0)) next
         e <- 0
-        for (kk in seq_along(tm$tau)) {
+        if (isTRUE(settings$comp_catch) && ca$gear %in% data$fleets) {
+          # fishery samples: the catch at age (Baranov, by season with the season's F and mid-season selectivity, as SS3)
+          ff <- match(ca$gear, data$fleets)
+          for (q in seq_len(nse)) e <- e + Fse[[y]][[q]][ff] * (s$Asex[[code]] %*% (gm(CFse[[y]][[q]], j) * vrow(j, y, s$smid[q])))
+        } else for (kk in seq_along(tm$tau)) {
           nn <- gm(N_at(y, tm$tau[kk]), j)
           fw <- if (nse > 1 && ca$gear %in% data$fleets) F_at(y, tm$tau[kk], match(ca$gear, data$fleets)) else 1
           e <- e + tm$w[kk] * fw * (s$Asex[[code]] %*% (nn * vrow(j, y, tm$tau[kk])))
@@ -1063,9 +1146,10 @@ flacc_objective <- function(data, settings, s) {
     nll_i <- 0 * R0; Ilog <- list()
     q <- exp(log_q); sdi <- exp(log_sdi)
     for (i in seq_len(s$ni)) {
-      ix <- s$idx[[i]]; tau <- ix$tau; j <- match(ix$sel, data$gears)
+      ix <- s$idx[[i]]; tau0 <- ix$tau; j <- match(ix$sel, data$gears)
       Ip <- rep(0, ny) * R0
       for (y in seq_len(ny)) {
+        tau <- if (!is.null(ix$tau_y) && !is.na(ix$tau_y[y])) ix$tau_y[y] else tau0     # the year's own time, if given
         nn <- N_at(y, tau)
         if (!is.null(s$area$imask[[i]])) nn <- nn * s$area$imask[[i]]
         if (ix$sel == "SSB") Ip[y] <- sum(nn * fec_at(y))
@@ -1083,7 +1167,7 @@ flacc_objective <- function(data, settings, s) {
       ok <- which(!is.na(ix$obs))
       se_i <- ix$se_use[ok] + s$va_index[i]
       sdv <- if (isTRUE(settings$sdi.est) || (length(settings$sdi.est) > 1 && settings$sdi.est[s$sets.var[i]]))
-        sqrt(se_i^2 + sdi[s$sets.var[i]]^2) else se_i
+        (if (identical(settings$obs.error, "ss3")) se_i + sdi[s$sets.var[i]] else sqrt(se_i^2 + sdi[s$sets.var[i]]^2)) else se_i
       nll_i <- nll_i - lam_i[i] * sum(RTMB::dnorm(log(ix$obs[ok]), lI[ok], sdv, TRUE))
     }
     if (s$nv > 0 && !is.null(settings$sdi.prior)) {
@@ -1107,6 +1191,11 @@ flacc_objective <- function(data, settings, s) {
       nll_g <- nll_g - sum(RTMB::dnorm(log_L1[iL], log(s$L1_in[iL]), rep_len(settings$L1.sd, length(iL)), TRUE))
     }
     if (s$est_Mm && !is.null(settings$Mm.sd)) nll_g <- nll_g - RTMB::dnorm(log_dM, s$dM0, settings$Mm.sd, TRUE)
+    if (s$est_M && !is.null(settings$M.prior)) {       # prior on M (at the reference: the median input M of sex 1)
+      Mp <- settings$M.prior; Mr <- s$M_ref * Mmult
+      nll_g <- nll_g + if (identical(Mp$type %||% "lognormal", "normal")) 0.5 * ((Mr - Mp$mean) / Mp$sd)^2 else 0.5 * ((log(Mr) - Mp$mean) / Mp$sd)^2
+    }
+    M_est <- s$M_ref * Mmult; RTMB::REPORT(M_est)
     if ("rp" %in% settings$est_growth && !is.null(settings$rp.sd)) nll_g <- nll_g - sum(RTMB::dnorm(log_rp, log(abs(rep_len(settings$rp %||% 1, s$ns))), settings$rp.sd, TRUE))
     if (!is.null(settings$k_change$kmult.sd)) nll_g <- nll_g - RTMB::dnorm(log_kmult, log(settings$k_change$kmult %||% 1), settings$k_change$kmult.sd, TRUE)
     if (s$lor_est && !is.null(s$lor_csd)) nll_g <- nll_g - RTMB::dnorm(log_cM, log(s$lor_c), s$lor_csd, TRUE)
@@ -1142,7 +1231,8 @@ flacc_objective <- function(data, settings, s) {
       if (hs) nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(s$bp0, settings$hs.bounds), s$bp_logitsd, TRUE)
       else if (identical(settings$h.prior_type, "beta") && length(settings$h.prior) >= 2) {
         # SS3 full beta prior (Pr_type 2): mean and SD of h on its bounds
-        hb <- settings$h.bounds; mu <- (settings$h.prior[1] - hb[1]) / (hb[2] - hb[1]); sdx <- settings$h.prior[2] / (hb[2] - hb[1])
+        hb <- settings$h.prior_bounds %||% settings$h.bounds      # SS3: the beta on the parameter's own bounds
+        mu <- (settings$h.prior[1] - hb[1]) / (hb[2] - hb[1]); sdx <- settings$h.prior[2] / (hb[2] - hb[1])
         tau <- mu * (1 - mu) / sdx^2 - 1; xh <- (h - hb[1]) / (hb[2] - hb[1])
         nll_s <- nll_s - ((tau * mu - 1) * log(xh) + (tau * (1 - mu) - 1) * log(1 - xh))
       }
@@ -1159,6 +1249,9 @@ flacc_objective <- function(data, settings, s) {
       if (tb$kind == "soft") nll_softbounds <- nll_softbounds + sum(pen) else nll_selprior <- nll_selprior + sum(pen)
     }
     nll_s <- nll_s + nll_softbounds + nll_selprior
+    # prior on ln(theta) of the Dirichlet-multinomial (SS3 Pr_type 6, normal; settings$dm_prior = c(mean, sd))
+    if (!is.null(settings$dm_prior) && length(s$dm_pidx))
+      nll_s <- nll_s + 0.5 * sum(((log_dm[s$dm_pidx] - settings$dm_prior[1]) / settings$dm_prior[2])^2)
     RTMB::REPORT(nll_softbounds); RTMB::REPORT(nll_selprior)
     nll_seldev <- 0 * R0
     if (s$ntv > 0) nll_seldev <- -sum(RTMB::dnorm(sel_dev[seq_len(s$ntv)], 0, 1, TRUE))
@@ -1218,7 +1311,7 @@ flacc_objective <- function(data, settings, s) {
       RTMB::REPORT(cwt_y)
     }
     if (!is.null(wtaa$M)) {   # M by year; the benchmark M (reference points, forecasts) is the mean over bio.years
-      M_y <- sweep(wtaa$M, 2, s$a0f, `*`); M_v <- colMeans(M_y[wtaa$bio_y, , drop = FALSE]); RTMB::REPORT(M_y)
+      M_y <- sweep(wtaa$M, 2, s$a0f, `*`) * (if (s$est_M) Mmult else 1); M_v <- colMeans(M_y[wtaa$bio_y, , drop = FALSE]); RTMB::REPORT(M_y)
     }
     RTMB::REPORT(Fyear); RTMB::REPORT(wt_v); RTMB::REPORT(cwt_v); RTMB::REPORT(mat_v); RTMB::REPORT(M_v)
     # for FLR conversion and plots: length keys, numbers and Z by season, seasonal catch weights
@@ -1239,6 +1332,7 @@ flacc_objective <- function(data, settings, s) {
     L1 <- vb_t0_to_L1(linf, k, t0, s$A1); RTMB::REPORT(L1)
     Mm_mult <- exp(log_dM); RTMB::REPORT(Mm_mult)
     kmult <- exp(log_kmult); a2 <- s$a2; RTMB::REPORT(kmult); RTMB::REPORT(k2); RTMB::REPORT(a2); RTMB::REPORT(linf2); rp_rep <- s$rp_sign * exp(log_rp); RTMB::REPORT(rp_rep)
+    nll_l_gear <- do.call(c, nll_lg); RTMB::REPORT(nll_l_gear)
     RTMB::REPORT(nll_s); RTMB::REPORT(nll_c); RTMB::REPORT(nll_l); RTMB::REPORT(nll_i); RTMB::REPORT(nll_r); RTMB::REPORT(nll_F)
     RTMB::REPORT(nll_a); RTMB::REPORT(nll_aa); RTMB::REPORT(nll_g); rhoR <- if (isTRUE(settings$est_rho)) tanh(atanh_rho) else 0 * R0 + (settings$rho_R %||% 0); RTMB::REPORT(rhoR)
     RTMB::REPORT(sigR); RTMB::REPORT(h); RTMB::REPORT(bp)
@@ -1260,7 +1354,8 @@ flacc_objective <- function(data, settings, s) {
 #' @param start optional list of start values (see [flacc_start()]).
 #' @param map optional RTMB map (named list of factors) to fix further parameters.
 #' @param control passed to [stats::nlminb()].
-#' @param newton maximum number of Newton steps after nlminb.
+#' @param newton maximum number of Newton steps after nlminb (taken only while the gradient is above newton_tol, and only
+#'   when the step lowers the objective, or leaves it unchanged and lowers the gradient).
 #' @param newton_tol Newton steps are taken only while the largest gradient exceeds this.
 #' @param se compute standard errors ([RTMB::sdreport()]).
 #' @param silent passed to [RTMB::MakeADFun()].
@@ -1273,7 +1368,7 @@ flacc_objective <- function(data, settings, s) {
 #' @return an object of class `flacc_fit`.
 #' @export
 fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_init = NULL, start = NULL, map = NULL,
-                      control = list(iter.max = 20000, eval.max = 40000), newton = 1, newton_tol = 1e-3,
+                      control = list(iter.max = 20000, eval.max = 40000), newton = 3, newton_tol = 1e-3,
                       se = TRUE, silent = TRUE, build_only = FALSE, pars = NULL, fleets = NULL) {
   t0 <- Sys.time(); data_in <- data; start_in <- start
   # atomic matrix products (numeric matrix %*% AD vector); RTMB's default fails for them
@@ -1371,7 +1466,16 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     has_comp <- vapply(data$gears, function(g) sum(data$comps[[g]]$obs) > 0 ||
                          any(vapply(data$caas %||% list(), function(ca) identical(ca$gear, g) && !isTRUE(ca$ghost), TRUE)), TRUE)
     est <- has_comp & !data$gears %in% settings$dm_fixed
-    map$log_dm <- factor(ifelse(est, cumsum(est), NA))
+    lev <- ifelse(est, cumsum(est), NA)
+    # settings$dm_share (gear = gear whose theta it uses; SS3: one theta per fleet for its retained, discard and
+    # whole-catch samples): shared gears take the level and start value of their target
+    for (g in names(settings$dm_share)) {
+      j <- match(g, data$gears); k <- match(settings$dm_share[[g]], data$gears)
+      if (is.na(j) || is.na(k)) next
+      lev[j] <- lev[k]; par$log_dm[j] <- par$log_dm[k]
+    }
+    map$log_dm <- factor(lev, levels = sort(unique(lev[!is.na(lev)])))
+    s$dm_pidx <- which(!is.na(lev) & !duplicated(lev))   # one gear per estimated theta (for settings$dm_prior)
   }
   if (s$ntv == 0) map$sel_dev <- factor(NA)
   if (is.null(settings$init_regime) || isFALSE(settings$init_regime$est)) map$log_rinit <- factor(NA)
@@ -1395,6 +1499,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   if ("L1" %in% settings$est_growth && s$L1_shared && is.null(map_user$log_L1)) map$log_L1 <- factor(rep(1, s$ns))
   if (!s$est_Mm) map$log_dM <- factor(NA)
+  if (!s$est_M) map$log_Mmult <- factor(NA)
   if (is.null(settings$k_change) || isFALSE(settings$k_change$est)) map$log_kmult <- factor(NA)
   if (!isTRUE(settings$k_change$est_linf2)) map$log_l2mult <- factor(NA)
   if (!"rp" %in% settings$est_growth) map$log_rp <- factor(rep(NA, s$ns))
@@ -1442,7 +1547,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   }
   obj <- RTMB::MakeADFun(flacc_objective(data, settings, s), par, map = map, random = random, silent = silent)
   p0 <- obj$par
-  if (s$nq > 0) {
+  if (s$nq > 0 && is.null(start$log_q)) {        # catchability start: the mean log ratio at the start (unless given)
     r0 <- obj$report(obj$env$last.par)
     iq <- which(names(p0) == "log_q")
     for (k in seq_len(s$nq)) {
@@ -1455,6 +1560,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # bounds that keep the optimiser out of regions where the population collapses (F) or overflows
   lo <- rep(-Inf, length(p0)); hi <- rep(Inf, length(p0)); pn <- names(p0)
   lo[pn == "log_F"] <- -25; hi[pn == "log_F"] <- log(10)
+  if (s$est_M && !is.null(settings$M.bounds)) { lo[pn == "log_Mmult"] <- log(settings$M.bounds[1] / s$M_ref); hi[pn == "log_Mmult"] <- log(settings$M.bounds[2] / s$M_ref) }
   lo[pn == "rdev"] <- -10; hi[pn == "rdev"] <- 10
   lo[pn == "sel_dev"] <- -10; hi[pn == "sel_dev"] <- 10
   sbx <- flacc_sel_bounds(data, settings, s)
@@ -1500,6 +1606,17 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (!is.null(Hd) && all(is.finite(Hd))) psc <- sqrt(pmax(abs(Hd), 1e-6))
   }
   opt <- stats::nlminb(p0, obj$fn, obj$gr, scale = psc, control = control, lower = lo, upper = hi)
+  # nlminb can stop on relative convergence with a sizeable gradient along a ridge (e.g. M and R0): restart it from
+  # where it stopped (settings$restarts, default 1), keeping the better solution
+  free_grad <- function(par) { g <- as.numeric(obj$gr(par)); ab <- (par <= lo + 1e-8 & g > 0) | (par >= hi - 1e-8 & g < 0)
+    if (any(!ab)) max(abs(g[!ab])) else 0 }
+  for (k in seq_len(settings$restarts %||% 2)) {
+    if (!is.finite(opt$objective) || free_grad(opt$par) <= 0.1) break
+    o2 <- tryCatch(stats::nlminb(opt$par, obj$fn, obj$gr, scale = psc, control = control, lower = lo, upper = hi), error = function(e) NULL)
+    if (getOption("flacc.debug", FALSE)) message("restart ", k, ": objective ", opt$objective, " -> ", o2$objective, ", grad ", free_grad(o2$par), ", it ", o2$iterations, " ", o2$message)
+    if (is.null(o2) || !is.finite(o2$objective) || o2$objective > opt$objective + 1e-8) break
+    o2$iterations <- opt$iterations + o2$iterations; opt <- o2
+  }
   # Newton steps only while the gradient is above newton_tol; the last Hessian is reused by sdreport
   H <- NULL
   for (i in seq_len(newton)) {
@@ -1513,7 +1630,11 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     if (is.null(st)) break
     step[!hold] <- st
     p1 <- pmin(pmax(opt$par - step, lo), hi); f1 <- obj$fn(p1)
-    if (is.finite(f1) && f1 <= opt$objective + 1e-8) { opt$par <- p1; opt$objective <- f1 } else break
+    if (getOption("flacc.debug", FALSE)) message("newton ", i, ": objective ", opt$objective, " -> ", f1, ", grad ", free_grad(opt$par), " -> ", free_grad(p1))
+    # accept a step that lowers the gradient without raising the objective (a step that only shaves the objective at
+    # rounding level while the gradient grows, as on a flat ridge, is not taken)
+    if (is.finite(f1) && (f1 < opt$objective - 1e-4 || (f1 <= opt$objective + 1e-8 && free_grad(p1) < free_grad(opt$par)))) {
+      opt$par <- p1; opt$objective <- f1 } else break
   }
   t_opt <- as.numeric(difftime(Sys.time(), t1, units = "secs"))
   obj$fn(opt$par)
@@ -1527,7 +1648,7 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   # estimated, Lorenzen or yearly M: the benchmark M of the fit (bio.years mean for yearly M) for reference points etc.
   # areas: the estimated recruitment split enters the equilibria of reference points, forecasts and FLR
   if (!is.null(fit$setup$area) && !is.null(fit$report$wbt)) fit$setup$wb <- as.numeric(fit$report$wbt)
-  if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$lor) || !is.null(fit$report$M_y)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
+  if ((isTRUE(fit$setup$est_Mm) || isTRUE(fit$setup$est_M) || isTRUE(fit$setup$lor) || !is.null(fit$report$M_y)) && !is.null(fit$report$M_v)) fit$setup$M_v <- as.numeric(fit$report$M_v)
   if (fit$setup$nreg > 1 && !is.null(fit$report$SSB0_ref)) {   # time-varying R0: status and refpts against the reference regime
     fit$report$SSB0_base <- fit$report$SSB0; fit$report$R0_base <- fit$report$R0
     fit$report$SSB0 <- fit$report$SSB0_ref; fit$report$R0 <- fit$report$R0_ref
@@ -1602,21 +1723,41 @@ print.flacc_fit <- function(x, ...) {
 flacc_wtaa_rows <- function(data, row_age, nse, settings) {
   w <- data$wtatage
   if (is.null(w)) return(NULL)
-  if (nse > 1) stop("empirical weight at age is not yet available with explicit seasons")
-  if (data$biol$nsex == 2) stop("empirical weight at age / M at age by year are not yet available with two sexes")
+  # with explicit seasons the catch weights come from the season's length keys; stock and spawning weight and M by year
+  # apply as in the annual model. Two sexes: M by year only (the same for both sexes)
+  if (data$biol$nsex == 2 && (!is.null(w$stock) || !is.null(w$spawn)))
+    stop("empirical weight at age by year is not yet available with two sexes (M at age by year is)")
+  if (nse > 1) w$catch <- NULL
   ex <- function(m) if (is.null(m)) NULL else m[, row_age, drop = FALSE]
   by <- settings$bio.years
   bio_y <- if (is.null(by)) utils::tail(seq_along(data$years), 3) else which(data$years >= min(by) & data$years <= max(by))
   if (!length(bio_y)) stop("bio.years outside the model years")
-  list(wt = ex(w$stock), fec = ex(w$spawn), cwt = if (!is.null(w$stock)) lapply(data$fleets, function(f) ex(w$catch[[f]] %||% w$stock)),
+  list(wt = ex(w$stock), fec = ex(w$spawn), cwt = if (!is.null(w$stock) && nse == 1) lapply(data$fleets, function(f) ex(w$catch[[f]] %||% w$stock)),
        M = ex(w$M), bio_y = bio_y)
 }
 
-# catch SD by fleet: one value, or one per fleet (named by fleet or in fleet order)
+# catch SD by fleet: one value, or one per fleet (named by fleet or in fleet order); a years x fleets matrix (SS3's
+# catch SE by year) gives the median by fleet here and the values by year in flacc_catch_sd_y()
 flacc_catch_sd <- function(csd, fleets) {
+  if (is.matrix(csd)) {
+    v <- apply(csd, 2, stats::median, na.rm = TRUE)
+    if (!is.null(colnames(csd))) { v <- v[fleets]; v[is.na(v)] <- stats::median(csd, na.rm = TRUE) }
+    return(unname(rep_len(v, length(fleets))))
+  }
   if (length(csd) == 1) return(rep(csd, length(fleets)))
   if (!is.null(names(csd))) { v <- csd[fleets]; v[is.na(v)] <- stats::median(csd); return(unname(v)) }
   rep_len(csd, length(fleets))
+}
+
+# catch SD by year and fleet (years x fleets): a matrix as given (columns by fleet name or order), else the SD by fleet
+flacc_catch_sd_y <- function(csd, fleets, ny) {
+  if (is.matrix(csd)) {
+    if (nrow(csd) != ny) stop("catch.sd as a matrix needs one row per model year")
+    m <- if (!is.null(colnames(csd))) csd[, fleets, drop = FALSE] else csd[, rep_len(seq_len(ncol(csd)), length(fleets)), drop = FALSE]
+    m[!is.finite(m)] <- stats::median(csd, na.rm = TRUE)
+    return(unname(m))
+  }
+  matrix(flacc_catch_sd(csd, fleets), ny, length(fleets), byrow = TRUE)
 }
 
 # scale of the packed selectivity parameters by gear: Linf for FLicc forms at length, the oldest age for FLicc forms at
@@ -1850,6 +1991,29 @@ flacc_area_setup <- function(x, data) {
     dev <- list(yi = yi, sd = x$dev$sd %||% 0.5, type = match.arg(x$dev$type %||% "rw", c("rw", "iid")))
   }
   list(n = n, names = nm, frac0 = fr / sum(fr), fleet = fl, gear = gr, index = ix, est = !isFALSE(x$est), dev = dev)
+}
+
+# SS3 tail compression (mintailcomp): the bins below lo pooled into lo and those above hi into hi (one sex's vector)
+flacc_tail <- function(v, lo, hi) {
+  "c" <- RTMB::ADoverload("c")
+  nl <- length(v); lo <- max(1L, as.integer(lo)); hi <- min(nl, as.integer(hi))
+  if (lo <= 1 && hi >= nl) return(v)
+  mid <- if (hi - lo > 1) v[(lo + 1):(hi - 1)] else NULL
+  c(sum(v[seq_len(lo)]), mid, sum(v[hi:nl]))
+}
+
+# settings$comp_tail (by gear: data.frame year, lo, hi in length (lower bin limits), as SS3 reports the used bins after
+# tail compression) -> by gear a years x 2 matrix of bin indices (NA: no compression), or NULL
+flacc_comp_tail <- function(ct, data, yrs) {
+  out <- vector("list", length(data$gears))
+  for (g in names(ct)) {
+    j <- match(g, data$gears); if (is.na(j)) next
+    d <- ct[[g]]; m <- matrix(NA_integer_, length(yrs), 2)
+    i <- match(d$year, yrs); ok <- !is.na(i)
+    m[i[ok], 1] <- match(d$lo[ok], data$LB); m[i[ok], 2] <- match(d$hi[ok], data$LB)
+    out[[j]] <- m
+  }
+  out
 }
 
 # SS3 CompressBins: the bins from nkeep on pooled into bin nkeep (one sex's vector)

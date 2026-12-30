@@ -46,7 +46,8 @@
 #'   `dsnormalf`, `logistic`); `"ss3"`: as the SS3 forms in SS3's parameters (`ss3_dnormal`, `ss3_logistic`; see
 #'   [sel_functions()]), with SS3's fixed parameters, bounds and random-walk deviations. Age patterns 12 and 20 are always
 #'   the SS3 forms.
-#' @param nseason use SS3's seasons in the dynamics (catch by season) when SS3 has more than one.
+#' @param nseason use SS3's seasons in the dynamics (catch, F and samples by season) when SS3 has more than one (default);
+#'   FALSE collapses them to an annual model.
 #' @param comp_error composition likelihood: `"mn"` (default) the multinomial with SS3's effective sample sizes
 #'   (`Nsamp_DM` where SS3 uses the Dirichlet-multinomial); `"dm"` the Dirichlet-multinomial as in SS3: input sample
 #'   sizes (`Nsamp_adj`), SS3's ln(theta) by fleet as start values, fixed where SS3 fixes them (negative phase).
@@ -55,7 +56,7 @@
 #' @return a list of class `flacc_ss3` as [ss3_to_flacc()], plus `ss3`: SS3's SSB, SSB0,
 #'   recruitment and F by year for comparison ([flacc_vs_ss3()]).
 #' @export
-ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
+ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
                             comp_error = c("mn", "dm"), retention = TRUE, verbose = TRUE) {
   sel <- match.arg(sel); sel_form <- match.arg(sel_form); comp_error <- match.arg(comp_error)
   if (is.character(rep)) rep <- readRDS(rep)
@@ -91,11 +92,24 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     else d$Nsamp_adj
   }
   # length compositions
-  lbin <- rep$lbins; nlb <- length(lbin)
+  # length grid: SS3's population bins when they extend beyond the data bins (SS3 accumulates the expected
+  # composition outside the data bins into the first and last data bin; here through the tail pooling below)
+  lbin <- rep$lbins
+  lpop <- rep$lbinspop
+  inner <- lpop[lpop >= min(lbin) - 1e-6 & lpop <= max(lbin) + 1e-6]
+  comp_bins <- NULL; sel_minL <- NULL
+  if (length(lpop) > length(lbin) && !anyNA(match(round(lbin, 4), round(lpop, 4)))) {   # data bins among the pop bins
+    if (length(inner) != length(lbin)) comp_bins <- lbin    # wider data bins: pop bins pooled into them (settings$comp_bins)
+    note("length grid: SS3's population bins (", signif(min(lpop), 3), "-", max(lpop), "); the data bins (", min(lbin), "-", max(lbin),
+         if (!is.null(comp_bins)) ", some wider than the population bins" else "", ") take the expected numbers outside them, as in SS3")
+    lbin <- lpop
+    sel_minL <- if (length(rep$lbins) > 1) rep$lbins[1] + (rep$lbins[2] - rep$lbins[1]) / 2 else NULL   # SS3's small-fish rule
+  }
+  nlb <- length(lbin)
   lb <- rep$lendbase
   lb <- if (is.null(lb) || !nrow(lb)) data.frame() else lb[!is.na(lb$Yr) & lb$Yr %in% years, ]
   ack <- intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(lb))
-  acl <- ss3_addtocomp(lb, ack); lb <- acl$d
+  acl <- ss3_addtocomp(lb, ack, ss3_info_add(rep$len_data_info %||% rep$Length_comp_error_controls, rep$FleetNames)); lb <- acl$d
   # SS3 logistic retention (pattern 1) by fleet: inflection, width, asymptote (logit), discard mortality, deviations
   ret_ss3 <- list(); p <- rep$parameters
   if (retention) for (f in fish) {
@@ -146,7 +160,9 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     for (k in which(ok)) a[ii[k, 1], ii[k, 2], ii[k, 3]] <- a[ii[k, 1], ii[k, 2], ii[k, 3]] + d$N[k]
     dn <- dimnames(a)
     lfd[[gn]] <- FLCore::FLQuant(array(a, c(dim(a), 1, 1, 1)), dimnames = list(len = dn$len, year = dn$year, unit = dn$unit), units = "cm")
-    timing[[gn]] <- if (f %in% surv) (stats::median(d$Month) - 1) / 12 else "continuous"
+    timing[[gn]] <- if (!f %in% surv) "continuous" else if (length(unique(d$Month)) > 1) {   # survey month by year
+      mo <- stats::aggregate(Month ~ Yr, d, function(m) m[1]); data.frame(year = mo$Yr, tau = (mo$Month - 1) / 12)
+    } else (d$Month[1] - 1) / 12
     if (gn != fnames[f]) link_gears <- c(link_gears, gn)
   }
   # a retention fleet whose samples are all discards or whole catch still needs its own gear (its selectivity)
@@ -236,6 +252,22 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     ac <- agecurve(f)
     if (!is.null(ac) && min(ac[-1]) < 0.99) note("fleet ", g, ": age-based selectivity in SS3 not represented")
   }
+  # gears with length data and no SS3 selectivity parameters whose curve equals another gear's in every year (SS3
+  # mirror, size pattern 5 / 15): the gear takes the source gear's selectivity (settings$sel_mirror), its own form fixed
+  cfy <- function(ff) { d <- ss_all[ss_all$Factor == "Lsel" & ss_all$Fleet == ff & ss_all$Yr <= rep$endyr, ]
+    if (!nrow(d)) NULL else as.matrix(d[order(d$Sex, d$Yr), lcols]) }
+  sel_mir <- list()
+  for (g in names(sel_src)[sel_src == "matched curve"]) {
+    a <- cfy(match(g, fnames)); if (is.null(a)) next
+    for (h in setdiff(names(sel_src)[sel_src != "matched curve"], g)) {
+      b <- cfy(match(h, fnames))
+      if (!is.null(b) && identical(dim(a), dim(b)) && max(abs(a - b)) < 1e-4) { sel_mir[[g]] <- h; break }
+    }
+    if (!is.null(sel_mir[[g]])) {
+      h <- sel_mir[[g]]; sel_fun[g] <- sel_fun[[h]]; sel_ss3[[g]] <- sel_ss3[[h]]; sel_fix[[g]] <- sel_ss3[[h]]; sel_src[g] <- paste("mirror of", h)
+      note("fleet ", g, ": selectivity mirrors ", h, " (SS3 mirror): the source's curve")
+    }
+  }
   # linked sample gears (discards, whole catch of retention fleets): predicted through their fleet; their own
   # selectivity parameters are not used (mapped off in fit_flacc), the form is the fleet's
   comp_fleet <- list(); comp_part <- list()
@@ -246,6 +278,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   for (g in rfl) if (g %in% gears) comp_part[[g]] <- "retained"
   # catch fleets without length data whose selectivity mirrors a gear's (SS3 size pattern 5; same curve for both
   # sexes): their catch is added to that gear's fleet (the same dynamics as two fleets with one selectivity)
+  f_merged <- list()
   for (f in fish) {
     nm <- fnames[f]; if (nm %in% gears) next
     cf <- function(ff, sx) { d <- ss_all[ss_all$Factor == "Lsel" & ss_all$Fleet == ff & ss_all$Sex == sx & ss_all$Yr <= rep$endyr, ]
@@ -256,10 +289,11 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       if (ok) { mir <- g; break } }
     if (is.na(mir)) next
     catch[[mir]] <- catch[[mir]] + catch[[nm]]; catch <- catch[setdiff(names(catch), nm)]; fish <- setdiff(fish, f)
+    f_merged[[nm]] <- c(from = f, to = match(mir, fnames))
     note("fleet ", nm, ": no length data, selectivity mirrors ", mir, " (SS3 pattern 5): catch added to ", mir)
   }
   # indices
-  cp <- rep$cpue; indices <- list(); index.sel <- c(); index.units <- c(); index.time <- c()
+  cp <- rep$cpue; indices <- list(); index.sel <- c(); index.units <- c(); index.time <- c(); xsd <- list()
   if (!is.null(cp) && nrow(cp)) {
     cp <- cp[cp$Yr %in% years & cp$Use > 0, ]
     su <- rep$survey_units; se_type <- rep$survey_error
@@ -267,7 +301,17 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       nm <- fnames[f]; d <- stats::aggregate(cbind(Obs, SE, Month) ~ Yr, cp[cp$Fleet == f, ], mean)
       if (su[f] == 2) { note("index ", nm, " in F units ignored"); next }
       if (se_type[f] != 0) note("index ", nm, ": error type ", se_type[f], " read as lognormal")
+      # SS3 extra SD (Q_extraSD) estimated: input SE here, the extra SD estimated in FLacc (SS3's additive form)
+      ixs <- which(p$Label == paste0("Q_extraSD_", nm, "(", f, ")"))
+      xsd_est <- length(ixs) == 1 && isTRUE(p$Phase[ixs] > 0)
+      if (xsd_est) {
+        # input SE: SS3's SE_input, or (older reports) the final SE less the extra SD (SS3 adds it to the SE)
+        if ("SE_input" %in% names(cp)) { d2 <- stats::aggregate(SE_input ~ Yr, cp[cp$Fleet == f, ], mean); d$SE <- d2$SE_input[match(d$Yr, d2$Yr)] }
+        else d$SE <- pmax(d$SE - p$Value[ixs], 1e-4)
+        xsd[[nm]] <- c(value = p$Value[ixs], lo = p$Min[ixs], hi = p$Max[ixs])
+      }
       indices[[nm]] <- data.frame(year = d$Yr, value = d$Obs, se = d$SE)
+      if (length(unique(d$Month)) > 1) indices[[nm]]$tau <- (d$Month - 1) / 12    # survey month by year
       index.units[nm] <- if (su[f] == 0) "numbers" else "biomass"
       index.time[nm] <- (stats::median(d$Month) - 1) / 12
       ac <- agecurve(f)
@@ -303,6 +347,21 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     rel <- max(abs(vbL / e$Len_Mid - 1)[e$int_Age >= 1], na.rm = TRUE)
     if (!isTRUE(gm == 1) || !is.finite(rel) || rel > 0.01) {
       at_age[[sx]]$laa <- list(beg = e$Len_Beg, mid = e$Len_Mid, sd_beg = e$SD_Beg, sd_mid = e$SD_Mid)
+      # SS3 growth option 1 with its parameters: exact lengths and SDs at any time of the year (survey months), where
+      # they reproduce SS3's lengths at the start and middle of the year
+      cvt <- rep$growthCVtype %||% ""
+      if (isTRUE(gm == 1) && all(is.finite(c(g$L_a_A1, g$A1, g$K, g$Linf, g$CVmin, g$CVmax))) && cvt %in% c("CV=f(LAA)", "CV=f(A)")) {
+        L2 <- if (is.finite(g$L_a_A2 %||% NA)) g$L_a_A2 else g$Linf; A2 <- min(g$A2 %||% tmax, tmax)
+        g3 <- list(Lmin = rep$lbinspop[1], L1 = g$L_a_A1, A1 = g$A1, Linf = g$Linf, K = g$K, CVmin = g$CVmin, CVmax = g$CVmax,
+                   L2 = L2, A2 = A2, cvtype = if (cvt == "CV=f(A)") "age" else "length")
+        a3 <- e$int_Age; ok3 <- a3 < max(a3) & a3 >= 0
+        f3 <- function(x) ifelse(x >= g3$A1, g3$Linf + (g3$L1 - g3$Linf) * exp(-g3$K * (x - g3$A1)), g3$Lmin + (g3$L1 - g3$Lmin) * x / g3$A1)
+        err <- max(abs(c(f3(a3) / e$Len_Beg, f3(a3 + 0.5) / e$Len_Mid)[c(ok3, ok3)] - 1), na.rm = TRUE)
+        if (is.finite(err) && err < 1e-3) {
+          at_age[[sx]]$laa$ss3 <- g3
+          note("growth of sex ", sx, ": SS3 growth (L1 at A1, K, Linf; ", cvt, ") at the exact sampling times (plus group: SS3's values interpolated)")
+        }
+      }
       note("growth of sex ", sx, ": SS3's mean length and SD at age (start and middle of the year) used for the length keys",
            " (SS3 growth option ", gm, "; von Bertalanffy differs by up to ", round(100 * rel), "%)")
     }
@@ -328,12 +387,15 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   aa <- if (nsex == 2) at_age else at_age[[1]]
   ffem <- pv("FracFemale_GP_1", 0.5)
   # ages
-  AE <- NULL; alk <- NULL; caa <- NULL
+  AE <- NULL; alk <- NULL; caa <- NULL; st_alk_joint <- FALSE
   agebin <- rep$agebins
   cb <- rep$condbase; ab <- rep$agedbase
   aca <- list(add = numeric(0))
   if (!is.null(ab) && nrow(ab)) { ab <- ab[!is.na(ab$Yr), ]
-    aca <- ss3_addtocomp(ab, intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(ab))); ab <- aca$d }
+    aca <- ss3_addtocomp(ab, intersect(c("Fleet", "Yr", "Seas", "Month", "Part", "Sexes", "Ageerr", "Lbin_lo"), names(ab)),
+                         ss3_info_add(rep$age_data_info %||% rep$Age_comp_error_controls, rep$FleetNames)); ab <- aca$d }
+  if (!length(aca$add)) { ka <- ss3_info_add(rep$age_data_info %||% rep$Age_comp_error_controls, rep$FleetNames)   # age-at-length only
+    if (!is.null(ka)) aca$add <- ka }
   have_cb <- !is.null(cb) && any(!is.na(cb$Yr)); have_ab <- !is.null(ab) && any(!is.na(ab$Yr))
   if (have_cb || have_ab) {
     am <- rep$age_error_mean; asd <- rep$age_error_sd
@@ -363,6 +425,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       alk$ae[is.na(alk$ae)] <- ""
       alk <- stats::aggregate(n ~ gear + year + sex + age + len + ae, alk, sum); alk <- alk[alk$n > 0, ]
       alk$ae[alk$ae == ""] <- NA
+      if ("Sexes" %in% names(d) && any(d$Sexes == 3)) {
+        st_alk_joint <- TRUE; note("conditional age-at-length of both sexes fitted jointly (age and sex at length, SS3 Sexes 3)") }
     }
     if (have_ab) {
       d <- ab[!is.na(ab$Yr) & ab$Yr %in% years & ab$Part != 1, ]
@@ -382,7 +446,8 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   wtatage <- NULL
   ewaa <- isTRUE(rep$wtatage_switch) || isTRUE((rep$Empirical_wt_at_age %||% 0) > 0)
   if (ewaa && is.data.frame(rep$wtatage) && nrow(rep$wtatage)) {
-    w <- rep$wtatage; w <- w[w$year > 0 & w$seas == 1 & w$sex == 1, ]
+    w <- rep$wtatage; names(w) <- tolower(names(w)); if (!"year" %in% names(w) && "yr" %in% names(w)) w$year <- w$yr   # r4ss versions differ
+    w <- w[abs(w$year) %in% years & w$seas == 1 & w$sex == 1, ]; w$year <- abs(w$year)   # SS3 3.30: negative years fill forward
     acw <- as.character(0:tmax)
     wm <- function(fl) { d <- w[w$fleet == fl, ]; if (!nrow(d)) return(NULL); m <- as.matrix(d[, acw]); rownames(m) <- d$year; m }
     wtatage <- list(stock = wm(0), spawn = wm(-2), catch = stats::setNames(lapply(fish, wm), fnames[fish]))
@@ -425,10 +490,65 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     }
     stats::median(d$se, na.rm = TRUE) }, 0.1)
   names(csd) <- fnames[fish]; csd[!is.finite(csd)] <- 0.05
+  # SS3's catch SE by year where it changes over years (e.g. 0.2 in early, 0.1 in recent years): a years x fleets matrix
+  cse <- vapply(fish, function(f) {
+    d <- rep$catch[rep$catch$Fleet == f, ]; v <- tapply(d$se, d$Yr, stats::median)
+    out <- unname(v[as.character(years)]); out[!is.finite(out)] <- csd[[fnames[f]]]; out }, numeric(length(years)))
+  cse <- matrix(cse, length(years), dimnames = list(years, fnames[fish]))
+  byc <- vapply(fish, function(f) isTRUE(any(rep$catch$Like[rep$catch$Fleet == f] == "BYCATCH", na.rm = TRUE)), TRUE)
+  if (any(byc)) cse[, byc] <- matrix(csd[byc], length(years), sum(byc), byrow = TRUE)
+  if (any(apply(cse, 2, function(v) diff(range(v)) > 1e-8))) {
+    note("catch SE by year from SS3 (", paste0(colnames(cse), " ", apply(cse, 2, function(v) paste(sort(unique(round(v, 3))), collapse = "/")), collapse = ", "), ")")
+    csd <- cse
+  }
   # recruitment settings
-  st <- list(sigR = sigR, catch.sd = if (length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
+  st <- list(sigR = sigR, catch.sd = if (!is.matrix(csd) && length(unique(csd)) == 1) unname(csd[1]) else csd, obs_model = "mn", ngtg = 1,
              sdi.est = FALSE, catch_wt = "selected")
+  if (length(xsd)) {          # SS3's extra SD of these indices estimated (one variance group each), additive as in SS3
+    inames <- names(indices); sv <- match(inames, names(xsd)); sv[is.na(sv)] <- 0
+    grp <- cumsum(sv > 0) * (sv > 0); grp[grp == 0] <- max(grp) + seq_len(sum(grp == 0))
+    st$sets.var <- stats::setNames(as.integer(grp), inames); st$sdi.est <- seq_len(max(grp)) <= length(xsd)
+    st$sdi.start <- c(vapply(xsd, function(v) max(v[["value"]], 1e-3), 0), rep(0.1, max(grp) - length(xsd)))
+    st$obs.error <- "ss3"; st$sdi.prior <- NULL; st$sdi.bound <- max(vapply(xsd, function(v) v[["hi"]], 0))
+    note("SS3 extra SD of ", paste(names(xsd), collapse = ", "), " estimated (input SE; total SD = SE + extra SD, as SS3; start ",
+         paste(round(vapply(xsd, function(v) v[["value"]], 0), 3), collapse = ", "), ")")
+  }
+  # SS3 tail compression (mintailcomp): the used bins of each length sample (lendbase lists them after compression);
+  # the bins outside are pooled into the first and last used bin, for observed and expected
+  if (nrow(lb)) {
+    ctl <- lapply(split(lb, lb$gear), function(d) {
+      z <- do.call(rbind, lapply(split(d, d$Yr), function(x) data.frame(year = x$Yr[1], lo = min(x$Bin), hi = max(x$Bin))))
+      z[z$lo > min(lbin) | z$hi < max(lbin), , drop = FALSE] })
+    ctl <- ctl[vapply(ctl, nrow, 1L) > 0]
+    if (length(ctl)) {
+      st$comp_tail <- ctl
+      note("SS3 tail compression of length samples (", sum(vapply(ctl, nrow, 1L)), " samples): outer bins pooled into the first and last used bin")
+    }
+  }
   note("catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3")
+  # fishery length samples from the catch of their season at the season's mid-time key, as SS3 (not the numbers spread
+  # through the year: for fast-growing young fish, such as discards, the expected lengths differ by about 1 cm)
+  st$comp_catch <- TRUE
+  if (length(sel_mir)) st$sel_mirror <- sel_mir
+  if (isTRUE(st_alk_joint)) st$alk_sex_joint <- TRUE
+  if (!is.null(comp_bins)) st$comp_bins <- comp_bins
+  if (!is.null(sel_minL) && min(lpop) < min(rep$lbins)) st$sel_minL <- sel_minL
+  # SS3 F method: 2 = F as parameters, 3 = hybrid, 4 = parameters for the fleets with F_fleet_<f>_YR_ parameters
+  fmeth <- suppressWarnings(as.integer(rep$F_method))
+  if (length(fmeth) == 1 && !is.na(fmeth)) {
+    pff <- unique(as.integer(sub("^F_fleet_([0-9]+)_YR_.*", "\\1", grep("^F_fleet_[0-9]+_YR_", p$Label, value = TRUE))))
+    pfl <- if (fmeth == 2) fnames[fish] else if (fmeth == 4) fnames[intersect(pff, fish)] else character(0)
+    st$F_method <- if (fmeth == 3 || !length(pfl)) "hybrid" else "auto"
+    if (length(pfl)) st$F_param_fleets <- pfl
+    st$catch_lik <- "ss3"       # SS3's robust lognormal for fleets with F as parameters (hybrid fleets take the catch)
+    note("SS3 F method ", fmeth, ": F as parameters for ", if (length(pfl)) paste(pfl, collapse = ", ") else "no fleet",
+         ", hybrid for the others; SS3's catch likelihood 0.5 ((log(1.1 C) - log(Cpred + 0.1 C)) / se)^2")
+  }
+  st$znodes <- "ss3"          # SS3: fishing selectivity at age from the mid-season length key
+  if (is.numeric(rep$N_sub_seasons) && length(rep$N_sub_seasons) == 1 && rep$N_sub_seasons >= 2) {
+    st$alk_subseasons <- as.integer(rep$N_sub_seasons)
+    note("length keys of samples at the start of the SS3 sub-season that holds the sampling time (N_sub_seasons ", st$alk_subseasons, ")")
+  }
   if (length(sel_tv)) st$sel_tv <- sel_tv
   if (length(ret_ss3)) {
     rr <- ret_ss3[names(ret_ss3) %in% names(catch)]
@@ -453,6 +573,13 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   }
   if (isTRUE(rep$SRRtype == 7)) {       # survival-based stock-recruitment (sharks)
     st$sr <- "survival"; st$sr.zfrac <- p$Value[p$Label == "SR_surv_zfrac"]; st$sr.beta <- p$Value[p$Label == "SR_surv_Beta"]
+    # SS3 applies the deviations inside the survival function too (expected recruitment with the deviation and bias
+    # correction); the years whose deviation SS3 also applies outside (dev reported in rep$recruit)
+    rti <- rep$recruit
+    if (is.data.frame(rti) && all(c("dev", "Yr") %in% names(rti))) {
+      st$sr_ss3_dev <- as.integer(rti$Yr[is.finite(rti$dev) & abs(rti$dev) > 1e-10 & rti$Yr %in% years])
+      if (!length(st$sr_ss3_dev)) st$sr_ss3_dev <- integer(0)
+    }
     note("survival-based stock-recruitment (SS3 SRR type 7): zfrac ", round(st$sr.zfrac, 3), ", beta ", round(st$sr.beta, 2), " (fixed)")
   }
   # SS3 addtocomp by gear (length and age compositions)
@@ -474,7 +601,13 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   rd <- rep$recruitment_dist$recruit_dist
   if (is.data.frame(rd) && "Settle_Month" %in% names(rd) && nrow(rd)) {
     sm <- suppressWarnings(as.numeric(as.character(rd$Settle_Month)))
-    w <- rowSums(rd[, grep("^recr_dist", names(rd)), drop = FALSE], na.rm = TRUE)
+    w <- rowSums(rd[, grep("^recr_dist|^Frac", names(rd)), drop = FALSE], na.rm = TRUE)
+    if (sum(w > 0) > 1) {
+      warning("SS3 has ", sum(w > 0), " settlement events (months ", paste(sm[w > 0], collapse = ", "), "; fractions ",
+              paste(round(w[w > 0] / sum(w), 3), collapse = ", "), "): FLacc does not yet have settlement morphs, so all recruits settle in month ",
+              sm[which.max(w)], " and the fit will not reproduce SS3", call. = FALSE)
+      note("SS3 settlement events: ", sum(w > 0), " (months ", paste(sm[w > 0], collapse = ", "), "); only the largest is used (no settlement morphs yet)")
+    }
     sm <- sm[if (any(w > 0)) which.max(w) else 1]
     if (is.finite(sm) && sm > 1) { st$settle <- (sm - 1) / 12; note("settlement in month ", sm, ": settle = ", round(st$settle, 3), " (age-0 M and F scaled by 1 - settle)") }
   }
@@ -520,6 +653,18 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
       st$dm_lntheta <- stats::setNames(dmt$lntheta, dmt$gear)
       pr_dm <- rep$parameters[dmt$par, ]; st$dm_bounds <- c(min(pr_dm$Min), max(pr_dm$Max))
       st$dm_fixed <- dmt$gear[dmt$fixed]
+      # SS3: one theta per fleet, shared by its retained, discard and whole-catch samples
+      lk <- intersect(link_gears, gears_all <- names(lfd))
+      sh <- stats::setNames(sub("_(disc|whole)$", "", lk), lk); sh <- sh[sh %in% dmt$gear]
+      if (length(sh)) { st$dm_share <- sh; note("DM theta shared by fleet: ", paste0(names(sh), " = ", sh, collapse = ", ")) }
+      # SS3's prior on ln(theta) (normal, Pr_type 6): one prior for all where they agree
+      ptp <- as.character(pr_dm$Pr_type); pm <- suppressWarnings(as.numeric(pr_dm$Prior)); psd <- suppressWarnings(as.numeric(pr_dm$Pr_SD))
+      okp <- grepl("Normal", ptp, ignore.case = TRUE) & is.finite(pm) & is.finite(psd) & psd > 0 & !dmt$fixed
+      if (any(okp)) {
+        st$dm_prior <- c(stats::median(pm[okp]), stats::median(psd[okp]))
+        if (length(unique(round(pm[okp], 6))) > 1 || length(unique(round(psd[okp], 6))) > 1) note("SS3 DM priors differ by fleet: the median used")
+        note("SS3 prior on ln(DM theta): normal(", signif(st$dm_prior[1], 3), ", ", signif(st$dm_prior[2], 3), ")")
+      }
       note("Dirichlet-multinomial as in SS3 (", st$dm_theta, "): ln(theta) ",
            paste0(dmt$gear, " ", round(dmt$lntheta, 2), ifelse(dmt$fixed, " (fixed)", ""), collapse = ", "))
     } else note("comp_error = 'dm': no DM parameters in SS3; ln(theta) estimated for every gear with compositions")
@@ -547,13 +692,28 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     st$rec_years <- ry
   }
   if (abs(rho <- pv("SR_autocorr", 0)) > 0) { st$rho_R <- rho; note("SS3 recruitment autocorrelation: rho_R = ", rho) }
+  # natural mortality estimated in SS3 (one active NatM parameter, M constant at age): estimated in FLacc as a multiplier,
+  # with SS3's prior (Log_Norm: on log M; Normal: on M) and bounds
+  im <- which(grepl("^NatM", p$Label) & is.finite(p$Phase) & p$Phase > 0)
+  nM <- sum(grepl("^NatM", p$Label))
+  if (length(im) == 1 && nM > 1) {     # e.g. one breakpoint of age-specific M, or one sex: not a multiplier of all M
+    note("SS3 estimates ", p$Label[im], " (one of ", nM, " M parameters): M fixed at SS3's estimates"); im <- integer(0)
+  }
+  if (length(im) == 1) {
+    pm <- p[im, ]; ptp <- as.character(pm$Pr_type %||% "")
+    st$est_M <- TRUE; st$M.bounds <- c(pm$Min, pm$Max)
+    if (grepl("Log_Norm", ptp, ignore.case = TRUE)) st$M.prior <- list(type = "lognormal", mean = as.numeric(pm$Prior), sd = as.numeric(pm$Pr_SD))
+    else if (grepl("^Normal", ptp, ignore.case = TRUE)) st$M.prior <- list(type = "normal", mean = as.numeric(pm$Prior), sd = as.numeric(pm$Pr_SD))
+    note("natural mortality estimated as in SS3 (", round(pm$Value, 4), "; bounds ", pm$Min, "-", pm$Max,
+         if (!is.null(st$M.prior)) paste0("; ", st$M.prior$type, " prior ", signif(st$M.prior$mean, 4), ", SD ", st$M.prior$sd), ")")
+  } else if (length(im) > 1) note("SS3 estimates ", length(im), " M parameters: M fixed at SS3's estimates")
   # steepness estimated in SS3: estimated in FLacc within SS3's bounds (with SS3's prior if it has one)
   ih <- match("SR_BH_steep", p$Label)
   if (!is.na(ih) && !is.na(p$Phase[ih]) && p$Phase[ih] > 0) {
     st$est_h <- TRUE; st$h.bounds <- c(max(p$Min[ih], 0.2), min(p$Max[ih], 1))
     pt <- p$Pr_type[ih] %||% NA; psd <- p$Pr_SD[ih] %||% NA
     if (!is.na(pt) && !grepl("No_prior|^0$", pt) && is.finite(psd) && psd > 0 && psd < 1) {
-      if (grepl("Full_Beta|^2$", pt)) { st$h.prior <- c(p$Prior[ih], psd); st$h.prior_type <- "beta" }   # SS3 full beta: mean, SD
+      if (grepl("Full_Beta|^2$", pt)) { st$h.prior <- c(p$Prior[ih], psd); st$h.prior_type <- "beta"; st$h.prior_bounds <- c(p$Min[ih], p$Max[ih]) }   # SS3 full beta: mean, SD
       else st$h.prior <- c(p$Prior[ih], psd / p$Prior[ih])
     }
     note("steepness estimated as in SS3 (", round(h, 3), "; bounds ", paste(st$h.bounds, collapse = "-"),
@@ -568,7 +728,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   }
   ne <- length(grep("^Early_InitAge_", p$Label))
   if (ne) {
-    st$early_devs <- min(ne, tmax)          # ages 1..tmax (the plus group has its own deviation in SS3)
+    st$early_devs <- min(ne, tmax)          # ages 1..tmax (SS3 Early_InitAge_<accuage> is the plus group)
     rti <- rep$recruit
     if (is.data.frame(rti) && "biasadjuster" %in% names(rti)) {      # SS3's bias adjustment of the initial-age devs
       ba_i <- rti$biasadjuster[match(years[1] - seq_len(st$early_devs), rti$Yr)]
@@ -616,7 +776,7 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
   data <- flacc_data(catch = catch, lfd = FLCore::FLQuants(lfd), indices = if (length(indices)) indices else NULL,
                      lhpar = lhpar, at_age = aa, sel_fun = sel_fun[names(lfd)], surveys = setdiff(names(lfd), fnames[fish]), timing = timing,
                      index.sel = index.sel, index.units = index.units, index.time = index.time,
-                     years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa,
+                     years = years, alk = alk, ageing_error = AE, sex_ratio = ffem, caa = caa, ess = Inf,   # SS3's N, no cap
                      age_bins = if (!is.null(alk) || !is.null(caa)) agebin else NULL, wtatage = wtatage)
   if (!is.null(Ceq) && any(Ceq > 0)) data$C_eq <- Ceq
   # SS3's discard amounts (biomass) of the retention fleets, fitted with SS3's normal likelihood (SD = Std_use)
@@ -639,6 +799,26 @@ ss3rep_to_flacc <- function(rep, nseason = FALSE, sel = c("ss3", "fixed", "estim
     v[ia[ok]] <- p$Value[ril][ok]; start_ss3$rdev_init <- v }
   if (isTRUE(st$est_h) && "SR_BH_steep" %in% p$Label) start_ss3$logit_h <- h_to_logit(pv("SR_BH_steep"), st$h.bounds)
   if (!is.finite(start_ss3$log_R0)) start_ss3$log_R0 <- NULL
+  # SS3's F by year and fleet, and catchability, as start values (FLacc then starts in SS3's basin; a fit from the
+  # default start can end in another local optimum, e.g. a survey selectivity at its bound)
+  tsF <- rep$timeseries; tsF <- tsF[tsF$Era == "TIME" & tsF$Yr %in% years, ]
+  fcol <- paste0("F:_", fish)
+  if (all(fcol %in% names(tsF)) && nrow(tsF)) {
+    Fy <- if (nse > 1) {          # by year and season (rows (y - 1) * nse + q), SS3's F of the season
+      function(cn) { v <- rep(0, length(years) * nse); k <- (match(tsF$Yr, years) - 1) * nse + tsF$Seas
+        ok <- !is.na(k) & tsF$Seas <= nse; v[k[ok]] <- tsF[[cn]][ok] * as.numeric(Sys.getenv("FLACC_SS3_FSCALE", "1")); v }
+    } else function(cn) stats::aggregate(tsF[[cn]], list(tsF$Yr), sum)$x[match(years, sort(unique(tsF$Yr)))]
+    # fleets merged into their mirror (same selectivity): their F adds to the mirror's
+    Fm <- sapply(fish, function(f) { v <- Fy(paste0("F:_", f))
+      for (mg in f_merged) if (mg[["to"]] == f && paste0("F:_", mg[["from"]]) %in% names(tsF)) v <- v + Fy(paste0("F:_", mg[["from"]]))
+      v })
+    Fm <- matrix(Fm, length(years) * nse); Fm[!is.finite(Fm)] <- 0
+    start_ss3$log_F <- log(pmax(Fm, 1e-8))
+  }
+  if (length(data$indices)) {
+    lq <- vapply(names(data$indices), function(nm) { k <- grep(paste0("^LnQ_base_", nm, "\\("), p$Label); if (length(k)) p$Value[k[1]] else NA_real_ }, 1)
+    if (all(is.finite(lq))) start_ss3$log_q <- unname(lq)
+  }
   if (verbose && length(notes)) { cat("ss3rep_to_flacc notes:\n"); for (n in unique(notes)) cat(" -", n, "\n") }
   sfx <- switch(sel, ss3 = sel_fix[lengths(sel_fix) > 0], fixed = sel_ss3, estimated = NULL)
   if (!length(sfx)) sfx <- NULL
@@ -809,8 +989,29 @@ ss3_wtatage_from_report <- function(rep, years, tmax, fish, fnames) {
 # SS3 addtocomp: SS3 reports the observed proportions with the constant c added (empty bins show c / (1 + nb c)).
 # Per fleet: c from the empty bins (the smallest value, repeated, of an observation), and the observed proportions
 # without it. d: lendbase or agedbase rows; key: columns of one observation.
-ss3_addtocomp <- function(d, key) {
+# SS3 addtocomp by fleet number from the report's len_data_info / age_data_info table (NULL if not reported)
+ss3_info_add <- function(info, fleetnames) {
+  if (!is.data.frame(info) || !"addtocomp" %in% names(info)) return(NULL)
+  if ("Fleet" %in% names(info)) {                      # r4ss *_comp_error_controls tables (fleet numbers)
+    info <- info[!duplicated(info$Fleet), , drop = FALSE]
+    return(stats::setNames(as.numeric(info$addtocomp), as.integer(info$Fleet)))
+  }
+  f <- match(rownames(info), fleetnames); if (anyNA(f)) f <- suppressWarnings(as.integer(rownames(info)))
+  if (anyNA(f)) return(NULL)
+  stats::setNames(as.numeric(info$addtocomp), f)
+}
+
+# SS3 adds addtocomp to the observed proportions (and renormalizes): take it back out. Uses the value SS3 reports by
+# fleet (`known`), else infers it from repeated minimum observed proportions.
+ss3_addtocomp <- function(d, key, known = NULL) {
   if (is.null(d) || !nrow(d)) return(list(d = d, add = numeric(0)))
+  if (!is.null(known)) {
+    known <- known[names(known) %in% as.character(unique(d$Fleet))]
+    k <- do.call(paste, c(d[key], sep = "_")); nbk <- tapply(d$Obs, k, length)
+    cc <- known[as.character(d$Fleet)]; cc[!is.finite(cc)] <- 0; nb <- nbk[k]
+    d$Obs <- pmax(d$Obs * (1 + nb * cc) - cc, 0)
+    return(list(d = d, add = known))
+  }
   k <- do.call(paste, c(d[key], sep = "_"))
   cs <- tapply(seq_len(nrow(d)), k, function(i) {
     o <- d$Obs[i]; o <- o[is.finite(o)]; nb <- length(i)

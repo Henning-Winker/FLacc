@@ -110,6 +110,16 @@ pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, 
     lin <- function(b, m, n1) if (tau <= 0.5) b + (m - b) * tau / 0.5 else m + (n1 - m) * (tau - 0.5) / 0.5
     mu <- pmax(lin(laa$beg, laa$mid, pmin(nx(laa$beg), pmax(laa$mid, nx(laa$beg)))), 1e-3)
     sd <- pmax(lin(laa$sd_beg, laa$sd_mid, nx(laa$sd_beg)), 1e-4)
+    if (!is.null(laa$ss3)) {
+      # SS3 growth option 1 at the exact time (von Bertalanffy from L1 at A1, linear from Lmin at age 0 below A1) and
+      # its CV (CV=f(LAA): linear in mean length between L1 and L2; CV=f(A): linear in age between A1 and A2); the plus
+      # group keeps SS3's interpolated values (its mean length is a mixture over older ages)
+      g3 <- laa$ss3; x <- ages + tau; pg <- length(ages)
+      m3 <- ifelse(x >= g3$A1, g3$Linf + (g3$L1 - g3$Linf) * exp(-g3$K * (x - g3$A1)), g3$Lmin + (g3$L1 - g3$Lmin) * x / g3$A1)
+      cv3 <- if (identical(g3$cvtype, "age")) g3$CVmin + (g3$CVmax - g3$CVmin) * pmin(pmax((x - g3$A1) / (g3$A2 - g3$A1), 0), 1)
+             else g3$CVmin + (g3$CVmax - g3$CVmin) * pmin(pmax((m3 - g3$L1) / (g3$L2 - g3$L1), 0), 1)
+      mu[-pg] <- pmax(m3[-pg], 1e-3); sd[-pg] <- pmax(cv3[-pg] * m3[-pg], 1e-4)
+    }
     P1 <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
     out[] <- do.call(rbind, rep(list(P1), gtg$n))          # identical groups (areas)
     return(out)
