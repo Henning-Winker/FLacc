@@ -8,7 +8,7 @@ test_that("timing nodes", {
 })
 
 test_that("growth groups keep the total CV of Linf", {
-  g <- flacc_gtg(13, 3, 0.1)
+  g <- flacc_gtg(13, 3, 0.1, grid = "equal")
   expect_equal(sum(g$w), 1)
   expect_equal(sqrt(sum(g$w * (g$cv_between * g$z)^2) + g$cv_res^2), 0.1, tolerance = 1e-10)
   expect_equal(flacc_gtg(1)$cv_res, 0.1)

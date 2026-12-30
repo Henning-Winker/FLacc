@@ -28,8 +28,8 @@ flacc_spec(dat, st)
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ngtg` | 13 | growth-type groups within each cohort (FLicc); 1 is usually enough with a catch series |
-| `gtg_grid` | `"equal"` | spacing of the groups: equally spaced over ±`maxsd`, or `"gh"` (Gauss-Hermite nodes and weights: exact moments of Linf; 5 groups usually suffice) |
+| `ngtg` | 5 | growth-type groups within each cohort (FLicc); 1 ignores length-based selection within a cohort (F biased low by 11-17% in the FLacc paper simulation) |
+| `gtg_grid` | `"gh"` | spacing of the groups: Gauss-Hermite nodes and weights (exact moments of Linf with few groups), or `"equal"` (equally spaced over ±`maxsd`) |
 | `CVL` | 0.1 | CV of length at age (from the life history's `cvl` if given) |
 | `nseason` | 1 | seasons within the year; `season_F` and `season_dur` set the catch split and lengths |
 | `areas` | `NULL` | spatial areas with recruitment shares (estimated, with optional deviations by year `areas$dev`); no movement between areas |

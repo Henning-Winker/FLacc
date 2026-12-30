@@ -5,9 +5,12 @@
 #' indices, so the three packages can be set up alike.
 #'
 #' **Growth groups and lengths (FLicc)**
-#' * `gtg_grid` (`"equal"`): spacing of the growth-type groups, `"equal"` (equally spaced over +-`maxsd`, normal
-#'   weights) or `"gh"` (Gauss-Hermite nodes and weights; the best approximation of a normal spread with few groups).
-#' * `ngtg` (13), `maxsd` (3), `CVL` (0.1): growth-type groups, their range in SDs of Linf and
+#' * `gtg_grid` (`"gh"`): spacing of the growth-type groups, `"gh"` (Gauss-Hermite nodes and weights; the best
+#'   approximation of a normal spread with few groups) or `"equal"` (equally spaced over +-`maxsd`, normal weights).
+#'   Five Gauss-Hermite groups are the default: in the FLacc paper simulation they removed the F bias of one group
+#'   (Rosa Lee's phenomenon; -11% to -17% in F) at 3-5 times its run time, and more equally spaced groups were slower
+#'   and no better (SS3's platoons and the SS-DL default of 5 likewise).
+#' * `ngtg` (5), `maxsd` (3), `CVL` (0.1): growth-type groups, their range in SDs of Linf and
 #'   the total CV of length at age. `cv_res`: within-group CV (default `CVL / sqrt(ngtg)`, as FLOSS;
 #'   FLicc's GTGs have none, which a model with explicit ages needs for smooth gradients).
 #'   `gtg_warm` (TRUE): with `ngtg` > 1 and no start values, start from a fit with one group (fitted first, without
@@ -371,7 +374,7 @@
 #' @return a list.
 #' @export
 flacc_settings <- function(...) {
-  d <- list(ngtg = 13, gtg_grid = "equal", gtg_warm = TRUE, runaway_retry = TRUE, restarts = 2, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
+  d <- list(ngtg = 5, gtg_grid = "gh", gtg_warm = TRUE, runaway_retry = TRUE, restarts = 2, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
             est_Mm = FALSE, Mm.sd = NULL, est_M = FALSE, M.prior = NULL, M.bounds = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,

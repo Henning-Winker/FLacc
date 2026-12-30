@@ -12,12 +12,12 @@
 #' @param maxsd range of the groups in SDs of Linf.
 #' @param cv total CV of length at age.
 #' @param cv_res within-group CV; default `cv / sqrt(n)` (`cv` when `n = 1`).
-#' @param grid `"equal"` (default): `n` equally spaced z over +-`maxsd` with normal weights, rescaled to unit
-#'   variance; `"gh"`: Gauss-Hermite nodes and weights of the standard normal (the optimal quadrature for few groups;
-#'   `maxsd` is not used).
+#' @param grid `"gh"` (default): Gauss-Hermite nodes and weights of the standard normal (the optimal quadrature for
+#'   few groups; `maxsd` is not used); `"equal"`: `n` equally spaced z over +-`maxsd` with normal weights, rescaled to
+#'   unit variance.
 #' @return list with `n`, `z`, `w`, `cv`, `cv_res`, `cv_between`.
 #' @export
-flacc_gtg <- function(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL, grid = c("equal", "gh")) {
+flacc_gtg <- function(n = 5, maxsd = 2, cv = 0.1, cv_res = NULL, grid = c("gh", "equal")) {
   grid <- match.arg(grid); n <- as.integer(n)
   if (n == 1L) return(list(n = 1L, z = 0, w = 1, cv = cv, cv_res = cv, cv_between = 0))
   cv_res <- cv_res %||% (cv / sqrt(n))
