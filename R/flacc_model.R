@@ -817,9 +817,9 @@ flacc_objective <- function(data, settings, s) {
       afrac <- shr(area_x); wbt <- s$area$wb0 * afrac[s$area$block]
       afrac_y <- matrix(0, s$ny, s$area$n) * afrac[1]
       for (y in seq_len(s$ny)) {
-        k <- if (is.null(s$area$dev)) NA else match(y, s$area$dev$yi)
+        ka <- if (is.null(s$area$dev)) NA else match(y, s$area$dev$yi)      # (not k: that is growth's k)
         dv <- 0 * area_x
-        if (!is.na(k)) { if (s$area$dev$type == "rw") for (kk in seq_len(k)) dv <- dv + area_dev[kk, ] else dv <- dv + area_dev[k, ] }
+        if (!is.na(ka)) { if (s$area$dev$type == "rw") for (kk in seq_len(ka)) dv <- dv + area_dev[kk, ] else dv <- dv + area_dev[ka, ] }
         afrac_y[y, ] <- shr(area_x + dv)
       }
       wby <- function(y) s$area$wb0 * afrac_y[y, s$area$block]
@@ -828,9 +828,9 @@ flacc_objective <- function(data, settings, s) {
       sfrac <- shr(set_x); wbt <- s$setl$wb0 * sfrac[s$setl$block]
       sfrac_y <- matrix(0, s$ny, s$setl$n) * sfrac[1]
       for (y in seq_len(s$ny)) {
-        k <- if (is.null(s$setl$dev)) NA else match(y, s$setl$dev$yi)
+        kd <- if (is.null(s$setl$dev)) NA else match(y, s$setl$dev$yi)
         dv <- 0 * set_x
-        if (!is.na(k)) { if (s$setl$dev$type == "rw") for (kk in seq_len(k)) dv <- dv + set_dev[kk, ] else dv <- dv + set_dev[k, ] }
+        if (!is.na(kd)) { if (s$setl$dev$type == "rw") for (kk in seq_len(kd)) dv <- dv + set_dev[kk, ] else dv <- dv + set_dev[kd, ] }
         sfrac_y[y, ] <- shr(set_x + dv)
       }
       wby <- function(y) s$setl$wb0 * sfrac_y[y, s$setl$block]
@@ -1144,7 +1144,7 @@ flacc_objective <- function(data, settings, s) {
     for (gk in unique(agrp)) {
       ks <- which(agrp == gk); E1 <- Ealk[[ks[1]]]
       cs <- matrix(1, 1, nrow(E1)) %*% E1; nlo <- s$alk[[ks[1]]]$nl_obs; nr <- nrow(E1)
-      for (k in ks[-1]) { cs <- cs + matrix(1, 1, nrow(Ealk[[k]])) %*% Ealk[[k]]; nlo <- nlo + s$alk[[k]]$nl_obs; nr <- nr + nrow(Ealk[[k]]) }
+      for (ka in ks[-1]) { cs <- cs + matrix(1, 1, nrow(Ealk[[ka]])) %*% Ealk[[ka]]; nlo <- nlo + s$alk[[ka]]$nl_obs; nr <- nr + nrow(Ealk[[ka]]) }
       wa <- settings$lambda.alk * s$va_alk[[s$alk[[ks[1]]]$gear]]
       ad <- addc("age", s$alk[[ks[1]]]$gear)
       if (ad > 0) {          # SS3 addtocomp on the proportions at each length (ages, and sexes of a joint sample)
