@@ -280,7 +280,10 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   ([flacc_timing()]); default `"continuous"` for fleets, `0` for surveys.
 #' @param index.sel named character: gear whose selectivity each index uses, or `"B"`, `"SSB"`,
 #'   `"R"` (recruits, age 0; a recruitment survey) (default: a gear of the same name, else the first
-#'   fleet).
+#'   fleet). Model quantities without
+#'   selectivity, as SS3's special surveys: `"SSB"` (30), `"R"` (33), `"dep"` (SSB/SSB0, 34), `"rdev"` (exp of the
+#'   recruitment deviation, 31) and `"SSBrdev"` (SSB x exp(deviation), 32); q is fixed at 1 for the last three
+#'   (`settings$q_est = TRUE` estimates it).
 #' @param index.units named character: `"biomass"` (default) or `"numbers"`.
 #' @param index.time named numeric: within-year timing of each index (JABBA3 `index.time`;
 #'   default 0.5).
@@ -404,10 +407,12 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
       I[k[ok]] <- v[ok]; SE[k[ok]] <- se[ok]
       tau_y <- NULL                       # timing by year (column tau of a data.frame index)
       if (is.data.frame(x) && "tau" %in% names(x)) { tau_y <- rep(NA_real_, ny); tau_y[k[ok]] <- x$tau[ok] }
-      sel <- index.sel[[nm]] %||% (if (nm %in% gears) nm else fleets[1])
-      if (!sel %in% c(gears, "B", "SSB", "R")) stop("index.sel of ", nm, " must be a gear with lengths, 'B', 'SSB' or 'R'")
-      list(name = nm, obs = I, se = SE, sel = sel, units = index.units[[nm]] %||% "biomass",
-           tau = index.time[[nm]] %||% 0.5, tau_y = tau_y)
+      pick <- function(v) if (!is.null(v) && nm %in% names(v)) v[[nm]] else NULL
+      sel <- pick(index.sel) %||% (if (nm %in% gears) nm else fleets[1])
+      if (!sel %in% c(gears, "B", "SSB", "R", "dep", "rdev", "SSBrdev"))
+        stop("index.sel of ", nm, " must be a gear with lengths, 'B', 'SSB', 'R', 'dep', 'rdev' or 'SSBrdev'")
+      list(name = nm, obs = I, se = SE, sel = sel, units = pick(index.units) %||% "biomass",
+           tau = pick(index.time) %||% 0.5, tau_y = tau_y)
     })
     names(il) <- names(indices)
   }

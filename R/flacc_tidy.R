@@ -52,7 +52,7 @@ print.flacc_prior <- function(x, ...) {
 
 # names of the packed selectivity parameters of a form, in packed order (logistic: SL95 is packed as SL95 - SL50)
 sel_par_labels <- function(sel_fun, n = NULL) {
-  if (sel_fun == "ss3_rw_age") return(paste0("P", seq_len(n)))
+  if (sel_per_age(sel_fun)) return(paste0("P", seq_len(n)))
   tb <- sel_functions(); p <- tb$pars[match(sel_fun, tb$sel_fun)]
   if (is.na(p)) stop("unknown sel_fun ", sel_fun)
   trimws(strsplit(p, ",")[[1]])

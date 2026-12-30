@@ -44,7 +44,7 @@ eq_pr_cache <- function(fit, nyears = 3) {
 eq_state_fleets <- function(fit, Fv, cache, R0, S0, h, bp) {
   st <- fit$settings; sr <- st$sr %||% "bevholt"
   e <- eq_pr_fleets(fit, Fv, cache)
-  R <- eq_recruit(e$SBPR, sr, R0, S0, h, bp, st$hs.gamma %||% 0.1, st$sr.zfrac, st$sr.beta)
+  R <- eq_recruit(e$SBPR, sr, R0, S0, h, bp, st$hs.gamma %||% 0.1, st$sr.zfrac, st$sr.beta, list(c = st$sr.c, gamma = st$sr.gamma))
   list(R = R, Y_f = R * e$YPR_f, Y = R * e$YPR, SSB = R * e$SBPR, SSB_area = if (is.null(e$SBPR_area)) NULL else R * e$SBPR_area)
 }
 

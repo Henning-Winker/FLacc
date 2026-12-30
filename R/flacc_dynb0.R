@@ -44,7 +44,7 @@ flacc_dynB0 <- function(fit, rec = c("stars", "trailing", "native"), rec_window 
   sr <- if (identical(st$sr, "survival")) function(S) sr_survival(S, R0, S0, st$sr.zfrac, st$sr.beta) else if (identical(st$sr, "hockey")) {
     Sb <- bp * S0; gm2 <- ((st$hs.gamma %||% 0.1) * Sb)^2 / 4; g <- function(x) x + sqrt(Sb^2 + gm2) - sqrt((x - Sb)^2 + gm2)
     function(S) R0 * g(S) / g(S0)
-  } else function(S) 4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1))
+  } else function(S) sr_curve(S, R0, S0, st$sr, h, list(c = st$sr.c, gamma = st$sr.gamma))
   q <- c(1, r$R[-1] / sr(r$SSB[-1]))
   # regulated recruitment productivity
   lq <- log(q); bc <- function(x) if (length(x) > 1) exp(mean(x) + 0.5 * stats::var(x)) else exp(x)
