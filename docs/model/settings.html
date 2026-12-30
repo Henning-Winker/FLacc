@@ -301,13 +301,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><code>ngtg</code></td>
-<td>13</td>
-<td>growth-type groups within each cohort (FLicc); 1 is usually enough with a catch series</td>
+<td>5</td>
+<td>growth-type groups within each cohort (FLicc); 1 ignores length-based selection within a cohort (F biased low by 11-17% in the FLacc paper simulation)</td>
 </tr>
 <tr class="even">
 <td><code>gtg_grid</code></td>
-<td><code>"equal"</code></td>
-<td>spacing of the groups: equally spaced over ±<code>maxsd</code>, or <code>"gh"</code> (Gauss-Hermite nodes and weights: exact moments of Linf; 5 groups usually suffice)</td>
+<td><code>"gh"</code></td>
+<td>spacing of the groups: Gauss-Hermite nodes and weights (exact moments of Linf with few groups), or <code>"equal"</code> (equally spaced over ±<code>maxsd</code>)</td>
 </tr>
 <tr class="odd">
 <td><code>CVL</code></td>
@@ -1264,8 +1264,8 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>| Setting | Default | Meaning |</span>
 <span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
-<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ngtg`</span> | 13 | growth-type groups within each cohort (FLicc); 1 is usually enough with a catch series |</span>
-<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>| <span class="in">`gtg_grid`</span> | <span class="in">`"equal"`</span> | spacing of the groups: equally spaced over ±<span class="in">`maxsd`</span>, or <span class="in">`"gh"`</span> (Gauss-Hermite nodes and weights: exact moments of Linf; 5 groups usually suffice) |</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>| <span class="in">`ngtg`</span> | 5 | growth-type groups within each cohort (FLicc); 1 ignores length-based selection within a cohort (F biased low by 11-17% in the FLacc paper simulation) |</span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>| <span class="in">`gtg_grid`</span> | <span class="in">`"gh"`</span> | spacing of the groups: Gauss-Hermite nodes and weights (exact moments of Linf with few groups), or <span class="in">`"equal"`</span> (equally spaced over ±<span class="in">`maxsd`</span>) |</span>
 <span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>| <span class="in">`CVL`</span> | 0.1 | CV of length at age (from the life history's <span class="in">`cvl`</span> if given) |</span>
 <span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>| <span class="in">`nseason`</span> | 1 | seasons within the year; <span class="in">`season_F`</span> and <span class="in">`season_dur`</span> set the catch split and lengths |</span>
 <span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>| <span class="in">`areas`</span> | <span class="in">`NULL`</span> | spatial areas with recruitment shares (estimated, with optional deviations by year <span class="in">`areas$dev`</span>); no movement between areas |</span>

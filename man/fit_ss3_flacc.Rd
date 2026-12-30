@@ -9,7 +9,7 @@ fit_ss3_flacc(dir, settings = list(), ...)
 \arguments{
 \item{dir}{folder with the SS3 input files.}
 
-\item{settings}{list of settings to change (e.g. `list(ngtg = 13)`).}
+\item{settings}{list of settings to change (e.g. `list(ngtg = 5)`).}
 
 \item{...}{passed to [fit_flacc()].}
 }

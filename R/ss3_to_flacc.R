@@ -357,7 +357,7 @@ ss3_to_flacc <- function(dir, ess = Inf, verbose = TRUE) {
 #'
 #' [ss3_to_flacc()] followed by [fit_flacc()], with the converted settings updated by `settings`.
 #' @param dir folder with the SS3 input files.
-#' @param settings list of settings to change (e.g. `list(ngtg = 13)`).
+#' @param settings list of settings to change (e.g. `list(ngtg = 5)`).
 #' @param ... passed to [fit_flacc()].
 #' @return a `flacc_fit` with element `ss3` (the conversion).
 #' @export
