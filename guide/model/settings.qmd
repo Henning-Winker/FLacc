@@ -119,6 +119,25 @@ flacc_spec(dat, st)
 With areas, `flacc_refpts_area()` gives SSB/SSB0 by area at the reference points and MSY with F allocated among areas
 or fleets (see [Pandalus](../integrated/pandalus.qmd)).
 
+## Selectivity forms
+
+Each gear's form is set in the data (`sel_fun`); `sel_functions()` lists them with their parameters. Any form can be
+used in any model.
+
+| Forms | Shape |
+|---|---|
+| `logistic`, `hnormal` | asymptotic (logistic; half-normal ascent) |
+| `dsnormal`, `dsnormalf`, `normal` | domes (double-sided normal; with a final level; symmetric) |
+| `binormal`, `bidsnormal` | two modes |
+| `jabba5` | logistic ascent, normal descent to a floor (JABBA-Select) |
+| `logistic_age`, `dsnormal_age`, `bidsnormal_age` | the same at age |
+| `ss3_logistic(_age)`, `ss3_dnormal(_age)` | SS3 size 1 / age 12, size 24 / age 20 |
+| `ss3_rw_age`, `ss3_revise_age` | SS3 age 17 (random walk over ages), age 14 |
+| `ss3_explogistic(_age)` | SS3 size 25 / age 26, exponential logistic |
+| `ss3_dlogistic(_age)` | SS3 size 9 / age 19, simple double logistic (`first`, `offset` fixed) |
+| `ss3_dnormal_plateau` | SS3 size 22, double normal with a plateau (CASAL) |
+| `ss3_range(_age)` | SS3 pattern 11, selectivity 1 over a range (fixed) |
+
 ## Length keys and selectivity timing
 
 | Setting | Default | Meaning |
