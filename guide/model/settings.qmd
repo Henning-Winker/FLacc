@@ -133,8 +133,20 @@ logit-normal prior:
 
 ```{r}
 #| eval: false
-st <- list(sr = "rickerSV", est_h = TRUE, h.prior = c(1.2, 0.5))   # steepness prior mean 1.2, CV 0.5
+st <- list(sr = "rickerSV", est_h = TRUE, h.prior = c(1.2, 0.5))   # steepness prior median 1.2, CV 0.5
 ```
+
+Without `h.prior`, the Ricker prior is centred on the steepness with the same productivity as the life-history
+steepness of the data, a Beverton-Holt value. The two curves share the maximum lifetime reproductive rate
+alpha = 4 h / (1 - h), and the Ricker steepness for it is 0.2 alpha^0.8:
+
+| Life-history (Beverton-Holt) h | alpha | Ricker steepness (prior centre) |
+|---|---|---|
+| 0.6 | 6.0 | 0.84 |
+| 0.7 | 9.3 | 1.19 |
+| 0.8 | 16 | 1.84 |
+
+Productive stocks therefore have a Ricker steepness above 1, as Ricker fits to ICES stock-recruitment data show.
 
 SS3's full beta prior on steepness has its mean at the stated value, but a penalised fit is pulled toward the density's
 peak, which lies above the mean when the mean is above the middle of the bounds (0.6 on 0.2-1) and at the upper bound

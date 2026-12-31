@@ -69,3 +69,17 @@ test_that("ss3rep_to_flacc() takes SS3's F basis (Pacific hake: exploitation rat
   ts <- rep$timeseries; ts <- ts[ts$Era == "TIME", ]
   expect_equal(flacc_F(fit)$F, ts[["dead(B):_1"]] / ts$Bio_smry, tolerance = 1e-3)   # SS3: dead catch / summary biomass
 })
+
+test_that("rickerSV default prior centre: the Ricker steepness with the life-history reproductive rate", {
+  d <- list(biol = list(h = 0.7)); a <- 4 * 0.7 / 0.3
+  expect_equal(FLacc:::h_centre(flacc_settings(sr = "rickerSV"), d), 0.2 * a^0.8)               # 1.19
+  expect_equal(FLacc:::h_centre(flacc_settings(sr = "ricker"), d), log(a))                       # SS3's parameter, same steepness
+  expect_equal(0.2 * exp(0.8 * FLacc:::h_centre(flacc_settings(sr = "ricker"), d)), FLacc:::h_centre(flacc_settings(sr = "rickerSV"), d))
+  expect_equal(FLacc:::h_centre(flacc_settings(), d), 0.7)                                       # Beverton-Holt unchanged
+  expect_equal(FLacc:::h_centre(flacc_settings(sr = "rickerSV", h.prior = c(1.5, 0.3)), d), 1.5) # a given prior wins
+  skip_on_cran()
+  ex <- readRDS(system.file("extdata", "emperor.rds", package = "FLacc"))
+  f <- suppressWarnings(fit_flacc(do.call(flacc_data, ex$inputs), settings = flacc_settings(ngtg = 1, sr = "rickerSV", est_h = TRUE)))
+  expect_lt(f$maxgrad, 1e-2)                                    # converges off the steepness-R0 ridge (unscaled restart)
+  expect_gt(f$report$h, 0.2); expect_lt(f$report$h, 20)
+})

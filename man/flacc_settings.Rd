@@ -218,8 +218,11 @@ indices, so the three packages can be set up alike.
   = min(1, 0.2 / bp) is reported as `h_eq`.
 * "rickerSV": Ricker with steepness h = R(0.2 SSB0)/R0, as FLSRTMB and FLCore `rickerSV()`:
   R = R0 x exp(log(5 h) / 0.8 (1 - x)), x = SSB/SSB0; h above 1 means overcompensation; `h.bounds` default
-  c(0.2, 20) as FLSRTMB, with the logit-normal prior of `h.prior` / `h.logitsd`. The FLSRTMB names "bevholtSV"
-  and "segreg" are accepted for "bevholt" and "hockey".
+  c(0.2, 20) as FLSRTMB, with the logit-normal prior of `h.prior` / `h.logitsd`. Without `h.prior`, the prior is
+  centred on the Ricker steepness with the same maximum lifetime reproductive rate alpha = 4 h / (1 - h) as the
+  life-history (Beverton-Holt) steepness h of the data: 0.2 alpha^0.8, e.g. 0.7 -> 1.19, 0.647 -> 0.98
+  (for SS3's form "ricker": log(alpha)). A fixed steepness (`est_h = FALSE`) is the data's `biol$h` as given.
+  The FLSRTMB names "bevholtSV" and "segreg" are accepted for "bevholt" and "hockey".
 * Further curves as in SS3 (h estimable as for "bevholt"): "ricker" (SRR 2: R0 x x exp(h (1 - x)): h is the
   exponent, not steepness; steepness = 0.2 exp(0.8 h), reported as `h_eq`; default `h.bounds` c(0, 5.76), i.e.
   steepness 0.2-20; SS3's usual upper bound of 1 allows steepness up to 0.445 only), "bh_flat" (SRR 6: Beverton-Holt, R0 beyond SSB0), "shepherd" (SRR 8, shape `sr.c`),

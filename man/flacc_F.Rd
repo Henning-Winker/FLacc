@@ -30,8 +30,8 @@ The F that FLacc reports: in `print()`, [flacc_status()], [plot_flacc()] and the
 \details{
 | `F_report` | SS3 | F of year y |
 |---|---|---|
-| `"exploitation_bio"` | 1 | catch biomass / biomass at ages >= `F_report_age` (SS3 summary age) |
-| `"exploitation_num"` | 2 | catch numbers / numbers at ages >= `F_report_age` |
+| `"exploitation_bio"` | 1 | dead catch biomass (all ages) / biomass at ages >= `F_report_age` (SS3 summary biomass) |
+| `"exploitation_num"` | 2 | dead catch numbers (all ages) / numbers at ages >= `F_report_age` |
 | `"apical_sum"` | 3 | sum of the fleets' apical F (FLacc's internal F) |
 | `"fbar_num"` | 4 | F at age over the Fbar ages, weighted by numbers |
 | `"fbar"` | 5 | F at age over the Fbar ages, unweighted (ICES Fbar; default) |

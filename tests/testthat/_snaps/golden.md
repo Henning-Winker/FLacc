@@ -118,7 +118,7 @@
               "value": ["total", "nll_a", "nll_aa", "nll_c", "nll_g", "nll_i.cpue_traps", "nll_l.traps", "nll_r", "nll_s", "nll_seldev", "nll_selprior", "nll_softbounds"]
             }
           },
-          "value": [7813.0649, 0, 0, 2187.4845, 0, 51.2677, 5571.36, 1.6972, 1.2554, 0, 0, 0]
+          "value": [6642.8285, 0, 0, 1021.2712, 0, 37.2729, 5581.3317, 1.6972, 1.2554, 0, 0, 0]
         },
         {
           "type": "double",
