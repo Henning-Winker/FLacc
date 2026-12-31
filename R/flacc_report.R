@@ -134,7 +134,8 @@ flacc_mvln <- function(fit, year = max(fit$data$years), n = 1000) {
   mu <- fit$sdrep$value[ii]; V <- fit$sdrep$cov[ii, ii]
   L <- chol(V + diag(1e-12, 3))
   x <- matrix(stats::rnorm(n * 3), n) %*% L + rep(mu, each = n)
-  data.frame(SSB_SSBmsy = exp(x[, 1]) / fit$refpts[["SSBmsy"]], F_Fmsy = exp(x[, 2]) / fit$refpts[["Fmsy"]],
+  fb <- flacc_F(fit)   # F/Fmsy in the reporting basis: the apical F draws scaled by that year's ratio
+  data.frame(SSB_SSBmsy = exp(x[, 1]) / fit$refpts[["SSBmsy"]], F_Fmsy = exp(x[, 2]) * fb$scale[y] / attr(fb, "Fmsy"),
              SSB_SSB0 = exp(x[, 3]))
 }
 

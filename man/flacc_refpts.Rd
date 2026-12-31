@@ -35,5 +35,6 @@ stock-recruitment curve (Beverton-Holt with h, or the smoothed hockey stick with
 * Unfished: SSB0, R0, B0 (total biomass).
 
 Every F is given as the sum of apical fleet F (FLacc's internal F), as total Fbar over
-[flacc_fbar_ages()] and as partial Fbar by fleet, so ratios can be formed in either unit.
+[flacc_fbar_ages()], as partial Fbar by fleet and in the reporting basis `settings$F_report` (column `F_report`;
+[flacc_F()]), so ratios can be formed in either unit.
 }

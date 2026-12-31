@@ -77,9 +77,10 @@ flacc_spec(dat, st)
 | `rec_years` | all | first and last year of the deviations |
 | `rho_R` | 0 | lag-1 autocorrelation of the deviations (fixed; also used in forecasts) |
 | `est_rho`, `rho.prior` | `FALSE`, `NULL` | estimate the autocorrelation (with `rec_devs = "random"`), with an optional prior; otherwise `flacc_rho(fit)` estimates it afterwards from the informative deviations for forecasts |
-| `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"`, `"hockey"` (hockey-stick), `"survival"`, and as SS3 `"ricker"`, `"bh_flat"`, `"shepherd"` (shape `sr.c`), `"ricker_power"` (power `sr.gamma`) or `"none"` (mean R0) |
-| `est_h`, `h.prior` | `FALSE`, `NULL` | estimate steepness, with a prior `c(mean, SD)` |
-| `h.prior_type`, `h.prior_bounds` | `"logitnormal"`, `h.bounds` | prior form (`"beta"`: SS3's full beta) and the bounds it is defined on (SS3's parameter bounds) |
+| `sr` | `"bevholt"` | stock-recruitment relationship: `"bevholt"` (= FLSRTMB `bevholtSV`), `"rickerSV"` (Ricker with steepness), `"hockey"` (= `segreg`, smoothed hockey stick), `"survival"`, and as SS3 `"ricker"`, `"bh_flat"`, `"shepherd"` (shape `sr.c`), `"ricker_power"` (power `sr.gamma`) or `"none"` (mean R0) |
+| `est_h`, `h.prior` | `FALSE`, `NULL` | estimate steepness, with a prior `c(mean, CV)`; for the hockey stick the breakpoint (`hs.bounds`, `hs.prior`) |
+| `h.bounds` | by curve | bounds of steepness: 0.2-1 (Beverton-Holt), 0.2-20 (`rickerSV`, as FLSRTMB), 0-5.76 for SS3's Ricker parameter (the same steepness 0.2-20) |
+| `h.prior_type`, `h.logitsd` | `"logitnormal"`, `NULL` | prior form: logit-normal on the bounded logit, as FLSRTMB (`h.logitsd` = its `s.logitsd`); `"beta"`: SS3's full beta, `h.prior = c(mean, SD)` on `h.prior_bounds` |
 | `sr_ss3_dev` | `NULL` | years in which the deviation also enters the expected recruitment, as SS3's survival-based curve (type 7) |
 
 ## Likelihoods
@@ -114,7 +115,32 @@ flacc_spec(dat, st)
 |---|---|---|
 | `spr_x`, `sb_x` | 20-40 | the F at SPR x% and at SSB x% of SSB0 reported |
 | `blim` | 0.2 SSB0, 0.5 SSBmsy | limit reference points |
-| `fbar_range` | all ages | ages averaged for Fbar |
+| `F_report` | `"fbar"` | the F reported, with Fmsy in the same basis (`flacc_F()`), as SS3's `F_report_units`: `"fbar"` (5, ICES Fbar), `"fbar_num"` (4), `"apical_sum"` (3, FLacc's internal F), `"exploitation_num"` (2), `"exploitation_bio"` (1) |
+| `F_report_age` | first age | first age of the exploitation rates (SS3 summary age) |
+| `fbar_range` | ages with F at least half its maximum | ages averaged for Fbar |
+
+`ss3rep_to_flacc()` takes `F_report`, `fbar_range` and `F_report_age` from the SS3 run (its starter file), so a
+converted model reports F as that assessment does: Fbar for ICES stocks, the exploitation rate on biomass for Pacific
+hake. The internal F and the reference points (`fit$refpts`) stay in apical F; `attr(flacc_refpts(fit), "table")` gives
+every F reference point in each unit, the reporting basis included.
+
+### Steepness: Ricker and the SS3 beta prior
+
+SS3's Ricker (SRR 2) puts its "steepness" parameter in the exponent, R = R0 x exp(h (1 - x)) with x = SSB/SSB0, so
+the steepness R(0.2 SSB0)/R0 is 0.2 exp(0.8 h): its usual upper bound of 1 allows a steepness of 0.445 at most.
+`sr = "rickerSV"` estimates the steepness itself, within 0.2-20 (above 1: overcompensation), with FLSRTMB's
+logit-normal prior:
+
+```{r}
+#| eval: false
+st <- list(sr = "rickerSV", est_h = TRUE, h.prior = c(1.2, 0.5))   # steepness prior mean 1.2, CV 0.5
+```
+
+SS3's full beta prior on steepness has its mean at the stated value, but a penalised fit is pulled toward the density's
+peak, which lies above the mean when the mean is above the middle of the bounds (0.6 on 0.2-1) and at the upper bound
+when the SD is large. For Pacific hake (mean 0.777, SD 0.113) the peak is at 0.827: steepness is estimated at 0.854
+with SS3's beta and 0.804 with a logit-normal prior of the same mean and SD
+(`flacc_input(rep, type = "ss3rep", h_prior = "logitnormal")`). The converter's notes give the peak.
 
 With areas, `flacc_refpts_area()` gives SSB/SSB0 by area at the reference points and MSY with F allocated among areas
 or fleets (see [Pandalus](../integrated/pandalus.qmd)).

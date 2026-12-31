@@ -31,6 +31,9 @@
 #' its own selectivity, F, R0 and recruitment deviations; growth, M and maturity are fixed.
 #'
 #' @param rep an `r4ss::SS_output()` list, or the path of an `.rds` holding one.
+#' @param h_prior `"ss3"` (default): SS3's prior on steepness as it is (a full beta, Pr_type 2, peaks above its mean when
+#'   the mean is above the middle of its bounds, so the fit is pulled upward; the notes give the peak). `"logitnormal"`:
+#'   a logit-normal prior (FLSRTMB) with SS3's mean and SD, centred at the mean on the estimation scale.
 #' @param retention `TRUE` (default): SS3 logistic retention (pattern 1) by fleet, with random-walk deviations of the
 #'   inflection, is read into `settings$retention`; retained, discard and whole-catch length samples are kept apart
 #'   (discard and whole-catch samples as gears `<fleet>_disc`, `<fleet>_whole` linked to the fleet), and SS3's discard
@@ -57,8 +60,8 @@
 #'   recruitment and F by year for comparison ([flacc_vs_ss3()]).
 #' @export
 ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estimated"), sel_form = c("flicc", "ss3"),
-                            comp_error = c("mn", "dm"), retention = TRUE, verbose = TRUE) {
-  sel <- match.arg(sel); sel_form <- match.arg(sel_form); comp_error <- match.arg(comp_error)
+                            comp_error = c("mn", "dm"), retention = TRUE, h_prior = c("ss3", "logitnormal"), verbose = TRUE) {
+  sel <- match.arg(sel); sel_form <- match.arg(sel_form); comp_error <- match.arg(comp_error); h_prior <- match.arg(h_prior)
   if (is.character(rep)) rep <- readRDS(rep)
   notes <- character(0); note <- function(...) notes <<- c(notes, paste0(...))
   years <- rep$startyr:rep$endyr; ny <- length(years)
@@ -753,9 +756,16 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
     } else note("comp_error = 'dm': no DM parameters in SS3; ln(theta) estimated for every gear with compositions")
   }
   if (length(sel_bnd)) st$sel_bounds <- sel_bnd
-  # Fbar ages of SS3's F report (F_std_basis "... for ages ... 2_6")
-  fa <- regmatches(rep$F_std_basis %||% "", regexec("ages[^0-9]*([0-9]+)_([0-9]+)", rep$F_std_basis %||% ""))[[1]]
-  if (length(fa) == 3) st$fbar_range <- as.numeric(fa[2:3])
+  # F reporting basis and Fbar ages of the SS3 run (starter file F_report_units, as the report's F_report_basis)
+  fr <- ss3_F_report(rep)
+  if (!is.null(fr)) {
+    st$F_report <- fr$F_report
+    if (!is.null(fr$fbar_range)) st$fbar_range <- fr$fbar_range
+    if (fr$F_report %in% c("exploitation_bio", "exploitation_num") && !is.null(rep$summary_age)) st$F_report_age <- rep$summary_age
+    note("F reported as in SS3 (", fr$text, "): F_report = '", fr$F_report, "'",
+         if (!is.null(fr$fbar_range)) paste0(", ages ", fr$fbar_range[1], "-", fr$fbar_range[2]),
+         if (!is.null(st$F_report_age)) paste0(", ages ", st$F_report_age, "+"))
+  }
   if (nse > 1) st$nseason <- nse
   if (!is.null(cv_ages)) {
     st$cvl_ages <- cv_ages
@@ -791,14 +801,23 @@ ss3rep_to_flacc <- function(rep, nseason = TRUE, sel = c("ss3", "fixed", "estima
          if (!is.null(st$M.prior)) paste0("; ", st$M.prior$type, " prior ", signif(st$M.prior$mean, 4), ", SD ", st$M.prior$sd), ")")
   } else if (length(im) > 1) note("SS3 estimates ", length(im), " M parameters: M fixed at SS3's estimates")
   # steepness estimated in SS3: estimated in FLacc within SS3's bounds (with SS3's prior if it has one)
-  ih <- match("SR_BH_steep", p$Label)
+  ih <- match("SR_BH_steep", p$Label); if (is.na(ih)) ih <- grep("^SR_.*steep", p$Label)[1]
+  rk <- identical(st$sr, "ricker")   # SS3 Ricker: the parameter is the exponent (true steepness 0.2 exp(0.8 h)), not capped at 1
   if (!is.na(ih) && !is.na(p$Phase[ih]) && p$Phase[ih] > 0) {
-    st$est_h <- TRUE; st$h.bounds <- c(max(p$Min[ih], 0.2), min(p$Max[ih], 1))
+    st$est_h <- TRUE; st$h.bounds <- if (rk) c(p$Min[ih], p$Max[ih]) else c(max(p$Min[ih], 0.2), min(p$Max[ih], 1))
     pt <- p$Pr_type[ih] %||% NA; psd <- p$Pr_SD[ih] %||% NA
-    if (!is.na(pt) && !grepl("No_prior|^0$", pt) && is.finite(psd) && psd > 0 && psd < 1) {
-      if (grepl("Full_Beta|^2$", pt)) { st$h.prior <- c(p$Prior[ih], psd); st$h.prior_type <- "beta"; st$h.prior_bounds <- c(p$Min[ih], p$Max[ih]) }   # SS3 full beta: mean, SD
-      else st$h.prior <- c(p$Prior[ih], psd / p$Prior[ih])
+    if (!is.na(pt) && !grepl("No_prior|^0$", pt) && is.finite(psd) && psd > 0 && (rk || psd < 1)) {
+      if (grepl("Full_Beta|^2$", pt) && h_prior == "ss3") {   # SS3 full beta: mean, SD
+        st$h.prior <- c(p$Prior[ih], psd); st$h.prior_type <- "beta"; st$h.prior_bounds <- c(p$Min[ih], p$Max[ih])
+        md <- ss3_beta_mode(p$Prior[ih], psd, p$Min[ih], p$Max[ih])
+        if (is.finite(md) && abs(md - p$Prior[ih]) > 0.01)
+          note("SS3 full beta prior on steepness: mean ", round(p$Prior[ih], 3), " but density peak ", round(md, 3),
+               " (the fit is pulled toward the peak); flacc_input(..., h_prior = \"logitnormal\") centres the prior at the mean")
+      } else st$h.prior <- c(p$Prior[ih], psd / p$Prior[ih])   # logit-normal (FLSRTMB) with the same mean and CV
     }
+    if (rk) note("SS3 Ricker: parameter ", round(h, 3), " = steepness ", round(0.2 * exp(0.8 * h), 3), "; SS3's bounds ",
+                 paste(st$h.bounds, collapse = "-"), " allow steepness ", paste(round(0.2 * exp(0.8 * st$h.bounds), 3), collapse = "-"),
+                 " (sr = \"rickerSV\" estimates steepness itself)")
     note("steepness estimated as in SS3 (", round(h, 3), "; bounds ", paste(st$h.bounds, collapse = "-"),
          if (!is.null(st$h.prior)) paste0("; ", if (identical(st$h.prior_type, "beta")) "full beta prior mean " else "prior mean ", round(st$h.prior[1], 3),
                                           if (identical(st$h.prior_type, "beta")) ", SD " else ", CV ", round(st$h.prior[2], 3)) else "; no prior", ")")
@@ -1160,4 +1179,12 @@ ss3_m_from_z <- function(rep, mm, years, tmax) {
     out[y, ok] <- v[ok]
   }
   out
+}
+
+# mode of SS3's full beta prior (Pr_type 2) on [lo, hi] with mean m and SD sd (alpha = tau mu, beta = tau (1 - mu));
+# the density's peak, where a penalised fit is pulled; a bound when the beta is J- or U-shaped
+ss3_beta_mode <- function(m, sd, lo, hi) {
+  mu <- (m - lo) / (hi - lo); tau <- (m - lo) * (hi - m) / sd^2 - 1; a <- tau * mu; b <- tau * (1 - mu)
+  if (!is.finite(tau) || a <= 0 || b <= 0) return(NA_real_)
+  if (a > 1 && b > 1) lo + (hi - lo) * (a - 1) / (a + b - 2) else if (a >= b) hi else lo
 }

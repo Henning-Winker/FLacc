@@ -202,8 +202,13 @@
 #'   Rochet 2010) with the breakpoint at `bp` x SSB0, scaled so that R(SSB0) = R0; `hs.gamma` (0.1)
 #'   sets the smoothing as a fraction of the breakpoint. Its equivalent steepness R(0.2 SSB0)/R0
 #'   = min(1, 0.2 / bp) is reported as `h_eq`.
-#' * Further curves as in SS3 (h estimable as for "bevholt"): "ricker" (SRR 2: R0 x exp(h (1 - x)), x = SSB/SSB0;
-#'   set `h.bounds` above 1), "bh_flat" (SRR 6: Beverton-Holt, R0 beyond SSB0), "shepherd" (SRR 8, shape `sr.c`),
+#' * "rickerSV": Ricker with steepness h = R(0.2 SSB0)/R0, as FLSRTMB and FLCore `rickerSV()`:
+#'   R = R0 x exp(log(5 h) / 0.8 (1 - x)), x = SSB/SSB0; h above 1 means overcompensation; `h.bounds` default
+#'   c(0.2, 20) as FLSRTMB, with the logit-normal prior of `h.prior` / `h.logitsd`. The FLSRTMB names "bevholtSV"
+#'   and "segreg" are accepted for "bevholt" and "hockey".
+#' * Further curves as in SS3 (h estimable as for "bevholt"): "ricker" (SRR 2: R0 x x exp(h (1 - x)): h is the
+#'   exponent, not steepness; steepness = 0.2 exp(0.8 h), reported as `h_eq`; default `h.bounds` c(0, 5.76), i.e.
+#'   steepness 0.2-20; SS3's usual upper bound of 1 allows steepness up to 0.445 only), "bh_flat" (SRR 6: Beverton-Holt, R0 beyond SSB0), "shepherd" (SRR 8, shape `sr.c`),
 #'   "ricker_power" (SRR 9, power `sr.gamma`; Punt & Cope 2019) and "none" (SRR 4: mean recruitment R0, no
 #'   stock-recruitment relationship).
 #' * With `est_h = TRUE` the breakpoint is estimated on a bounded logit within `hs.bounds`
@@ -287,6 +292,12 @@
 #'   Reference points, forecasts and the SS3-style report use the end-year selectivity.
 #'
 #' **F reporting and reference points**
+#' * `F_report` (`"fbar"`): the F that FLacc reports, with Fmsy in the same basis ([flacc_F()]), as SS3's
+#'   F_report_units: `"fbar"` (5, unweighted mean F over the Fbar ages; ICES), `"fbar_num"` (4, numbers-weighted),
+#'   `"apical_sum"` (3, sum of the fleets' apical F, FLacc's internal F), `"exploitation_num"` (2) and
+#'   `"exploitation_bio"` (1; catch over numbers or biomass at ages >= `F_report_age`, e.g. US west coast and tuna
+#'   assessments). [ss3rep_to_flacc()] takes it from the SS3 run.
+#' * `F_report_age` (NULL): first age of the exploitation rates (SS3 summary age); NULL = the first model age.
 #' * `fbar_range` (NULL): ages of Fbar; NULL takes the ages where the combined F at age is at least
 #'   half its maximum ([flacc_fbar_ages()]).
 #' * `spr_x` (20, 30, 35, 40), `sb_x` (20, 30, 40): percentages for F_SPR_x and F_SB_x.
@@ -391,7 +402,7 @@ flacc_settings <- function(...) {
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
             nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, settle_frac = NULL, settle_dt = NULL, settle_est = FALSE, settle_dev = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, sr.c = NULL, sr.gamma = NULL, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
-            fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
+            F_report = "fbar", F_report_age = NULL, fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
             F_method = "auto", F_param_fleets = NULL, hybrid_iter = 6, comp_nodes = NULL)
   u <- list(...)
@@ -406,7 +417,11 @@ flacc_settings <- function(...) {
   s$given <- u$given %||% names(u)    # the settings the user gave (presets fill in the rest)
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
-  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival", "ricker", "bh_flat", "shepherd", "ricker_power", "none"))
+  if (s$sr %in% c("bevholtSV", "segreg")) s$sr <- c(bevholtSV = "bevholt", segreg = "hockey")[[s$sr]]   # FLSRTMB / FLCore names
+  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "rickerSV", "survival", "ricker", "bh_flat", "shepherd", "ricker_power", "none"))
+  # steepness bounds by curve unless given (FLSRTMB): Beverton-Holt 0.2-1; rickerSV 0.2-20; SS3's Ricker parameter
+  # 0-5.76 (the same steepness 0.2-20; SS3's usual upper bound 1 limits the steepness to 0.445)
+  if (!"h.bounds" %in% s$given) s$h.bounds <- switch(s$sr, rickerSV = c(0.2, 20), ricker = c(0, log(100) / 0.8), c(0.2, 1))
   if (s$sr == "shepherd" && is.null(s$sr.c)) stop("sr = 'shepherd' needs sr.c (shape)")
   if (s$sr == "ricker_power" && is.null(s$sr.gamma)) stop("sr = 'ricker_power' needs sr.gamma (power)")
   if (s$sr == "survival" && (is.null(s$sr.zfrac) || is.null(s$sr.beta))) stop("sr = 'survival' needs sr.zfrac and sr.beta")

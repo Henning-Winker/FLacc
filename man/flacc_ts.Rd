@@ -15,7 +15,7 @@ flacc_ts(fit, spinup = FALSE)
 data frame `year, quant, est, lci, uci`.
 }
 \description{
-SSB, F (sum of fleet F at full selectivity at length), recruitment, catch, SSB/SSB0, SSB/SSBmsy
-and F/Fmsy. Intervals from the `sdreport` (log scale, delta method); ratios to SSBmsy and Fmsy
+SSB, F (in the reporting basis `settings$F_report`, default Fbar; [flacc_F()]), recruitment, catch, SSB/SSB0,
+SSB/SSBmsy and F/Fmsy (Fmsy in the same basis). Intervals from the `sdreport` (log scale, delta method); ratios to SSBmsy and Fmsy
 use their point estimates.
 }

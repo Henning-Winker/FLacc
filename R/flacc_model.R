@@ -1789,8 +1789,9 @@ print.flacc_fit <- function(x, ...) {
       round(x$opt$objective, 2), "| max gradient", signif(x$maxgrad, 2), "| convergence", x$opt$convergence, "\n")
   cat("time (s): total", round(x$time["total"], 2), ", optimisation", round(x$time["optim"], 2), "\n")
   cat("SSB/SSB0", y, ":", round(r$SSB[ny] / r$SSB0, 3))
-  if (!is.null(x$refpts)) cat(" | SSB/SSBmsy:", round(r$SSB[ny] / x$refpts[["SSBmsy"]], 3),
-                              " | F/Fmsy:", round(r$Ftot[ny] / x$refpts[["Fmsy"]], 3))
+  if (!is.null(x$refpts)) { fb <- tryCatch(flacc_F(x), error = function(e) NULL)
+    cat(" | SSB/SSBmsy:", round(r$SSB[ny] / x$refpts[["SSBmsy"]], 3),
+        " | F/Fmsy:", round(if (is.null(fb)) r$Ftot[ny] / x$refpts[["Fmsy"]] else fb$F[ny] / attr(fb, "Fmsy"), 3)) }
   cat("\n")
   if (length(x$settings$est_growth)) {
     sx <- x$setup$sexes

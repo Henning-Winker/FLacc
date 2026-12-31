@@ -256,6 +256,6 @@ flacc_flr <- function(fit, what = c("stock", "fa", "vb", "indices", "q", "len", 
     out$len <- list(exp = flacc_len(fit, "exp"), obs = flacc_len(fit, "obs"))
   if ("age" %in% what && length(d$caas)) out$age <- list(exp = flacc_age(fit, "exp"), obs = flacc_age(fit, "obs"))
   if ("alk" %in% what && length(s$alk)) out$alk <- flacc_alk(fit)
-  if ("sr" %in% what && (fit$settings$sr %||% "bevholt") %in% c("bevholt", "hockey")) out$sr <- flacc_sr(fit, nsim = nsim)
+  if ("sr" %in% what && (fit$settings$sr %||% "bevholt") %in% c("bevholt", "hockey", "ricker", "rickerSV")) out$sr <- flacc_sr(fit, nsim = nsim)
   out
 }

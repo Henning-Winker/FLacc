@@ -78,7 +78,7 @@ flacc_sr <- function(fit, nsim = 1, seed = 1) {
   if (!requireNamespace("FLCore", quietly = TRUE)) stop("flacc_sr() needs FLCore")
   fit <- flacc_obj(fit); s <- fit$setup; yrs <- fit$data$years
   sr <- fit$settings$sr %||% "bevholt"
-  if (!sr %in% c("bevholt", "hockey")) stop("flacc_sr(): stock-recruitment '", sr, "' is not available as FLSR")
+  if (!sr %in% c("bevholt", "hockey", "ricker", "rickerSV")) stop("flacc_sr(): stock-recruitment '", sr, "' is not available as FLSR")
   pars <- flacc_par_draws(fit, nsim, seed)
   D <- lapply(pars, function(p) {
     r <- tryCatch(fit$obj$report(p), error = function(e) NULL)
@@ -100,11 +100,13 @@ flacc_sr <- function(fit, nsim = 1, seed = 1) {
   rdev <- q("dev", a0, "")
   pm <- switch(sr,
     bevholt = vapply(D, function(z) c(s = z$h, R0 = z$R0, v = z$S0), numeric(3)),
-    hockey = vapply(D, function(z) c(a = z$R0 / (z$bp * z$S0), b = z$bp * z$S0), numeric(2)))
+    hockey = vapply(D, function(z) c(a = z$R0 / (z$bp * z$S0), b = z$bp * z$S0), numeric(2)),
+    rickerSV = vapply(D, function(z) c(s = z$h, v = z$S0, spr0 = z$S0 / z$R0), numeric(3)),   # FLCore rickerSV (abPars)
+    ricker = vapply(D, function(z) { b <- z$h / z$S0; c(a = z$R0 / z$S0 * exp(b * z$S0), b = b) }, numeric(2)))
   pm <- rbind(pm, sigmaR = vapply(D, function(z) attr(z$rd, "sigmaR") %||% NA_real_, 0),
                   rho = vapply(D, function(z) attr(z$rd, "rho") %||% NA_real_, 0))
   params <- FLCore::FLPar(array(pm, dim = dim(pm), dimnames = list(params = rownames(pm), iter = seq_len(ni))))
-  model <- switch(sr, bevholt = "bevholtss3", hockey = "segreg")
+  model <- switch(sr, bevholt = "bevholtss3", hockey = "segreg", rickerSV = "rickerSV", ricker = "ricker")
   out <- FLCore::FLSR(model = model, rec = rec, ssb = ssb, fitted = fitted, residuals = log(rec / fitted))
   FLCore::params(out) <- params
   out@name <- fit$data$name %||% "FLacc"
