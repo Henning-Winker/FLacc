@@ -117,8 +117,8 @@ tab <- rbind(data.table(model = "SS3", SSB0 = signif(ssb0_3, 4), SSB_last = sign
 knitr::kable(tab)
 ```
 
-With SS3's selectivity and retention (step 1), FLacc reproduces SS3's SSB within about 10% over the whole series
-and its status in 2025. Estimating selectivity (step 2) lowers the status a little (SSB about 10% below SS3's).
+With SS3's selectivity and retention (step 1), FLacc reproduces SS3's unfished SSB to within 0.5% and its SSB in
+2025 to within 3% (SSB/SSB0 0.411 against 0.420). Estimating selectivity (step 2) brings it a little closer (0.416).
 Without retention (the retained lengths read as whole catch and the discards left out), the same steps gave 0.33-0.35:
 retention matters for this stock.
 

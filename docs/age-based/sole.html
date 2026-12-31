@@ -303,18 +303,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet BTS: no length data; selectivity at age (SS3 age pattern) </span></span>
 <span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet COAST: no length data; selectivity at age (SS3 age pattern) </span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet Discards: no length data; selectivity at age (SS3 age pattern) </span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet Fleet: SS3 random walk on inflection, width95 (2009-2021) </span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - growth of sex U: SS3's mean length and SD at age (start and middle of the year) used for the length keys (SS3 growth option 1; von Bertalanffy differs by up to 4%) </span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - M varies with age in SS3: M at age used </span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - empirical weight at age (wtatage.ss): stock (fleet 0), spawning output (fleet -2), catch weight by fleet; M, weight and maturity of the dynamics from it </span></span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - natural mortality by year from SS3 (M_at_age, 69 years); reference points use its mean over bio.years </span></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet Discards: SS3 bycatch fleet fitted to its discard estimates; catch SD 0.2 </span></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3 </span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 addtocomp: age Fleet 1e-07, COAST 1e-07, Discards 1e-07 (added to observed and expected proportions) </span></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 soft bounds on selectivity parameters (symmetric beta, SD 0.001) </span></span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - Dirichlet-multinomial as in SS3 (linear): ln(theta) Fleet 5 (fixed), BTS 3.58, COAST 2.45, Discards 5 (fixed) </span></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 main recruitment deviations (1957-2025) sum to zero (do_recdev 1): rec_sum0 = 0.001 </span></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 initial F (0.096, 0.001): FLacc initial F fixed at their sum over fleets (mean over seasons), 0.097</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet Fleet: SS3 time variation (deviations or blocks) on inflection, width95 (2009-2021) </span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - growth of sex U: SS3 growth (L1 at A1, K, Linf; CV=f(LAA)) at the exact sampling times (plus group: SS3's values interpolated) </span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - growth of sex U: SS3's mean length and SD at age (start and middle of the year) used for the length keys (SS3 growth option 1; von Bertalanffy differs by up to 4%) </span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - M varies with age in SS3: M at age used </span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - empirical weight at age (wtatage.ss): stock (fleet 0), spawning output (fleet -2), catch weight by fleet; M, weight and maturity of the dynamics from it </span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - natural mortality by year from SS3 (M_at_age, 69 years); reference points use its mean over bio.years </span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - fleet Discards: SS3 bycatch fleet fitted to its discard estimates; catch SD 0.2 </span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - catch SE by year from SS3 (Fleet 0.01/0.05, Discards 0.2) </span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3 </span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 F method 4: F as parameters for Discards, hybrid for the others; SS3's catch likelihood 0.5 ((log(1.1 C) - log(Cpred + 0.1 C)) / se)^2 </span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - length keys of samples at the start of the SS3 sub-season that holds the sampling time (N_sub_seasons 2) </span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 addtocomp: age Fleet 1e-07, BTS 1e-07, COAST 1e-07, Discards 1e-07 (added to observed and expected proportions) </span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 soft bounds on selectivity parameters (symmetric beta, SD 0.001) </span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 prior on ln(DM theta): normal(0, 1.81) </span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - Dirichlet-multinomial as in SS3 (linear): ln(theta) Fleet 5 (fixed), BTS 3.58, COAST 2.45, Discards 5 (fixed) </span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 main recruitment deviations (1957-2025) sum to zero (do_recdev 1): rec_sum0 = 0.001 </span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - SS3 initial F by fleet (Fleet 0.096, Discards 0.001): estimated for Fleet (fitted to SS3's equilibrium catch), the others fixed</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>What the converter took from SS3:</p>
 <div class="cell" data-layout-align="center">
@@ -329,14 +334,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">str</span>(inp<span class="sc">$</span>settings[<span class="fu">c</span>(<span class="st">"sigR"</span>, <span class="st">"catch.sd"</span>, <span class="st">"obs_model"</span>, <span class="st">"dm_theta"</span>, <span class="st">"dm_lntheta"</span>, <span class="st">"dm_fixed"</span>, <span class="st">"fbar_range"</span>)])</span>
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; List of 7</span></span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ sigR      : num 0.538</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ catch.sd  : Named num [1:2] 0.05 0.2</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   ..- attr(*, "names")= chr [1:2] "Fleet" "Discards"</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ obs_model : chr "dm"</span></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ dm_theta  : chr "linear"</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ dm_lntheta: Named num [1:4] 5 3.58 2.45 5</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   ..- attr(*, "names")= chr [1:4] "Fleet" "BTS" "COAST" "Discards"</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ dm_fixed  : chr [1:2] "Fleet" "Discards"</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ fbar_range: num [1:2] 2 6</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ catch.sd  : num [1:69, 1:2] 0.05 0.05 0.05 0.05 0.05 0.05 0.05 0.05 0.05 0.05 ...</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   ..- attr(*, "dimnames")=List of 2</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   .. ..$ : chr [1:69] "1957" "1958" "1959" "1960" ...</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   .. ..$ : chr [1:2] "Fleet" "Discards"</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ obs_model : chr "dm"</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ dm_theta  : chr "linear"</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ dm_lntheta: Named num [1:4] 5 3.58 2.45 5</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   ..- attr(*, "names")= chr [1:4] "Fleet" "BTS" "COAST" "Discards"</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ dm_fixed  : chr [1:2] "Fleet" "Discards"</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  $ fbar_range: num [1:2] 2 6</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>SS3’s selectivity: the fishery logistic at age (pattern 12) with a random walk on both parameters from 2009 to 2021, and the age pattern 20 (double normal) for the surveys and discards.</p>
 <div class="cell" data-layout-align="center">
@@ -428,9 +435,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>inp1<span class="sc">$</span>sel_fixed <span class="ot">&lt;-</span> inp<span class="sc">$</span>sel_ss3</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>f1 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp1, <span class="at">settings =</span> bio, <span class="at">sel_devs =</span> <span class="st">"fixed"</span>)</span>
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>f1</span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23485.35 | max gradient 0.41 | convergence 0 </span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 6.21 , optimisation 3.35 </span></span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.889  | F/Fmsy: 0.175</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23691.67 | max gradient 8.6e-05 | convergence 0 </span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 5.79 , optimisation 1.33 </span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.403 | SSB/SSBmsy: 0.899  | F/Fmsy: 0.171</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="step-2-the-base" class="level2">
@@ -439,9 +446,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>f2 <span class="ot">&lt;-</span> <span class="fu">fit_flacc_input</span>(inp, <span class="at">settings =</span> bio)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>f2</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23481.6 | max gradient 0.25 | convergence 0 </span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.16 , optimisation 3.21 </span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.887  | F/Fmsy: 0.175</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23686.35 | max gradient 0.00015 | convergence 0 </span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.63 , optimisation 1.39 </span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.403 | SSB/SSBmsy: 0.897  | F/Fmsy: 0.171</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>Check the optimum with a jitter: six refits from random starts around the estimates (SD 0.1 on the parameter scale). The double normal of the BTS survey has a flat ridge in its top width (SS3’s parameter 2, the width of the plateau), along which the optimiser can stop early: jitter runs then end lower. <code>flacc_jitter()</code> keeps the estimates of the best run and <code>update_flacc()</code> refits from them; repeat until a jitter finds nothing lower:</p>
 <div class="cell" data-layout-align="center">
@@ -451,22 +458,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(<span class="fu">attr</span>(jt, <span class="st">"best"</span>))) <span class="cf">break</span></span>
 <span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  f2 <span class="ot">&lt;-</span> <span class="fu">update_flacc</span>(f2, <span class="at">start =</span> <span class="fu">attr</span>(jt, <span class="st">"best"</span>))</span>
 <span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   run     nll      maxgrad conv       dep          dnll</span></span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   1 23481.6 2.118746e-04    0 0.3982891  5.250513e-07</span></span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   2 23481.6 2.843920e-04    0 0.3982891 -3.100176e-07</span></span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   3 23481.6 4.150761e-04    0 0.3982891 -3.141613e-07</span></span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   4 23481.6 4.393087e-04    0 0.3982891 -3.142741e-07</span></span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5   5 23481.6 3.787106e-04    0 0.3982891 -3.123387e-07</span></span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6   6 23481.6 7.260685e-05    0 0.3982891 -3.153582e-07</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   run      nll      maxgrad conv       dep          dnll</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   1 23694.16 5.924112e-05    0 0.4084320  7.804119e+00</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   2 23686.35 1.570214e-04    0 0.4030193  2.546585e-11</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   3 23686.35 1.382238e-04    0 0.4030193 -1.418812e-10</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   4 23686.35 4.164174e-04    0 0.4030193  6.548362e-11</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5   5 23686.35 1.344290e-04    0 0.4030193 -8.367351e-11</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6   6 23686.35 1.647810e-04    0 0.4030193 -1.600711e-10</span></span>
 <span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>f2</span>
-<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23481.6 | max gradient 0.25 | convergence 0 </span></span>
-<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.16 , optimisation 3.21 </span></span>
-<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.398 | SSB/SSBmsy: 0.887  | F/Fmsy: 0.175</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23686.35 | max gradient 0.00015 | convergence 0 </span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 4.63 , optimisation 1.39 </span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.403 | SSB/SSBmsy: 0.897  | F/Fmsy: 0.171</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>The BTS top width moves along the ridge, the rest hardly changes (SSB in 2025 by well under 1%):</p>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(f2<span class="sc">$</span>par<span class="sc">$</span>Sm[f2<span class="sc">$</span>setup<span class="sc">$</span>sel_start[<span class="dv">2</span>] <span class="sc">+</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">6</span>], <span class="dv">3</span>)</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]  1.123 -2.902 -2.771 -4.000 -3.436  1.637</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1]  1.123 -2.882 -2.771 -4.000 -3.437  1.637</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="step-3-flicc-selectivity-forms-at-age" class="level2">
@@ -477,16 +484,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>                                      <span class="at">Discards =</span> <span class="st">"dsnormal_age"</span>),</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>                   <span class="at">settings =</span> <span class="fu">list</span>(<span class="at">sel_tv =</span> <span class="fu">list</span>(<span class="at">Fleet =</span> <span class="fu">list</span>(<span class="at">par =</span> <span class="dv">1</span>, <span class="at">years =</span> <span class="fu">c</span>(<span class="dv">2009</span>, <span class="dv">2021</span>), <span class="at">se =</span> <span class="fl">0.5</span>, <span class="at">link =</span> <span class="dv">23</span>))))</span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>f3</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23459.31 | max gradient 0.37 | convergence 0 </span></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 5.82 , optimisation 4.45 </span></span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.412 | SSB/SSBmsy: 0.922  | F/Fmsy: 0.175</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc fit: 1 growth group(s), 1 sex(es), obs_model dm | objective 23665.06 | max gradient 0.00085 | convergence 0 </span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; time (s): total 5.04 , optimisation 2.36 </span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; SSB/SSB0 2025 : 0.416 | SSB/SSBmsy: 0.931  | F/Fmsy: 0.171</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>The printed maximum gradient includes parameters held at their bounds (here the survey thetas of the Dirichlet-multinomial, at their upper bound); the gradient of the free parameters shows convergence:</p>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>f3<span class="sc">$</span>at_bound</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] "log_dm" "log_dm"</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; character(0)</span></span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>f3<span class="sc">$</span>maxgrad_free</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 2.164522e-05</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 0.0008484641</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="the-steps-against-ss3" class="level2">
@@ -542,33 +549,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td style="text-align: left;">SS3 approximation</td>
-<td style="text-align: right;">170218</td>
-<td style="text-align: right;">67759</td>
-<td style="text-align: right;">0.0535</td>
-<td style="text-align: right;">0.309</td>
-<td style="text-align: right;">6.2</td>
-<td style="text-align: right;">220</td>
-<td style="text-align: right;">23485.3</td>
+<td style="text-align: right;">172692</td>
+<td style="text-align: right;">69549</td>
+<td style="text-align: right;">0.0521</td>
+<td style="text-align: right;">0.308</td>
+<td style="text-align: right;">5.8</td>
+<td style="text-align: right;">152</td>
+<td style="text-align: right;">23691.7</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">base</td>
-<td style="text-align: right;">170220</td>
-<td style="text-align: right;">67797</td>
-<td style="text-align: right;">0.0538</td>
-<td style="text-align: right;">0.310</td>
-<td style="text-align: right;">4.2</td>
-<td style="text-align: right;">259</td>
-<td style="text-align: right;">23481.6</td>
+<td style="text-align: right;">172687</td>
+<td style="text-align: right;">69596</td>
+<td style="text-align: right;">0.0523</td>
+<td style="text-align: right;">0.309</td>
+<td style="text-align: right;">4.6</td>
+<td style="text-align: right;">191</td>
+<td style="text-align: right;">23686.4</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">FLicc forms at age</td>
-<td style="text-align: right;">170562</td>
-<td style="text-align: right;">70273</td>
-<td style="text-align: right;">0.0526</td>
+<td style="text-align: right;">172990</td>
+<td style="text-align: right;">71992</td>
+<td style="text-align: right;">0.0513</td>
 <td style="text-align: right;">0.304</td>
-<td style="text-align: right;">5.8</td>
-<td style="text-align: right;">244</td>
-<td style="text-align: right;">23459.3</td>
+<td style="text-align: right;">5.0</td>
+<td style="text-align: right;">176</td>
+<td style="text-align: right;">23665.1</td>
 </tr>
 </tbody>
 </table>
@@ -728,40 +735,40 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td style="text-align: left;">COAST</td>
 <td style="text-align: right;">0.249</td>
 <td style="text-align: left;">Passed</td>
-<td style="text-align: right;">-0.492</td>
-<td style="text-align: right;">0.492</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">mean age</td>
-<td style="text-align: left;">BTS</td>
-<td style="text-align: right;">0.010</td>
-<td style="text-align: left;">Failed</td>
-<td style="text-align: right;">-0.216</td>
-<td style="text-align: right;">0.216</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">mean age</td>
-<td style="text-align: left;">COAST</td>
-<td style="text-align: right;">0.095</td>
-<td style="text-align: left;">Passed</td>
-<td style="text-align: right;">-0.474</td>
-<td style="text-align: right;">0.474</td>
+<td style="text-align: right;">-0.495</td>
+<td style="text-align: right;">0.495</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">mean age</td>
 <td style="text-align: left;">Fleet</td>
 <td style="text-align: right;">0.001</td>
 <td style="text-align: left;">Failed</td>
-<td style="text-align: right;">-0.107</td>
-<td style="text-align: right;">0.107</td>
+<td style="text-align: right;">-0.108</td>
+<td style="text-align: right;">0.108</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">mean age</td>
+<td style="text-align: left;">BTS</td>
+<td style="text-align: right;">0.010</td>
+<td style="text-align: left;">Failed</td>
+<td style="text-align: right;">-0.215</td>
+<td style="text-align: right;">0.215</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">mean age</td>
+<td style="text-align: left;">COAST</td>
+<td style="text-align: right;">0.095</td>
+<td style="text-align: left;">Passed</td>
+<td style="text-align: right;">-0.476</td>
+<td style="text-align: right;">0.476</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">mean age</td>
 <td style="text-align: left;">Discards</td>
 <td style="text-align: right;">0.350</td>
 <td style="text-align: left;">Passed</td>
-<td style="text-align: right;">-0.209</td>
-<td style="text-align: right;">0.209</td>
+<td style="text-align: right;">-0.208</td>
+<td style="text-align: right;">0.208</td>
 </tr>
 </tbody>
 </table>
@@ -775,10 +782,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">flacc_retro</span>(fb, <span class="at">peels =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">5</span>)</span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>ro <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">Filter</span>(<span class="fu">Negate</span>(is.null), ro), flacc2ss3rep)</span>
 <span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(ro)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
-<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant     peel       rho      fcrho</span></span>
-<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;   &lt;char&gt;     &lt;num&gt;      &lt;num&gt;</span></span>
-<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined  0.193078  0.2209995</span></span>
-<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined -0.179185 -0.1760166</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant     peel        rho      fcrho</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;   &lt;char&gt;      &lt;num&gt;      &lt;num&gt;</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined  0.1896380  0.2155321</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined -0.1686638 -0.1665517</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_retro</span>(<span class="fu">ss3_retro</span>(ro))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
@@ -817,7 +824,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>rpt <span class="ot">&lt;-</span> fb<span class="sc">$</span>refpts</span>
 <span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(rpt[<span class="fu">c</span>(<span class="st">"Fmsy"</span>, <span class="st">"MSY"</span>, <span class="st">"SSBmsy"</span>, <span class="st">"SSB0"</span>, <span class="st">"SSBmsy_SSB0"</span>, <span class="st">"F0.1"</span>, <span class="st">"F_SPR35"</span>)], <span class="dv">3</span>)</span>
 <span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Fmsy         MSY      SSBmsy        SSB0 SSBmsy_SSB0        F0.1 </span></span>
-<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       0.367   23561.738   76399.375  170219.984       0.449       0.338 </span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       0.366   23862.459   77551.738  172687.361       0.449       0.338 </span></span>
 <span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     F_SPR35 </span></span>
 <span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       0.329</span></span>
 <span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">attr</span>(rpt, <span class="st">"table"</span>)[<span class="fu">attr</span>(rpt, <span class="st">"table"</span>)<span class="sc">$</span>quantity <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"Fmsy"</span>, <span class="st">"F0.1"</span>, <span class="st">"F_SPR35"</span>, <span class="st">"F_SPR40"</span>), ], <span class="at">digits =</span> <span class="dv">3</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
@@ -837,17 +844,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td style="text-align: left;">1</td>
 <td style="text-align: left;">Fmsy</td>
-<td style="text-align: right;">0.367</td>
-<td style="text-align: right;">0.310</td>
-<td style="text-align: right;">0.260</td>
+<td style="text-align: right;">0.366</td>
+<td style="text-align: right;">0.309</td>
+<td style="text-align: right;">0.259</td>
 <td style="text-align: right;">0.050</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">2</td>
 <td style="text-align: left;">F0.1</td>
 <td style="text-align: right;">0.338</td>
-<td style="text-align: right;">0.285</td>
-<td style="text-align: right;">0.240</td>
+<td style="text-align: right;">0.286</td>
+<td style="text-align: right;">0.239</td>
 <td style="text-align: right;">0.046</td>
 </tr>
 <tr class="odd">
@@ -956,17 +963,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_fwdtable</span>(pj)</span>
 <span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       Basis Catch 2026 F/Fmsy 2026 Fbar 2026 SSB/SSBmsy 2027 SSB/SSB0 2027</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    0 Fmsy          0        0.00     0.000           1.812         0.815</span></span>
-<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2  0.5 Fmsy      17160        0.50     0.154           1.576         0.708</span></span>
-<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy      24910        0.75     0.231           1.470         0.661</span></span>
-<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy      32152        1.00     0.308           1.371         0.616</span></span>
-<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy      38959        1.25     0.385           1.279         0.575</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    0 Fmsy          0        0.00     0.000           1.809         0.813</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2  0.5 Fmsy      17330        0.50     0.154           1.570         0.706</span></span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy      25161        0.75     0.232           1.465         0.658</span></span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy      32495        1.00     0.309           1.367         0.613</span></span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy      39324        1.25     0.386           1.275         0.572</span></span>
 <span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   SSB change % P(SSB&gt;Blim) % P(SSB&gt;Bpa) % P(SSB&gt;SSBmsy) %</span></span>
-<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1         38.8           100          100             100</span></span>
-<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2         20.8           100          100             100</span></span>
-<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3         12.8           100          100             100</span></span>
-<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4          5.2           100          100             100</span></span>
-<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5         -1.9           100          100             100</span></span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1         39.0          90.8         90.8            90.8</span></span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2         20.7          90.8         90.8            90.8</span></span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3         12.6          90.8         90.8            90.8</span></span>
+<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4          5.0          90.8         90.8            90.4</span></span>
+<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5         -2.0          90.8         90.8            90.4</span></span>
 <span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
@@ -998,8 +1005,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3               recruitment 0.000000e+00</span></span>
 <span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4                  survival 0.000000e+00</span></span>
 <span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5           Baranov catch.n 4.440892e-16</span></span>
-<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6              m vs input M 6.661338e-16</span></span>
-<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7 Fbar vs flacc_fbar (mean) 1.126313e-16</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6              m vs input M 8.881784e-16</span></span>
+<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7 Fbar vs flacc_fbar (mean) 1.142403e-16</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>Reference points (FLRef names; <code>Blim</code> and <code>Bthr</code> are 0.3 and 0.5 of <code>Btgt</code>, change them with <code>flacc2FLStockR(blim = , bthr = )</code>):</p>
 <div class="cell" data-layout-align="center">
@@ -1007,9 +1014,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; An object of class "FLPar"</span></span>
 <span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; params</span></span>
 <span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Ftgt        Btgt         MSY          B0          R0        Blim </span></span>
-<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    3.08e-01    7.66e+04    2.35e+04    1.70e+05    2.33e+06    2.30e+04 </span></span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    3.08e-01    7.75e+04    2.38e+04    1.73e+05    2.37e+06    2.33e+04 </span></span>
 <span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        Bthr Fmsy_apical </span></span>
-<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    3.83e+04    3.65e-01 </span></span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    3.88e+04    3.66e-01 </span></span>
 <span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; units:  NA NA NA NA NA NA NA NA</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
@@ -1049,7 +1056,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      stock                model seconds      machine ratio</span></span>
 <span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt;               &lt;char&gt;   &lt;num&gt;       &lt;char&gt; &lt;num&gt;</span></span>
 <span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1: sol_274   SS3 (with Hessian)    31.7 this machine   1.0</span></span>
-<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: sol_274 FLacc (with Hessian)     4.2 this machine   7.5</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2: sol_274 FLacc (with Hessian)     4.6 this machine   6.9</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="session" class="level1">

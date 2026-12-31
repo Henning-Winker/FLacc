@@ -153,6 +153,15 @@ for (r in 1:5) {
 }
 ```
 
+Whether the Hessian is positive definite (needed for standard errors, the Kobe uncertainty and the draws below):
+
+```{r}
+f2$sdrep$pdHess
+```
+
+It is not: Run1 has a ridge between steepness and R0. The Kobe plot therefore draws
+from the nearest positive definite covariance (with a warning), and the uncertainty shown is only indicative.
+
 ## Step 3: FLicc logistic at age
 
 `update_flacc()` refits with other selectivity forms: the FLicc logistic at age for the fishery and the survey, two
