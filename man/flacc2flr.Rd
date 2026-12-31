@@ -21,9 +21,11 @@ list with `stock` (`FLStock`), `sr` (`FLSR`), `deviances` (`FLQuant`), `refpts`
 Conditions an FLR operating model on a FLacc fit, as `RCM2MOM()` does for MSEtool and as
 FLOSS needs for an MSE that starts from the assessed history: an `FLStock` (age x year x unit =
 sex x iter) with numbers, F, natural mortality, maturity and weights at age (summed over growth
-groups, weights and maturity numbers-weighted), the Beverton-Holt `FLSR` (a, b from R0, h and
-SSB0; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
+groups, weights and maturity numbers-weighted), the stock-recruitment `FLSR` as fitted
+(a, b: `bevholt`, or `segreg` for the hockey stick, without FLacc's smoothing; `NULL` with a warning for
+other curves; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
 reference points. Iterations: the first is the maximum likelihood fit; the others are draws of
 the fixed effects from their joint normal distribution (`sdreport` covariance), with random
-effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags).
+effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags). With the
+same `seed`, iteration i is the same draw as in [flacc2FLStockR()] and [flacc_sr()], unless those drop invalid draws.
 }

@@ -6,11 +6,13 @@
 #' Conditions an FLR operating model on a FLacc fit, as `RCM2MOM()` does for MSEtool and as
 #' FLOSS needs for an MSE that starts from the assessed history: an `FLStock` (age x year x unit =
 #' sex x iter) with numbers, F, natural mortality, maturity and weights at age (summed over growth
-#' groups, weights and maturity numbers-weighted), the Beverton-Holt `FLSR` (a, b from R0, h and
-#' SSB0; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
+#' groups, weights and maturity numbers-weighted), the stock-recruitment `FLSR` as fitted
+#' (a, b: `bevholt`, or `segreg` for the hockey stick, without FLacc's smoothing; `NULL` with a warning for
+#' other curves; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
 #' reference points. Iterations: the first is the maximum likelihood fit; the others are draws of
 #' the fixed effects from their joint normal distribution (`sdreport` covariance), with random
-#' effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags).
+#' effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags). With the
+#' same `seed`, iteration i is the same draw as in [flacc2FLStockR()] and [flacc_sr()], unless those drop invalid draws.
 #'
 #' @param fit a `flacc_fit`.
 #' @param nsim number of iterations (1 = the fit only).
@@ -21,17 +23,12 @@
 flacc2flr <- function(fit, nsim = 1, seed = 1) {
   if (!requireNamespace("FLCore", quietly = TRUE)) stop("FLCore is needed")
   obj <- fit$obj; best <- obj$env$last.par.best
-  pars <- list(fit$opt$par)
-  if (nsim > 1) {
-    if (is.null(fit$sdrep)) stop("draws need a fit with sdreport (se = TRUE)")
-    set.seed(seed)
-    V <- fit$sdrep$cov.fixed; mu <- fit$opt$par
-    L <- chol_draws(V)
-    for (i in 2:nsim) pars[[i]] <- as.numeric(mu + crossprod(L, stats::rnorm(length(mu))))
-  }
+  pars <- flacc_par_draws(fit, nsim, seed)      # the draws of flacc2FLStockR() and flacc_sr()
   one <- function(x) {
     obj$fn(x); r <- obj$report(obj$env$last.par)
     f <- fit; f$report <- r; f$opt$par <- x
+    # M of the draw (estimated, Lorenzen or yearly M) for the reference points, as fit_flacc() does at the estimates
+    if ((isTRUE(f$setup$est_Mm) || isTRUE(f$setup$lor) || !is.null(r$M_y)) && !is.null(r$M_v)) f$setup$M_v <- as.numeric(r$M_v)
     f$prbrp <- tryCatch(flacc_prbrp(f), error = function(e) NULL)
     f$refpts <- tryCatch(flacc_refpts(f), error = function(e) NULL)
     list(flr = flacc_flr_basic(f), report = r, refpts = f$refpts, par = obj$env$parList(x))
@@ -41,23 +38,26 @@ flacc2flr <- function(fit, nsim = 1, seed = 1) {
   stk <- sims[[1]]$flr$stock
   if (nsim > 1) {
     stk <- FLCore::propagate(stk, nsim)
-    for (sl in c("stock.n", "harvest", "mat", "stock.wt", "catch.wt", "landings.wt", "discards.wt", "catch.n",
-                 "landings.n")) {
+    for (sl in c("stock.n", "harvest", "m", "mat", "stock.wt", "catch.wt", "landings.wt", "discards.wt", "catch.n",
+                 "landings.n", "discards.n")) {
       q <- methods::slot(stk, sl)
       for (i in seq_len(nsim)) q[, , , , , i] <- methods::slot(sims[[i]]$flr$stock, sl)
       methods::slot(stk, sl) <- q
     }
     FLCore::catch(stk) <- FLCore::computeCatch(stk); FLCore::landings(stk) <- FLCore::computeLandings(stk)
-    FLCore::stock(stk) <- FLCore::computeStock(stk)
+    FLCore::discards(stk) <- FLCore::computeDiscards(stk); FLCore::stock(stk) <- FLCore::computeStock(stk)
   }
   yrs <- fit$data$years; b <- fit$data$biol; s <- fit$setup
   h <- fit$report$h %||% b$h
-  ab <- t(vapply(sims, function(z) {
-    R0 <- z$report$R0; S0 <- z$report$SSB0; h <- z$report$h %||% h
-    c(a = 4 * h * R0 / (5 * h - 1), b = S0 * (1 - h) / (5 * h - 1))
-  }, numeric(2)))
-  sr <- FLCore::FLSR(model = "bevholt")
-  FLCore::params(sr) <- FLCore::FLPar(array(t(ab), dim = c(2, nsim), dimnames = list(params = c("a", "b"), iter = seq_len(nsim))))
+  ab <- flacc_sr_ab(lapply(sims, function(z) {
+    hz <- z$report$h %||% h
+    list(sr = fit$settings$sr %||% "bevholt", h = hz, bp = z$report$bp %||% (0.2 / hz), R0e = z$report$R0, S0e = z$report$SSB0)
+  }))
+  sr <- NULL
+  if (is.null(ab)) warning("flacc2flr(): stock-recruitment '", fit$settings$sr, "' is not available as FLSR; sr is NULL") else {
+    sr <- FLCore::FLSR(model = ab$model)
+    FLCore::params(sr) <- ab$params
+  }
   dev <- FLCore::FLQuant(1, dimnames = list(age = "all", year = yrs, iter = seq_len(nsim)))
   for (i in seq_len(nsim)) {
     p <- sims[[i]]$par; sigR <- sims[[i]]$report$sigR %||% s$sigR

@@ -141,7 +141,9 @@ flacc_stock_from_arrays <- function(AA, fit, name = NULL) {
                          catch.wt = cw, landings.wt = lw, discards.wt = dw, stock.wt = q6("stock.wt", "kg"),
                          m = q6("m", "m"), mat = q6("mat", ""), harvest = q6("harvest", "f"),
                          name = name %||% "FLacc", desc = paste("FLacc fit converted with flacc2FLStockR()", format(Sys.Date())))
-  FLCore::m.spwn(stk)[] <- 0; FLCore::harvest.spwn(stk)[] <- 0
+  # spawning at the start of the year; one value per iteration (FLCore's ssb() needs the iterations of harvest)
+  sp <- q6("mat", ""); sp[] <- 0
+  FLCore::m.spwn(stk) <- sp; FLCore::harvest.spwn(stk) <- sp
   FLCore::catch(stk) <- FLCore::computeCatch(stk); FLCore::landings(stk) <- FLCore::computeLandings(stk)
   FLCore::discards(stk) <- FLCore::computeDiscards(stk); FLCore::stock(stk) <- FLCore::computeStock(stk)
   FLCore::range(stk, c("minfbar", "maxfbar")) <- flacc_fbar_ages(fit)
@@ -172,6 +174,28 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
   pars
 }
 
+# stock-recruitment parameters of the draws for FLR: list of the FLCore model name and the FLPar (a, b by iteration),
+# or NULL for a curve without an FLCore model here. D: list by draw with sr, h, bp, R0e, S0e (R0 and SSB0).
+# Beverton-Holt as bevholt (a, b): FLBRP's solver does not take bevholtss3. Hockey stick as segreg.
+flacc_sr_ab <- function(D) {
+  sr <- D[[1]]$sr
+  if (!sr %in% c("bevholt", "hockey")) return(NULL)
+  num <- function(x) as.numeric(x)[1]
+  pm <- switch(sr,
+    bevholt = vapply(D, function(d) { h <- num(d$h); c(a = 4 * h * num(d$R0e), b = num(d$S0e) * (1 - h)) / (5 * h - 1) }, numeric(2)),
+    hockey = vapply(D, function(d) c(a = num(d$R0e) / (num(d$bp) * num(d$S0e)), b = num(d$bp) * num(d$S0e)), numeric(2)))
+  params <- FLCore::FLPar(array(pm, dim = dim(pm), dimnames = list(params = rownames(pm), iter = seq_len(ncol(pm)))))
+  list(model = switch(sr, bevholt = "bevholt", hockey = "segreg"), params = params)
+}
+
+# the same as predictModel (slot sr of FLStockR), from the fwd_draw() lists that also give the reference points: R0 and
+# SSB0 are those of the last recruitment regime, as in refpts
+flacc_sr_model <- function(D) {
+  x <- flacc_sr_ab(D)
+  if (is.null(x)) return(NULL)
+  FLCore::predictModel(model = switch(x$model, bevholt = FLCore::bevholt()$model, segreg = FLCore::segreg()$model), params = x$params)
+}
+
 #' FLStockR from a FLacc fit
 #'
 #' Converts a FLacc fit to an `FLStockR` (an `FLStock` with reference points, FLCore), as `ss2FLStockR()` in FLRef
@@ -197,6 +221,13 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
 #' the last `nyears` years. With sex units, `fbar()` is by sex; `Ftgt` refers to both sexes together, as `fbar()` of
 #' `units = "combined"`. With seasons, `harvest` and `m` are per season (they add up to the annual rates), so the
 #' annual Fbar to compare with `Ftgt` is `seasonSums(fbar(stk))`; spawning (`mat`) is in season 1, at its start.
+#'
+#' **Stock-recruitment** (`sr`, by iteration): the relationship of the same draw as the numbers and reference points, so
+#' that `FLBRP(stk)` uses matching parameters: Beverton-Holt as `bevholt` (`a`, `b`; [flacc_sr()] has the same curve
+#' in steepness, R0 and SSB0, which FLBRP does not take) or hockey stick as `segreg` (`a`, `b`; FLacc's smoothing of
+#' the breakpoint is not in the formula). With recruitment
+#' regimes, the parameters are those of the last regime, as `refpts` ([flacc_sr()] gives the base regime). The
+#' other curves (`settings$sr`) leave the slot empty.
 #' @param fit a `flacc_fit` (with `sdrep` for `nsim` > 1).
 #' @param nsim number of iterations (1: the MLE only).
 #' @param units `"combined"` (default) or `"sex"` (unit F / M in two-sex models).
@@ -218,7 +249,7 @@ flacc2FLStockR <- function(fit, nsim = 1, units = c("combined", "sex"), seasons 
   fit <- flacc_obj(fit); s <- fit$setup; yrs <- fit$data$years
   pars <- flacc_par_draws(fit, nsim, seed)
   sel.years <- utils::tail(yrs, nyears)
-  AA <- list(); RP <- list()
+  AA <- list(); RP <- list(); SR <- list()
   for (i in seq_along(pars)) {
     r <- tryCatch(fit$obj$report(pars[[i]]), error = function(e) NULL)
     if (is.null(r) || !all(is.finite(r$SSB))) next
@@ -227,6 +258,7 @@ flacc2FLStockR <- function(fit, nsim = 1, units = c("combined", "sex"), seasons 
     if (is.null(dr)) next
     rp <- dr$rp
     AA[[length(AA) + 1]] <- a
+    SR[[length(SR) + 1]] <- dr[c("sr", "h", "R0e", "S0e", "bp")]
     RP[[length(RP) + 1]] <- c(Ftgt = flacc_eq_fbar_flr(fit, dr, rp[["Fmsy"]]), Btgt = rp[["SSBmsy"]],
                               MSY = if (is.null(target)) rp[["MSY"]] else rp[["MSY0"]],
                               B0 = rp[["SSB0"]], R0 = rp[["R0"]], Blim = blim * rp[["SSBmsy"]], Bthr = bthr * rp[["SSBmsy"]],
@@ -239,7 +271,8 @@ flacc2FLStockR <- function(fit, nsim = 1, units = c("combined", "sex"), seasons 
   stk <- flacc_stock_from_arrays(AA, fit, name)
   rp <- do.call(rbind, RP)
   refpts <- FLCore::FLPar(array(t(rp), dim = c(ncol(rp), nrow(rp)), dimnames = list(params = colnames(rp), iter = seq_len(nrow(rp)))))
-  out <- FLCore::FLStockR(stk, refpts = refpts)
+  srm <- flacc_sr_model(SR)
+  out <- if (is.null(srm)) FLCore::FLStockR(stk, refpts = refpts) else FLCore::FLStockR(stk, refpts = refpts, sr = srm)
   attr(out, "m_input") <- AA[[1]]$m_input
   out
 }
