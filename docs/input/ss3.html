@@ -229,6 +229,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
    
   <ul>
   <li><a href="#convert" id="toc-convert" class="nav-link active" data-scroll-target="#convert">Convert</a></li>
+  <li><a href="#what-the-converter-carries-over" id="toc-what-the-converter-carries-over" class="nav-link" data-scroll-target="#what-the-converter-carries-over">What the converter carries over</a></li>
   <li><a href="#plot-the-data" id="toc-plot-the-data" class="nav-link" data-scroll-target="#plot-the-data">Plot the data</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/input/ss3.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -320,7 +321,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>nseason</code></td>
-<td>use SS3’s seasons in the dynamics</td>
+<td>use SS3’s seasons in the dynamics (default <code>TRUE</code>: a seasonal SS3 model stays seasonal)</td>
 </tr>
 <tr class="even">
 <td><code>comp_error</code></td>
@@ -333,14 +334,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
+<section id="what-the-converter-carries-over" class="level2">
+<h2 class="anchored" data-anchor-id="what-the-converter-carries-over">What the converter carries over</h2>
+<p>Besides data and structure, the converter sets the FLacc settings that reproduce SS3’s details: the F method and SS3’s catch likelihood, initial F by fleet and season, the estimated M with its prior, the extra SD of the indices, survey timing by year, length keys by sub-season, selectivity mirrors and SS3’s small-fish rule, tail compression, shared Dirichlet-multinomial weights with their prior, joint-sex age-at-length samples, the steepness prior on SS3’s bounds, and SS3’s F and q as start values. Each is listed in <code>inp$notes</code>; they are ordinary settings (<a href="../model/settings.html">Settings</a>), so a converted model can switch any of them off, and any FLacc model can use them.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(inp<span class="sc">$</span>notes, <span class="dv">12</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [1] "fleet FL1_Trawls: SS3 retention (inflection 25.33, width 2.12; random walk 2005-2025)"                                                                              </span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [2] "fleet FL2_Gillnets: SS3 retention (inflection 34.37, width 2.7)"                                                                                                    </span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [3] "Dirichlet-multinomial in SS3: its effective sample sizes used with the multinomial"                                                                                 </span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [4] "growth of sex F: SS3 growth (L1 at A1, K, Linf; CV=f(LAA)) at the exact sampling times (plus group: SS3's values interpolated)"                                     </span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [5] "growth of sex F: SS3's mean length and SD at age (start and middle of the year) used for the length keys (SS3 growth option 1; von Bertalanffy differs by up to 6%)"</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [6] "growth of sex M: SS3 growth (L1 at A1, K, Linf; CV=f(LAA)) at the exact sampling times (plus group: SS3's values interpolated)"                                     </span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [7] "growth of sex M: SS3's mean length and SD at age (start and middle of the year) used for the length keys (SS3 growth option 1; von Bertalanffy differs by up to 1%)"</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [8] "M varies with age in SS3: M at age used"                                                                                                                            </span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  [9] "catch SE by year from SS3 (FL1_Trawls 0.1/0.2, FL2_Gillnets 0.01/0.1/0.15)"                                                                                         </span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [10] "SS3 tail compression of length samples (140 samples): outer bins pooled into the first and last used bin"                                                           </span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [11] "catch weight of the selected fish by fleet (selectivity at length x weight at length), as SS3"                                                                      </span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [12] "SS3 F method 4: F as parameters for FL1_Trawls, FL2_Gillnets, hybrid for the others; SS3's catch likelihood 0.5 ((log(1.1 C) - log(Cpred + 0.1 C)) / se)^2"</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
 <section id="plot-the-data" class="level2">
 <h2 class="anchored" data-anchor-id="plot-the-data">Plot the data</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(inp<span class="sc">$</span>data)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(inp<span class="sc">$</span>data)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="ss3_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
+<p><img src="ss3_files/figure-html/unnamed-chunk-5-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="768"></p>
 </figure>
 </div>
 </div>
@@ -831,61 +851,74 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
   <div class="nav-page nav-page-next">
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="sourceCode" id="cb5" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Stock Synthesis"</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "From an SS3 report to a FLacc data object"</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>FLacc reads an SS3 model from its report, as read by <span class="in">`r4ss::SS_output()`</span> and saved as an <span class="in">`.rds`</span>; r4ss itself is not</span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>needed. The converter takes the data as SS3 used them (with SS3's sample sizes and SEs), the biology at SS3's</span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>estimates (growth and M by sex, maturity, weight), the selectivity forms with SS3's estimates as start values, and the</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>settings that follow from the SS3 run (sexes, seasons, recruitment, retention). The example is the black-bellied</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>anglerfish of the <span class="co">[</span><span class="ot">integrated tab</span><span class="co">](../integrated/anglerfish.qmd)</span> (ICES ank.27.78abd).</span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>rep <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"ank_78abd/ank.27.78abd.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">years =</span> <span class="fu">paste</span>(rep<span class="sc">$</span>startyr, rep<span class="sc">$</span>endyr, <span class="at">sep =</span> <span class="st">"-"</span>), <span class="at">sexes =</span> rep<span class="sc">$</span>nsexes, <span class="at">seasons =</span> rep<span class="sc">$</span>nseasons,</span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>  <span class="at">fleets =</span> <span class="fu">paste</span>(rep<span class="sc">$</span>FleetNames, <span class="at">collapse =</span> <span class="st">", "</span>))</span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="fu">## Convert</span></span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_input()`</span> reads several sources; for an SS3 report it calls <span class="in">`ss3rep_to_flacc()`</span>. The result holds the data</span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>object, the settings and the selectivity starts:</span>
-<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> <span class="fu">flacc_input</span>(rep, <span class="at">type =</span> <span class="st">"ss3rep"</span>, <span class="at">sel_form =</span> <span class="st">"ss3"</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp)</span>
-<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>inp<span class="sc">$</span>data</span>
-<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>| Argument | Meaning |</span>
-<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>|---|---|</span>
-<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel`</span> | <span class="in">`"ss3"`</span> (default) estimate what SS3 estimates; <span class="in">`"fixed"`</span> fix selectivity at SS3's values (the SS3 approximation); <span class="in">`"estimated"`</span> estimate all |</span>
-<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel_form`</span> | <span class="in">`"flicc"`</span> (default) SS3 size patterns as the FLicc forms; <span class="in">`"ss3"`</span> keep SS3's own forms |</span>
-<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>| <span class="in">`nseason`</span> | use SS3's seasons in the dynamics |</span>
-<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>| <span class="in">`comp_error`</span> | <span class="in">`"mn"`</span> multinomial with SS3's effective sample sizes, or <span class="in">`"dm"`</span> Dirichlet-multinomial |</span>
-<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>| <span class="in">`retention`</span> | read SS3's retention curves and discards (default <span class="in">`TRUE`</span>) |</span>
-<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="fu">## Plot the data</span></span>
-<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
-<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(inp<span class="sc">$</span>data)</span>
-<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>The data object can be fitted as it is with <span class="in">`fit_flacc(inp$data, inp$settings, sel_init = inp$sel_init)`</span>, or used as</span>
-<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>the start of a simpler model (fewer fleets, years or sexes). The <span class="co">[</span><span class="ot">integrated tab</span><span class="co">](../integrated/index.qmd)</span> does this for</span>
-<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>two ICES stocks.</span>
-<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>Other sources read by <span class="in">`flacc_input()`</span>: <span class="in">`type = "ss3"`</span> reads an SS3 data file directly, <span class="in">`"flr"`</span> FLR objects (as</span>
-<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">FLR objects</span><span class="co">](flr.qmd)</span>) and <span class="in">`"csv"`</span> the FLacc csv format (<span class="in">`read_flacc_csv()`</span>).</span>
+<div class="sourceCode" id="cb6" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Stock Synthesis"</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "From an SS3 report to a FLacc data object"</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(FLacc)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>FLacc reads an SS3 model from its report, as read by <span class="in">`r4ss::SS_output()`</span> and saved as an <span class="in">`.rds`</span>; r4ss itself is not</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>needed. The converter takes the data as SS3 used them (with SS3's sample sizes and SEs), the biology at SS3's</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>estimates (growth and M by sex, maturity, weight), the selectivity forms with SS3's estimates as start values, and the</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>settings that follow from the SS3 run (sexes, seasons, recruitment, retention). The example is the black-bellied</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>anglerfish of the <span class="co">[</span><span class="ot">integrated tab</span><span class="co">](../integrated/anglerfish.qmd)</span> (ICES ank.27.78abd).</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>rep <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">system.file</span>(<span class="st">"extdata"</span>, <span class="st">"ank_78abd/ank.27.78abd.rds"</span>, <span class="at">package =</span> <span class="st">"FLacc"</span>))</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">years =</span> <span class="fu">paste</span>(rep<span class="sc">$</span>startyr, rep<span class="sc">$</span>endyr, <span class="at">sep =</span> <span class="st">"-"</span>), <span class="at">sexes =</span> rep<span class="sc">$</span>nsexes, <span class="at">seasons =</span> rep<span class="sc">$</span>nseasons,</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>  <span class="at">fleets =</span> <span class="fu">paste</span>(rep<span class="sc">$</span>FleetNames, <span class="at">collapse =</span> <span class="st">", "</span>))</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="fu">## Convert</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="in">`flacc_input()`</span> reads several sources; for an SS3 report it calls <span class="in">`ss3rep_to_flacc()`</span>. The result holds the data</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>object, the settings and the selectivity starts:</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>inp <span class="ot">&lt;-</span> <span class="fu">flacc_input</span>(rep, <span class="at">type =</span> <span class="st">"ss3rep"</span>, <span class="at">sel_form =</span> <span class="st">"ss3"</span>, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(inp)</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>inp<span class="sc">$</span>data</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>| Argument | Meaning |</span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>|---|---|</span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel`</span> | <span class="in">`"ss3"`</span> (default) estimate what SS3 estimates; <span class="in">`"fixed"`</span> fix selectivity at SS3's values (the SS3 approximation); <span class="in">`"estimated"`</span> estimate all |</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>| <span class="in">`sel_form`</span> | <span class="in">`"flicc"`</span> (default) SS3 size patterns as the FLicc forms; <span class="in">`"ss3"`</span> keep SS3's own forms |</span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>| <span class="in">`nseason`</span> | use SS3's seasons in the dynamics (default <span class="in">`TRUE`</span>: a seasonal SS3 model stays seasonal) |</span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>| <span class="in">`comp_error`</span> | <span class="in">`"mn"`</span> multinomial with SS3's effective sample sizes, or <span class="in">`"dm"`</span> Dirichlet-multinomial |</span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a>| <span class="in">`retention`</span> | read SS3's retention curves and discards (default <span class="in">`TRUE`</span>) |</span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a><span class="fu">## What the converter carries over</span></span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>Besides data and structure, the converter sets the FLacc settings that reproduce SS3's details: the F method and SS3's</span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a>catch likelihood, initial F by fleet and season, the estimated M with its prior, the extra SD of the indices, survey</span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a>timing by year, length keys by sub-season, selectivity mirrors and SS3's small-fish rule, tail compression, shared</span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a>Dirichlet-multinomial weights with their prior, joint-sex age-at-length samples, the steepness prior on SS3's bounds,</span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>and SS3's F and q as start values. Each is listed in <span class="in">`inp$notes`</span>; they are ordinary settings</span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>(<span class="co">[</span><span class="ot">Settings</span><span class="co">](../model/settings.qmd)</span>), so a converted model can switch any of them off, and any FLacc model can use them.</span>
+<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(inp<span class="sc">$</span>notes, <span class="dv">12</span>)</span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a><span class="fu">## Plot the data</span></span>
+<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 6</span></span>
+<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(inp<span class="sc">$</span>data)</span>
+<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a>The data object can be fitted as it is with <span class="in">`fit_flacc(inp$data, inp$settings, sel_init = inp$sel_init)`</span>, or used as</span>
+<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a>the start of a simpler model (fewer fleets, years or sexes). The <span class="co">[</span><span class="ot">integrated tab</span><span class="co">](../integrated/index.qmd)</span> does this for</span>
+<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a>two ICES stocks.</span>
+<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a>Other sources read by <span class="in">`flacc_input()`</span>: <span class="in">`type = "ss3"`</span> reads an SS3 data file directly, <span class="in">`"flr"`</span> FLR objects (as</span>
+<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">FLR objects</span><span class="co">](flr.qmd)</span>) and <span class="in">`"csv"`</span> the FLacc csv format (<span class="in">`read_flacc_csv()`</span>).</span>
 </code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

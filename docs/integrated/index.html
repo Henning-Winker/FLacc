@@ -211,8 +211,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-        
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#how-closely-flacc-reproduces-ss3" id="toc-how-closely-flacc-reproduces-ss3" class="nav-link active" data-scroll-target="#how-closely-flacc-reproduces-ss3">How closely FLacc reproduces SS3</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/integrated/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content" id="quarto-document-content">
@@ -264,11 +270,57 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
+<section id="how-closely-flacc-reproduces-ss3" class="level2">
+<h2 class="anchored" data-anchor-id="how-closely-flacc-reproduces-ss3">How closely FLacc reproduces SS3</h2>
+<p>Converted with <code>sel_form = "ss3"</code> and refitted in FLacc (SS3’s own estimates as start values):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Assessment</th>
+<th>SSB, FLacc / SS3 (all years)</th>
+<th>Estimated parameters</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Pacific hake (US/Canada)</td>
+<td>1.000</td>
+<td>M, h, lnR0, Dirichlet-multinomial weights, recruitment and selectivity deviations as SS3 (e.g.&nbsp;h 0.8542 vs 0.8543)</td>
+</tr>
+<tr class="even">
+<td>Pandalus 3a4a (this tab)</td>
+<td>0.9994-1.0003</td>
+<td>all 1,045 parameters within 0.18 SE of SS3’s</td>
+</tr>
+<tr class="odd">
+<td>Anglerfish 7.b-k, 8.a-b,d (monk)</td>
+<td>0.999-1.003</td>
+<td>selectivity, q and weights as SS3</td>
+</tr>
+<tr class="even">
+<td>Blue shark, mako (N Atlantic)</td>
+<td>0.99-1.01</td>
+<td>depletion as SS3</td>
+</tr>
+<tr class="odd">
+<td>Sole 4</td>
+<td>0.96-1.00</td>
+<td>lnR0, q, recruitment deviations as SS3</td>
+</tr>
+</tbody>
+</table>
+<p>At SS3’s estimates FLacc gives SS3’s numbers at age, SSB, catch, discards and index expectations to about 1e-4. The <a href="../input/ss3.html">SS3 input page</a> lists the SS3 details the converter carries over.</p>
 <p>These are the most complex models in the guide but not the most data-poor; read the <a href="../data-moderate/index.html">data-moderate</a> pages first for the basic workflow.</p>
 
 
 <!-- -->
 
+</section>
 
 </main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
@@ -769,8 +821,23 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 <span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Pandalus</span><span class="co">](pandalus.qmd)</span> | pra.27.3a4a (ICES) | four seasons, sex change, retention and discards, many fleets and sample partitions |</span>
 <span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>| <span class="co">[</span><span class="ot">Black-bellied anglerfish</span><span class="co">](anglerfish.qmd)</span> | ank.27.78abd (ICES) | two sexes, length compositions, two fleets and two surveys: a simpler integrated model |</span>
 <span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>These are the most complex models in the guide but not the most data-poor; read the <span class="co">[</span><span class="ot">data-moderate</span><span class="co">](../data-moderate/index.qmd)</span></span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>pages first for the basic workflow.</span></code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="fu">## How closely FLacc reproduces SS3</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>Converted with <span class="in">`sel_form = "ss3"`</span> and refitted in FLacc (SS3's own estimates as start values):</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>| Assessment | SSB, FLacc / SS3 (all years) | Estimated parameters |</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>|---|---|---|</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>| Pacific hake (US/Canada) | 1.000 | M, h, lnR0, Dirichlet-multinomial weights, recruitment and selectivity deviations as SS3 (e.g. h 0.8542 vs 0.8543) |</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>| Pandalus 3a4a (this tab) | 0.9994-1.0003 | all 1,045 parameters within 0.18 SE of SS3's |</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>| Anglerfish 7.b-k, 8.a-b,d (monk) | 0.999-1.003 | selectivity, q and weights as SS3 |</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>| Blue shark, mako (N Atlantic) | 0.99-1.01 | depletion as SS3 |</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>| Sole 4 | 0.96-1.00 | lnR0, q, recruitment deviations as SS3 |</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>At SS3's estimates FLacc gives SS3's numbers at age, SSB, catch, discards and index expectations to about 1e-4. The</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">SS3 input page</span><span class="co">](../input/ss3.qmd)</span> lists the SS3 details the converter carries over.</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>These are the most complex models in the guide but not the most data-poor; read the <span class="co">[</span><span class="ot">data-moderate</span><span class="co">](../data-moderate/index.qmd)</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>pages first for the basic workflow.</span></code><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></pre></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">
@@ -780,7 +847,7 @@ window.document.addEventListener("DOMContentLoaded", function (event) {
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    <div class="toc-actions"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/integrated/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/henning-winker/flacc/blob/main/guide/integrated/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/henning-winker/flacc/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
     <div class="nav-footer-right">
 <p>Built with <a href="https://quarto.org">Quarto</a></p>
 </div>

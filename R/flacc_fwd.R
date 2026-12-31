@@ -63,7 +63,7 @@ fwd_eq <- function(F, d) {
 
 # MSY reference points of a draw for the forecast selectivity (Beverton-Holt or hockey stick as fitted)
 fwd_refpts <- function(d) {
-  y <- function(F) { e <- fwd_eq(F, d); eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta) * c(e[["YPR"]], e[["SBPR"]]) }
+  y <- function(F) { e <- fwd_eq(F, d); eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta, d$srpars) * c(e[["YPR"]], e[["SBPR"]]) }
   Fg <- c(seq(0, 1, by = 0.02), seq(1.1, 5, by = 0.1)); Yg <- vapply(Fg, function(F) y(F)[1], 0)
   i <- which.max(Yg)
   Fmsy <- if (i > 1 && i < length(Fg)) stats::optimize(function(F) -y(F)[1], Fg[c(i - 1, i + 1)], tol = 1e-6)$minimum else Fg[i]
@@ -75,7 +75,7 @@ fwd_refpts <- function(d) {
 # MSY names (Fmsy = Ftgt, MSY = yield at Ftgt, SSBmsy = Btgt) so the projection code is unchanged, with the MSY values
 # kept as Fmsy0, MSY0, SSBmsy0
 fwd_refpts_proxy <- function(d, btgt, rp = d$rp) {
-  eqS <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta)
+  eqS <- function(F) { e <- fwd_eq(F, d); R <- eq_recruit(e[["SBPR"]], d$sr, d$R0e, d$S0e, d$h, d$bp, d$gamma, d$zfrac, d$sbeta, d$srpars)
     c(SSB = R * e[["SBPR"]], Y = R * e[["YPR"]]) }
   Fh <- 0.1; while (Fh < 50 && eqS(Fh)[["SSB"]] / d$S0e > btgt) Fh <- Fh * 1.5
   Ft <- stats::uniroot(function(F) eqS(F)[["SSB"]] / d$S0e - btgt, c(0, Fh), tol = 1e-8)$root
@@ -104,7 +104,7 @@ fwd_draw <- function(fit, r, sel.years, rec.years, shares, rdev = NULL, target =
             mat = as.numeric(r$mat_v %||% s$mat_v), cwt = as.numeric(r$cwt_v %||% s$cwt_v),
             na = s$na, nb = s$nb %||% s$ng, wb = s$wb %||% s$wg, age0 = s$age0, src = s$src, plus_pos = s$plus_pos, sc = s$sc,
             sr = st$sr %||% "bevholt", h = r$h %||% fit$data$biol$h, R0 = r$R0, S0 = r$SSB0, mR = mR, rtype = rtype,
-            gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, sigR = r$sigR %||% s$sigR, rho = as.numeric(r$rhoR %||% 0), rdev = as.numeric(rdev %||% 0),
+            gamma = st$hs.gamma %||% 0.1, zfrac = st$sr.zfrac, sbeta = st$sr.beta, srpars = list(c = st$sr.c, gamma = st$sr.gamma), sigR = r$sigR %||% s$sigR, rho = as.numeric(r$rhoR %||% 0), rdev = as.numeric(rdev %||% 0),
             R = as.numeric(r$R), SSB = as.numeric(r$SSB), Fyear = Fm, Cpred = r$Cpred)
   d$bp <- r$bp %||% (0.2 / d$h)
   if (!is.null(r$yv)) d$yw <- Reduce(`+`, Map(`*`, lapply(r$yv, as.numeric), sh))   # retention: catch = landings
@@ -123,6 +123,11 @@ fwd_srf <- function(S, d) {
   if (d$sr == "survival") {
     R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
     return((if (d$rtype == "R0") 1 else d$mR) * sr_survival(S, R0, S0, d$zfrac, d$sbeta))
+  }
+  if (d$sr %in% c("ricker", "shepherd", "ricker_power", "none", "bh_flat")) {
+    R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
+    R <- sr_curve(S, R0, S0, d$sr, d$h, d$srpars %||% list())
+    return(if (d$rtype != "R0") d$mR * R else R)
   }
   if (d$sr == "bevholt") {
     R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0

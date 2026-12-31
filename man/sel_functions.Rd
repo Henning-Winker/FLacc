@@ -50,4 +50,12 @@ deviations carry over directly; packed = SS3 values):
 * `ss3_rw_age` (P1, ..., one per age 0:tmax): age pattern 17, the random walk over ages. The log selectivity is the
   cumulative sum of the parameters (each the change from the previous age), scaled to a maximum of 1; -999 keeps the
   previous age's value, and -1000 sets the selectivity at that age to zero (any age, as in SS3).
+* `ss3_explogistic` / `ss3_explogistic_age` (asc_rate, peak_frac, desc_rate): size 25 / age 26, exponential
+  logistic.
+* `ss3_dlogistic` / `ss3_dlogistic_age` (asc_infl, asc_slope, desc_infl, desc_slope, first, offset): size 9 / age
+  19, simple double logistic; `first` (a length or age here) and `offset` (0/1) are fixed specifications.
+* `ss3_dnormal_plateau` (peak1, peak2, ascend_se, descend_se): size 22, double normal with a plateau (CASAL).
+* `ss3_range` / `ss3_range_age` (first, last): size or age 11, selectivity 1 from `first` to `last` (lengths or
+  ages), near 0 elsewhere; fixed.
+* `ss3_revise_age` (P1, ..., one per age): age 14, 1 / (1 + exp(-(p + 9 - max(p)))).
 }

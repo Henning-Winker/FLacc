@@ -6,7 +6,7 @@
 \usage{
 ss3rep_to_flacc(
   rep,
-  nseason = FALSE,
+  nseason = TRUE,
   sel = c("ss3", "fixed", "estimated"),
   sel_form = c("flicc", "ss3"),
   comp_error = c("mn", "dm"),
@@ -17,7 +17,8 @@ ss3rep_to_flacc(
 \arguments{
 \item{rep}{an `r4ss::SS_output()` list, or the path of an `.rds` holding one.}
 
-\item{nseason}{use SS3's seasons in the dynamics (catch by season) when SS3 has more than one.}
+\item{nseason}{use SS3's seasons in the dynamics (catch, F and samples by season) when SS3 has more than one (default);
+FALSE collapses them to an annual model.}
 
 \item{sel}{how selectivity is set up: `"ss3"` (default) estimates what SS3 estimates and fixes
 what SS3 fixes, starting from SS3's values; `"fixed"` fixes every parameter at SS3's values

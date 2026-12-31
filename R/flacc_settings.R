@@ -5,11 +5,22 @@
 #' indices, so the three packages can be set up alike.
 #'
 #' **Growth groups and lengths (FLicc)**
-#' * `ngtg` (13), `maxsd` (3), `CVL` (0.1): growth-type groups, their range in SDs of Linf and
+#' * `gtg_grid` (`"gh"`): spacing of the growth-type groups, `"gh"` (Gauss-Hermite nodes and weights; the best
+#'   approximation of a normal spread with few groups) or `"equal"` (equally spaced over +-`maxsd`, normal weights).
+#'   Five Gauss-Hermite groups are the default: in the FLacc paper simulation they removed the F bias of one group
+#'   (Rosa Lee's phenomenon; -11% to -17% in F) at 3-5 times its run time, and more equally spaced groups were slower
+#'   and no better (SS3's platoons and the SS-DL default of 5 likewise).
+#' * `ngtg` (5), `maxsd` (3), `CVL` (0.1): growth-type groups, their range in SDs of Linf and
 #'   the total CV of length at age. `cv_res`: within-group CV (default `CVL / sqrt(ngtg)`, as FLOSS;
 #'   FLicc's GTGs have none, which a model with explicit ages needs for smooth gradients).
 #'   `gtg_warm` (TRUE): with `ngtg` > 1 and no start values, start from a fit with one group (fitted first, without
 #'   the Hessian); a fit with many groups from the default start can drift to a large-stock solution with F near zero.
+#'   `restarts` (2): when nlminb stops with a gradient above 0.1 (e.g. relative convergence along a ridge such as M and
+#'   R0), restart it from where it stopped, up to this many times, keeping the better solution.
+#'   `runaway_retry` (TRUE): when a fit without start values is a runaway (F near zero in all years), refit from R0
+#'   starts of 2, 0.5 and 4 times the default and keep the first refit that is not a runaway and has a lower objective
+#'   (`fit$runaway_retry` records it). A runaway that remains is the optimum for these data (e.g. no information on the
+#'   scale), not a start problem.
 #' * `obs_model`: `"mn"` multinomial (default) or `"dm"` Dirichlet-multinomial;
 #'   `dm_theta` `"saturating"` (alpha0 = beta) or `"linear"` (alpha0 = theta n, SS3's Dirichlet-multinomial
 #'   option 1), as FLicc. `dm_lntheta`: start values of ln(theta) by gear (named; SS3's from [ss3rep_to_flacc()]);
@@ -19,7 +30,9 @@
 #'
 #' **Catch, F and recruitment**
 #' * `catch.sd` (0.05): SD of log catch (FLicc); one value, or one per fleet (named, or in fleet order), e.g. a
-#'   larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets).
+#'   larger SD for a discard fleet fitted to uncertain discard estimates (SS3 bycatch fleets); or a years x fleets
+#'   matrix (columns by fleet name or in fleet order), SD by year as SS3's catch SE ([ss3rep_to_flacc()] sets it when
+#'   SS3's SE changes over years). The F method (`"auto"`) and reference tables use the median by fleet.
 #' * `sigmaF`: `NULL` (default) = F free in each year and fleet (catch conditioning, as RCM and
 #'   JABBA3 `frw = "gaps"`); a number = random walk penalty on log F with that SD (FLicc).
 #' * `init`: `"unfished"` or `"F"` (equilibrium at an estimated initial F of the first fleet).
@@ -62,10 +75,13 @@
 #'   Years without information on recruitment (before the first length data of the recruited ages,
 #'   or the last years) are better left out or kept short.
 #' * `early_devs` (0): number of ages (1, 2, ...) in the initial numbers with deviations (SS3 early
-#'   deviations), for a first year that is not in equilibrium.
+#'   deviations), for a first year that is not in equilibrium; at most the oldest age below the plus group.
 #' * `h.prior_type` (`"logitnormal"`): form of the steepness prior; `"beta"`: SS3's full beta (Pr_type 2) with
-#'   `h.prior = c(mean, SD)` on `h.bounds`.
+#'   `h.prior = c(mean, SD)` on `h.prior_bounds` (SS3's parameter bounds; default `h.bounds`).
 #' * `dm_bounds` (NULL): bounds of ln(theta) of the Dirichlet-multinomial (default -5, 5; SS3's from the converter).
+#' * `dm_share` (NULL): named by gear, the gear whose theta it uses (SS3: one theta per fleet for its retained,
+#'   discard and whole-catch samples). `dm_prior` (NULL): `c(mean, sd)`, normal prior on ln(theta) of each estimated
+#'   theta (SS3's DM parameter prior; both set by [ss3rep_to_flacc()]).
 #' * `sex_change` (NULL): sequential hermaphroditism, `list(from = "M", rate = )` with the fraction of fish of each age
 #'   (0..tmax) that change sex (protandry from males, `from = "F"` protogyny), or `a50`, `sd`, `asym` (SS3:
 #'   asym x pnorm((age - a50) / sd)); `timing = "age"` (default: on ageing, once a year) or `"season"` (at the start of
@@ -109,7 +125,16 @@
 #'   age-length likelihood of each gear). [tune_flacc()] sets `lfd` by Francis (2011) weighting.
 #'
 #' **Indices (JABBA3)**
-#' * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`).
+#' * `catch_mult` (NULL): named by fleet, catch multipliers (SS3: observed catch = multiplier x model catch), start or
+#'   fixed values; `catch_mult_est`: fleets whose multiplier is estimated. Fleets with F as parameters only (hybrid fleets
+#'   take their catch exactly).
+#' * `q_power` (NULL): names of indices with a power relationship I = q x^(1 + c), c estimated (SS3 Q link 3);
+#'   `q_est` (FALSE): estimate q also for the indices `"dep"`, `"rdev"`, `"SSBrdev"` (fixed at 1 otherwise).
+#' * `index_dist` (NULL): named by index, `"lognormal"` (default), a number (Student's t on the log scale with that many
+#'   degrees of freedom, SS3 error type > 0) or `"normal"` (normal in index units, the SE in index units; SS3 error
+#'   type -1).
+#' * `obs.error = "additive"`: total SD = sqrt(se^2 + sdi^2), se from the input (`index.var()`); `"ss3"`: SS3's
+#'   extra SD (Q_extraSD), total SD = se + sdi. `sdi.start` (NULL): start values of the additional SD by variance group.
 #' * `sdi.est` (TRUE): estimate the additional SD by variance group (or one logical per group);
 #'   `sdi.bound` (1): soft upper bound. `sdi.prior` (`c(0.001, 0.001)`): JABBA's gamma prior on
 #'   1/sdi^2, which keeps sdi from drifting to 0 (a flat direction that slows convergence) without
@@ -147,6 +172,10 @@
 #'   male estimates move together and `linf.sd` / `k.sd` for males are priors on the offsets (around
 #'   the input ratio). Estimating only the male offsets (map female `NA`) is the same model as
 #'   estimating male values directly.
+#' * `est_M` (FALSE): estimate natural mortality as a multiplier on the input M at all ages and sexes (SS3 NatM
+#'   estimated); `M.prior` (NULL): `list(type = "lognormal", mean = , sd = )` on log M (SS3 Pr_type 3; `mean` on the log
+#'   scale) or `type = "normal"` on M, at the reference M (median input M of the first sex); `M.bounds` (NULL):
+#'   bounds on that M. Reported as `M_est`. [ss3rep_to_flacc()] sets them when SS3 estimates a constant M.
 #' * `est_Mm` (FALSE): with two sexes, estimate male natural mortality as the females' M at age
 #'   x exp(offset) (one parameter; start at the input ratio of mean M, male / female; the male M at age
 #'   then has the females' shape). `Mm.sd`: prior SD of the log offset around that start (`NULL` = flat).
@@ -173,6 +202,10 @@
 #'   Rochet 2010) with the breakpoint at `bp` x SSB0, scaled so that R(SSB0) = R0; `hs.gamma` (0.1)
 #'   sets the smoothing as a fraction of the breakpoint. Its equivalent steepness R(0.2 SSB0)/R0
 #'   = min(1, 0.2 / bp) is reported as `h_eq`.
+#' * Further curves as in SS3 (h estimable as for "bevholt"): "ricker" (SRR 2: R0 x exp(h (1 - x)), x = SSB/SSB0;
+#'   set `h.bounds` above 1), "bh_flat" (SRR 6: Beverton-Holt, R0 beyond SSB0), "shepherd" (SRR 8, shape `sr.c`),
+#'   "ricker_power" (SRR 9, power `sr.gamma`; Punt & Cope 2019) and "none" (SRR 4: mean recruitment R0, no
+#'   stock-recruitment relationship).
 #' * With `est_h = TRUE` the breakpoint is estimated on a bounded logit within `hs.bounds`
 #'   (default c(0.01, 0.5), soft bounds as FLSRTMB's `lplim`/`uplim`; the upper bound 0.5 allows an
 #'   equivalent steepness down to 0.4) with prior `hs.prior` = c(mean, CV) on the breakpoint
@@ -190,6 +223,12 @@
 #' **Settlement and the initial state**
 #' * `settle` (0): time of settlement as a fraction of the year (SS3 (Settle_Month - 1) / 12). Age-0 fish are in the
 #'   stock after settlement only: their M and F are scaled by 1 - settle (dynamics, equilibria, reference points).
+#'   Several times give settlement groups (SS3 settlement morphs): the growth groups are repeated once per settlement,
+#'   with shares `settle_frac` of the recruits (default equal) and an age offset for growth `settle_dt` (real age =
+#'   age + time - settle_dt; default the settlement time less the earliest one). With seasons, each time must be the
+#'   start of a season. `settle_est = TRUE` estimates the shares (multinomial logit against the first settlement,
+#'   started at `settle_frac`); `settle_dev = list(years, sd = 0.5, type = "rw" or "iid")` adds deviations of the
+#'   shares by year with that SD (and estimates the base shares), as `areas$dev` for the recruitment split by area.
 #' * `catch_wt` (`"age"`): catch weight at age. `"age"`: each row's mean weight at mid-year; `"selected"`: the mean weight
 #'   of the fish each fleet selects, from selectivity at length and weight at length through the mid-year length key (as
 #'   SS3); fleets with selectivity at age, empirical weight at age and explicit seasons keep the mean weight. Reference
@@ -238,7 +277,11 @@
 #'     23 = the same, keeping the last value after the last year (SS3 21-25). Deviations are N(0, 1)
 #'     (SS3 dev_PH > 0, dev_autocorr 0). 2 (or 22) = additive, P(y) = P + dev(y) se in the deviation years only
 #'     (SS3 _DEVadd_; 1, multiplicative, is read as additive on the parameter's scale).
+#'   - `at` (optional): years of the deviations, in place of the range in `years`: with link 23, a step at each
+#'     year that holds to the next (time blocks; [tv_block()]).
 #'   E.g. the SS3 hake OTB peak: `list(OTB = list(par = 1, years = c(2002, 2024), se = 1.5, link = 23))`.
+#'   Parameters can be named (FLicc forms: `mode`, `lsd`, `rsd`, `SL50`, ...), with [tv_rw()] and [tv_block()]:
+#'   `list(gillnet = list(mode = tv_block(c(2010, 2018)), rsd = tv_rw(2015:2024, se = 0.2)))`; several per gear.
 #'   Several parameters of one gear: an unnamed list of specs, e.g. a block from 2013 on all three parameters of a
 #'   double normal: `list(net = lapply(1:3, function(k) list(par = k, years = c(2013, 2013), se = 5, link = 23)))`.
 #'   Reference points, forecasts and the SS3-style report use the end-year selectivity.
@@ -280,8 +323,25 @@
 #' * `comp_part` (NULL): by gear, the part of the catch its length samples measure: "retained" (default for fleets
 #'   with retention), "discard" or "total".
 #' * `comp_nkeep` (NULL): by gear, SS3 CompressBins: length bins from `nkeep` on pooled (observed and expected).
+#' * `comp_tail` (NULL): SS3 tail compression (`mintailcomp`): by gear, a data frame `year, lo, hi` of the first and
+#'   last length bin used in each sample (lower limits); the bins below `lo` are pooled into `lo` and those above `hi`
+#'   into `hi`, observed and expected, before `add_to_comp`. [ss3rep_to_flacc()] sets it from SS3's `lendbase`.
 #' * `comp_sex_joint` (FALSE): sexed length samples always fitted jointly over length and sex (SS3), also when one
 #'   sex has no fish in the sample (default: within the measured sex).
+#' * `sel_minL` (NULL): SS3's rule for population length bins below the first data bin: the selectivity of the SS3
+#'   forms is that at this length (mid of the first data bin) times (L / sel_minL)^2.
+#' * `comp_bins` (NULL): lower edges of data length bins wider than the length grid (all among `data$LB`): the
+#'   expected length compositions are pooled into these bins (SS3 data bins over finer population bins).
+#' * `sr_ss3_dev` (NULL): SS3's survival-based stock-recruitment (type 7) applies the recruitment deviation inside the
+#'   expected recruitment as well: the bias correction twice in every year, and the deviation twice in the years given
+#'   (SS3's late deviations). NULL: the deviation once.
+#' * `alk_sex_joint` (FALSE): female and male age-at-length samples of a gear and year with the same lengths are
+#'   fitted jointly (age and sex at length, SS3 Sexes 3) instead of age at length given sex.
+#' * `sel_mirror` (NULL): named list, gear = source gear: the gear's selectivity is the source's (SS3 mirror); both
+#'   need the same `sel_fun`, and the gear's own parameters should be fixed (`sel_fixed`).
+#' * `alk_subseasons` (NULL): SS3 N_sub_seasons. Samples taken at given times (surveys, age-length keys, fishery samples
+#'   without `comp_catch`) use the length key at the start of the sub-season that holds the sampling time (the season
+#'   split into this many equal parts), while the numbers stay at the sampling time. NULL: the key at the sampling time.
 #' * `comp_catch` (FALSE): fishery length samples predicted from the catch of their season (Baranov N (1 - e^-Zd) / Z
 #'   at the season's mid key, per unit F, as SS3) instead of the numbers at their sampling times.
 #' * `catch_lik` ("lognormal"): or "ss3", SS3's robust lognormal for fleets with F as parameters (hybrid fleets take
@@ -295,7 +355,8 @@
 #'
 #' **Other**
 #' * `spr_ref` (40): SPR reference (%), as FLicc.
-#' * `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`).
+#' * `znodes` (12): within-year nodes for the annual selectivity at age (as FLOSS `nsub`); or list(tau, w) of node times
+#'   and weights; or "ss3": one node at the middle of each season (SS3: selectivity at age from the mid-season length key).
 #'
 #' * `freeze_growth` (TRUE): when no growth parameter is estimated (including a fixed Richards/Schnute shape or
 #'   two-phase growth), the length keys and biology at length are computed once before fitting instead of inside
@@ -317,18 +378,18 @@
 #' @return a list.
 #' @export
 flacc_settings <- function(...) {
-  d <- list(ngtg = 13, gtg_warm = TRUE, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
+  d <- list(ngtg = 5, gtg_grid = "gh", gtg_warm = TRUE, runaway_retry = TRUE, restarts = 2, maxsd = 3, CVL = NULL, CVL_m = NULL, cv_res = NULL,
             est_growth = character(0), cvl_ages = NULL, cvl_pattern = "length", linf.sd = NULL, k.sd = NULL, t0.sd = NULL, cvl.sd = NULL,
             growth_param = "t0", growth_A1 = NULL, L1 = NULL, L1_shared = TRUE, L1.sd = NULL, sex_offset = FALSE,
-            est_Mm = FALSE, Mm.sd = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
+            est_Mm = FALSE, Mm.sd = NULL, est_M = FALSE, M.prior = NULL, M.bounds = NULL, M_lorenzen = NULL, k_change = NULL, rp = NULL, rp.sd = NULL,
             lambda.alk = 1,
             obs_model = "mn", dm_theta = "saturating", dm_lntheta = NULL, dm_fixed = NULL, lambda.lfd = NULL,
             catch.sd = 0.05, sigmaF = NULL, init = "unfished", Finit = NULL, Finit_est = TRUE, Finit_bounds = NULL, Finit_phase = TRUE, q_group = NULL, var_group = NULL, par_bounds = NULL, spinup = NULL, dep_prior = NULL, catch_free = FALSE, preset = NULL, sigR = NULL,
             rec_devs = "penalised", est_sigR = FALSE, sigR.prior = NULL, est_rho = FALSE, rho.prior = NULL, rec_years = NULL, early_devs = 0,
             bias_adj = NULL, rho_R = 0, rec_sum0 = NULL, rec_regimes = NULL, rec_regime_type = "R0", rec_regime.sd = NULL, rec_regime_ref = "last", var_adj = NULL,
-            obs.error = "additive", sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
+            obs.error = "additive", catch_mult = NULL, catch_mult_est = NULL, q_power = NULL, q_est = FALSE, index_dist = NULL, sdi.start = NULL, sdi.est = TRUE, sdi.bound = 1, sdi.prior = c(0.001, 0.001), se.min = NULL, se.na = 0.3,
             sets.q = NULL, sets.var = NULL, q = NULL, lambda = NULL,
-            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_catch = FALSE, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", dm_bounds = NULL, est_h = FALSE, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
+            nseason = 1, season_F = NULL, season_dur = NULL, M_season = NULL, areas = NULL, retention = NULL, comp_part = NULL, comp_fleet = NULL, discard_lik = "lognormal", comp_nkeep = NULL, comp_tail = NULL, comp_catch = FALSE, alk_subseasons = NULL, sel_mirror = NULL, alk_sex_joint = FALSE, sr_ss3_dev = NULL, comp_bins = NULL, sel_minL = NULL, rec_first = "R0", comp_sex_joint = FALSE, catch_lik = "lognormal", catch_eq_sd = NULL, bio.years = NULL, sel_bounds = NULL, sel_prior = NULL, sel_tv = NULL, sel_sex = NULL, soft_bounds = FALSE, sel_symbeta = NULL, settle = NULL, settle_frac = NULL, settle_dt = NULL, settle_est = FALSE, settle_dev = NULL, init_regime = NULL, catch_wt = "age", bias_adj_init = NULL, add_to_comp = NULL, rec_main = NULL, sex_change = NULL, h.prior_type = "logitnormal", h.prior_bounds = NULL, dm_bounds = NULL, dm_share = NULL, dm_prior = NULL, est_h = FALSE, sr.c = NULL, sr.gamma = NULL, h.prior = NULL, h.logitsd = NULL, h.bounds = c(0.2, 1),
             sr = "bevholt", sr.zfrac = NULL, sr.beta = NULL, hs.gamma = 0.1, hs.prior = NULL, hs.bounds = c(0.01, 0.5),
             fbar_range = NULL, spr_x = c(20, 30, 35, 40), sb_x = c(20, 30, 40), blim = c(SSB0 = 0.2, SSBmsy = 0.5),
             spr_ref = 40, znodes = 12, freeze_growth = TRUE, precondition = TRUE,
@@ -345,7 +406,9 @@ flacc_settings <- function(...) {
   s$given <- u$given %||% names(u)    # the settings the user gave (presets fill in the rest)
   s$rec_devs <- match.arg(s$rec_devs, c("penalised", "random", "none"))
   s$rec_regime_type <- match.arg(s$rec_regime_type, c("R0", "alpha"))
-  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival"))
+  s$sr <- match.arg(s$sr, c("bevholt", "hockey", "survival", "ricker", "bh_flat", "shepherd", "ricker_power", "none"))
+  if (s$sr == "shepherd" && is.null(s$sr.c)) stop("sr = 'shepherd' needs sr.c (shape)")
+  if (s$sr == "ricker_power" && is.null(s$sr.gamma)) stop("sr = 'ricker_power' needs sr.gamma (power)")
   if (s$sr == "survival" && (is.null(s$sr.zfrac) || is.null(s$sr.beta))) stop("sr = 'survival' needs sr.zfrac and sr.beta")
   s$cvl_pattern <- match.arg(s$cvl_pattern, c("length", "age"))
   if (isTRUE(s$est_sigR) && s$rec_devs == "penalised")
@@ -354,10 +417,11 @@ flacc_settings <- function(...) {
     warning("est_rho with ", s$rec_devs, " deviations: the estimate is biased towards +-1 (Johnson et al. 2016); ",
             "use rec_devs = 'random', or flacc_rho() on a fit with rho_R = 0", call. = FALSE)
   if (abs(s$rho_R %||% 0) >= 1) stop("rho_R must be between -1 and 1")
-  if (s$obs.error != "additive") stop("only obs.error = 'additive' is implemented")
+  if (!s$obs.error %in% c("additive", "ss3")) stop("obs.error: 'additive' or 'ss3'")
   for (g in names(s$sel_tv)) {
-    lk <- s$sel_tv[[g]]$link %||% 23
-    if (!lk %in% c(3, 23)) stop("sel_tv (", g, "): only the random walk (link 3 or 23) is implemented")
+    xs <- s$sel_tv[[g]]; if (!is.null(names(xs))) xs <- list(xs)
+    for (x in xs) if (is.list(x) && !inherits(x, "flacc_tv") && !(x$link %||% 23) %in% c(2, 3, 22, 23))
+      stop("sel_tv (", g, "): link 2 / 22 (additive) or 3 / 23 (random walk)")
   }
   s$growth_param <- match.arg(s$growth_param, c("t0", "L1"))
   bad <- setdiff(s$est_growth, c("linf", "k", "t0", "L1", "cvl", "cvl_old", "rp"))

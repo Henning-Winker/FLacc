@@ -18,7 +18,7 @@ fitacc(
   start = NULL,
   map = NULL,
   control = list(iter.max = 20000, eval.max = 40000),
-  newton = 1,
+  newton = 3,
   se = TRUE,
   ...
 )

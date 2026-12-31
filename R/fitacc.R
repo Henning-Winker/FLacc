@@ -29,7 +29,7 @@
 #' @export
 fitacc <- function(lfd, stklen, sel_fun, catch, indices = NULL, settings = list(), years = NULL, alk = NULL, lhpar = NULL,
                    sel_fixed = NULL, start = NULL, map = NULL, control = list(iter.max = 20000, eval.max = 40000),
-                   newton = 1, se = TRUE, ...) {
+                   newton = 3, se = TRUE, ...) {
   flicc_only <- c("GL", "pop_model", "Mpow", "Mk.sd", "CVL.sd", "t0.prior", "linf.prior", "refit_GL")
   drop <- intersect(names(settings), flicc_only)
   if (length(drop)) message("fitacc: FLicc-only settings not used: ", paste(drop, collapse = ", "))

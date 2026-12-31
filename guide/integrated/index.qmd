@@ -19,5 +19,20 @@ steps:
 | [Pandalus](pandalus.qmd) | pra.27.3a4a (ICES) | four seasons, sex change, retention and discards, many fleets and sample partitions |
 | [Black-bellied anglerfish](anglerfish.qmd) | ank.27.78abd (ICES) | two sexes, length compositions, two fleets and two surveys: a simpler integrated model |
 
+## How closely FLacc reproduces SS3
+
+Converted with `sel_form = "ss3"` and refitted in FLacc (SS3's own estimates as start values):
+
+| Assessment | SSB, FLacc / SS3 (all years) | Estimated parameters |
+|---|---|---|
+| Pacific hake (US/Canada) | 1.000 | M, h, lnR0, Dirichlet-multinomial weights, recruitment and selectivity deviations as SS3 (e.g. h 0.8542 vs 0.8543) |
+| Pandalus 3a4a (this tab) | 0.9994-1.0003 | all 1,045 parameters within 0.18 SE of SS3's |
+| Anglerfish 7.b-k, 8.a-b,d (monk) | 0.999-1.003 | selectivity, q and weights as SS3 |
+| Blue shark, mako (N Atlantic) | 0.99-1.01 | depletion as SS3 |
+| Sole 4 | 0.96-1.00 | lnR0, q, recruitment deviations as SS3 |
+
+At SS3's estimates FLacc gives SS3's numbers at age, SSB, catch, discards and index expectations to about 1e-4. The
+[SS3 input page](../input/ss3.qmd) lists the SS3 details the converter carries over.
+
 These are the most complex models in the guide but not the most data-poor; read the [data-moderate](../data-moderate/index.qmd)
 pages first for the basic workflow.

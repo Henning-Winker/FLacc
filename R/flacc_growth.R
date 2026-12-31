@@ -12,17 +12,33 @@
 #' @param maxsd range of the groups in SDs of Linf.
 #' @param cv total CV of length at age.
 #' @param cv_res within-group CV; default `cv / sqrt(n)` (`cv` when `n = 1`).
+#' @param grid `"gh"` (default): Gauss-Hermite nodes and weights of the standard normal (the optimal quadrature for
+#'   few groups; `maxsd` is not used); `"equal"`: `n` equally spaced z over +-`maxsd` with normal weights, rescaled to
+#'   unit variance.
 #' @return list with `n`, `z`, `w`, `cv`, `cv_res`, `cv_between`.
 #' @export
-flacc_gtg <- function(n = 13, maxsd = 2, cv = 0.1, cv_res = NULL) {
-  n <- as.integer(n)
+flacc_gtg <- function(n = 5, maxsd = 2, cv = 0.1, cv_res = NULL, grid = c("gh", "equal")) {
+  grid <- match.arg(grid); n <- as.integer(n)
   if (n == 1L) return(list(n = 1L, z = 0, w = 1, cv = cv, cv_res = cv, cv_between = 0))
   cv_res <- cv_res %||% (cv / sqrt(n))
   if (cv_res >= cv) stop("cv_res must be smaller than cv")
-  z <- seq(-maxsd, maxsd, length.out = n)
-  w <- stats::dnorm(z); w <- w / sum(w)
+  if (grid == "gh") {
+    e <- gh_normal(n); z <- e$z; w <- e$w
+  } else {
+    z <- seq(-maxsd, maxsd, length.out = n)
+    w <- stats::dnorm(z); w <- w / sum(w)
+  }
   z <- z / sqrt(sum(w * z^2))
-  list(n = n, z = z, w = w, cv = cv, cv_res = cv_res, cv_between = sqrt(cv^2 - cv_res^2), maxsd = maxsd)
+  list(n = n, z = z, w = w, cv = cv, cv_res = cv_res, cv_between = sqrt(cv^2 - cv_res^2), maxsd = maxsd, grid = grid)
+}
+
+# Gauss-Hermite nodes and weights for the standard normal (probabilists' Hermite, Golub-Welsch): eigenvalues of the
+# symmetric tridiagonal Jacobi matrix with off-diagonal sqrt(1:(n-1)); weights = squared first eigenvector components.
+gh_normal <- function(n) {
+  if (n == 1L) return(list(z = 0, w = 1))
+  J <- matrix(0, n, n); od <- sqrt(seq_len(n - 1)); J[cbind(1:(n - 1), 2:n)] <- od; J[cbind(2:n, 1:(n - 1))] <- od
+  e <- eigen(J, symmetric = TRUE); o <- order(e$values)
+  list(z = e$values[o], w = (e$vectors[1, o])^2)
 }
 
 #' Within-year timing nodes of a data source
@@ -86,14 +102,38 @@ pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, 
   na <- length(ages); nl <- length(LB)
   out <- matrix(0, na * gtg$n, nl)
   ub <- c(LB[-1], Inf); lb <- c(-Inf, LB[-1])
+  dtg <- gtg$dt %||% rep(0, gtg$n)
   if (!is.null(laa)) {
     # empirical growth (e.g. SS3's mean length and SD at age at the start and middle of the year): linear in time
-    # through (a, beg[a]), (a + 0.5, mid[a]), (a + 1, beg[a + 1]); one growth group
-    if (gtg$n > 1 && length(unique(gtg$z)) > 1) stop("growth given as length at age (laa) needs one growth group (ngtg = 1)")
+    # through (a, beg[a]), (a + 0.5, mid[a]), (a + 1, beg[a + 1]); one growth group. Settlement groups (gtg$set): their
+    # own length at age (laa$by_set, e.g. SS3's growth by settlement morph), else this one at their real age
+    if (length(unique(gtg$z)) > 1) stop("growth given as length at age (laa) needs one growth group (ngtg = 1)")
+    if (gtg$n > 1 && (!is.null(gtg$set) && length(unique(gtg$set)) > 1)) {
+      rows <- lapply(seq_len(gtg$n), function(g) {
+        lg <- if (!is.null(laa$by_set)) laa$by_set[[gtg$set[g]]] else laa
+        if (!is.null(laa$by_set)) attr(lg, "nodt") <- TRUE
+        one <- list(n = 1L, z = 0, w = 1, cv = gtg$cv, cv_res = gtg$cv_res, dt = if (!is.null(laa$by_set)) 0 else dtg[g])
+        pla_matrix(LB, ages, one, linf, k, t0, tau, cv2, cvp, k2, a2, l2m, p, ps, laa = lg) })
+      return(do.call(rbind, rows))
+    }
+    x0 <- tau - dtg[1]; shift <- 0
+    while (x0 < 0) { x0 <- x0 + 1; shift <- shift + 1 }                  # before the group's birthday: one age younger
     nx <- function(v) c(v[-1], v[na] + (v[na] - v[max(na - 1, 1)]))      # start of the next age (plus group: extrapolated)
-    lin <- function(b, m, n1) if (tau <= 0.5) b + (m - b) * tau / 0.5 else m + (n1 - m) * (tau - 0.5) / 0.5
-    mu <- pmax(lin(laa$beg, laa$mid, pmin(nx(laa$beg), pmax(laa$mid, nx(laa$beg)))), 1e-3)
-    sd <- pmax(lin(laa$sd_beg, laa$sd_mid, nx(laa$sd_beg)), 1e-4)
+    lin <- function(b, m, n1) if (x0 <= 0.5) b + (m - b) * x0 / 0.5 else m + (n1 - m) * (x0 - 0.5) / 0.5
+    sh <- function(v) if (shift == 0) v else c(rep(v[1], shift), v)[seq_len(na)]
+    mu <- pmax(sh(lin(laa$beg, laa$mid, pmin(nx(laa$beg), pmax(laa$mid, nx(laa$beg))))), 1e-3)
+    sd <- pmax(sh(lin(laa$sd_beg, laa$sd_mid, nx(laa$sd_beg))), 1e-4)
+    if (shift > 0) { mu[seq_len(shift)] <- 1e-3; sd[seq_len(shift)] <- 1e-4 }
+    if (!is.null(laa$ss3)) {
+      # SS3 growth option 1 at the exact time (von Bertalanffy from L1 at A1, linear from Lmin at age 0 below A1) and
+      # its CV (CV=f(LAA): linear in mean length between L1 and L2; CV=f(A): linear in age between A1 and A2); the plus
+      # group keeps SS3's interpolated values (its mean length is a mixture over older ages)
+      g3 <- laa$ss3; x <- pmax(ages + tau - dtg[1], 0); pg <- length(ages)
+      m3 <- ifelse(x >= g3$A1, g3$Linf + (g3$L1 - g3$Linf) * exp(-g3$K * (x - g3$A1)), g3$Lmin + (g3$L1 - g3$Lmin) * x / g3$A1)
+      cv3 <- if (identical(g3$cvtype, "age")) g3$CVmin + (g3$CVmax - g3$CVmin) * pmin(pmax((x - g3$A1) / (g3$A2 - g3$A1), 0), 1)
+             else g3$CVmin + (g3$CVmax - g3$CVmin) * pmin(pmax((m3 - g3$L1) / (g3$L2 - g3$L1), 0), 1)
+      mu[-pg] <- pmax(m3[-pg], 1e-3); sd[-pg] <- pmax(cv3[-pg] * m3[-pg], 1e-4)
+    }
     P1 <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
     out[] <- do.call(rbind, rep(list(P1), gtg$n))          # identical groups (areas)
     return(out)
@@ -101,7 +141,7 @@ pla_matrix <- function(LB, ages, gtg, linf, k, t0, tau, cv2 = NULL, cvp = NULL, 
   f <- if (is.null(cvp) || is.null(cv2)) rep(1, na) else cv_at_age(ages + tau, linf, k, t0, gtg$cv, cv2, cvp, k2, a2, linf * l2m, p, ps) / gtg$cv
   for (g in seq_len(gtg$n)) {
     linf_g <- linf * (1 + gtg$cv_between * f * gtg$z[g])
-    mu <- pmax(vb_mu(ages + tau, linf_g, k, t0, k2, a2, linf_g * l2m, p, ps), 1e-3)
+    mu <- pmax(vb_mu(ages + tau - dtg[g], linf_g, k, t0, k2, a2, linf_g * l2m, p, ps), 1e-3)
     sd <- gtg$cv_res * f * mu
     rows <- (g - 1) * na + seq_len(na)
     out[rows, ] <- stats::pnorm(outer(mu * 0, ub, "+"), mu, sd) - stats::pnorm(outer(mu * 0, lb, "+"), mu, sd)
@@ -126,18 +166,19 @@ pla_sex <- function(LB, ages, gtgs, growth, tau, cvp = NULL) {
 # of length ns; z are the standardised group positions, rho = cv_res / cv (within-group share, fixed).
 # Infinite bin limits are replaced by large finite ones (pnorm at Inf has an undefined AD derivative).
 pla_ad <- function(LB, ages, z, rho, linf, k, t0, cv, tau, cv2 = cv, cvp = NULL, k2 = NULL, a2 = rep(Inf, length(linf)),
-                   l2m = NULL, p = NULL, ps = rep(1, length(linf))) {
+                   l2m = NULL, p = NULL, ps = rep(1, length(linf)), dt = NULL) {
   "c" <- RTMB::ADoverload("c")
   na <- length(ages); ng <- length(z); nl <- length(LB)
+  xg <- rep(ages, ng) + tau - (if (is.null(dt)) 0 else rep(dt, each = na))   # real age: settlement groups' offsets
   ub <- c(LB[-1], 1e6); lb <- c(-1e6, LB[-1])
   mu <- sd <- NULL
   for (s in seq_along(linf)) {
     k2s <- if (is.finite(a2[s])) k2[s] else NULL
     l2s <- if (is.null(l2m)) linf[s] else linf[s] * l2m[s]; pp <- if (is.null(p)) NULL else p[s]
-    cva <- rep(cv_at_age(ages + tau, linf[s], k[s], t0[s], cv[s], cv2[s], cvp, k2s, a2[s], l2s, pp, ps[s]), ng)
+    cva <- cv_at_age(xg, linf[s], k[s], t0[s], cv[s], cv2[s], cvp, k2s, a2[s], l2s, pp, ps[s])
     cvb <- cva * sqrt(max(1 - rho^2, 0))
     linf_g <- linf[s] * (1 + cvb * rep(z, each = na))
-    m <- vb_mu(rep(ages, ng) + tau, linf_g, k[s], t0[s], k2s, a2[s], if (is.null(l2m)) linf_g else linf_g * l2m[s], pp, ps[s])
+    m <- vb_mu(xg, linf_g, k[s], t0[s], k2s, a2[s], if (is.null(l2m)) linf_g else linf_g * l2m[s], pp, ps[s])
     m <- softfloor(m)                           # smooth floor at ~1e-3
     mu <- if (is.null(mu)) m else c(mu, m)
     sdv <- rho * cva * m

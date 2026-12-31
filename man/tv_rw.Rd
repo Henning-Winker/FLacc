@@ -15,7 +15,8 @@ the packed scale.}
 \item{after}{`"keep"` (default) keeps the last value after the range (SS3 link 23); `"base"` returns to the base
 value (link 3).}
 
-\item{additive}{`FALSE` (default) multiplicative on the packed scale (SS3 link 3 / 23), `TRUE` additive (link 4 / 24).}
+\item{additive}{`FALSE` (default) a random walk (SS3 link 3 / 23); `TRUE` independent deviations added to the base
+value in each year of the range (SS3 link 2 / 22).}
 }
 \value{
 a `flacc_tv` object.
@@ -23,4 +24,7 @@ a `flacc_tv` object.
 \description{
 A random walk on a selectivity parameter over `years` (SS3 parameter deviations with link 3 / 4, or 23 / 24 with
 the last value kept after the range).
+}
+\seealso{
+[tv_block()] for steps at given years (time blocks).
 }

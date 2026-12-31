@@ -64,9 +64,38 @@ sr_survival <- function(S, R0, S0, zfrac, beta) {
   S * exp((1 - (S / S0)^beta) * (zmin - z0) + z0)
 }
 
+# mean recruitment of the stock-recruitment curves other than the hockey stick (AD-safe): Beverton-Holt (SS3 3),
+# Beverton-Holt flat beyond SSB0 (6), Ricker (2: R0 x exp(h (1 - x)), x = S / S0, h unbounded above 1), Shepherd (8,
+# shape c), Ricker with power gamma (9) and no relationship (4: R0), as SS3 (Punt & Cope 2019 for 8 and 9)
+sr_curve <- function(S, R0, S0, sr, h, pars = list()) {
+  x <- S / S0
+  switch(sr,
+    bevholt = 4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1)),
+    bh_flat = { w <- ad_step(x - 1, 1e-4); (1 - w) * 4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1)) + w * R0 },
+    ricker = R0 * x * exp(h * (1 - x)),
+    shepherd = { cc <- pars$c; ha <- 0.2 + (h - 0.2) / 0.8 * (1 / (5 * 0.2^cc) - 0.2)
+                 5 * ha * R0 * (1 - 0.2^cc) * x / (1 - 5 * ha * 0.2^cc + (5 * ha - 1) * x^cc) },
+    ricker_power = { tm <- 1 - x; tm <- 0.001 + (tm - 0.001) * ad_step(tm - 0.001, 1e-5)
+                     R0 * (1 - tm) * exp(log(5 * h) * tm^pars$gamma / 0.8) },
+    none = R0 + 0 * S,
+    stop("unknown stock-recruitment curve ", sr))
+}
+
 # equilibrium recruitment for spawning biomass per recruit sbpr (absolute) under the fitted SR
-eq_recruit <- function(sbpr, sr, R0, S0, h, bp, gamma = 0.1, zfrac = NULL, beta = NULL) {
+eq_recruit <- function(sbpr, sr, R0, S0, h, bp, gamma = 0.1, zfrac = NULL, beta = NULL, pars = list()) {
   spr0 <- S0 / R0
+  if (sr %in% c("ricker", "shepherd", "ricker_power", "none", "bh_flat")) {
+    r <- sbpr / spr0                                   # SPR; x = S / S0 at equilibrium, R = R0 x / r
+    x <- switch(sr,
+      bh_flat = (4 * h * r - (1 - h)) / (5 * h - 1),
+      ricker = 1 - log(1 / r) / h,
+      shepherd = { cc <- pars$c; ha <- 0.2 + (h - 0.2) / 0.8 * (1 / (5 * 0.2^cc) - 0.2)
+                   v <- (5 * ha * (1 - 0.2^cc) * r - 1 + 5 * ha * 0.2^cc) / (5 * ha - 1); ifelse(v > 0, v^(1 / cc), 0) },
+      ricker_power = { v <- 0.8 * log(1 / r) / log(5 * h); 1 - ifelse(v > 0, v, 0)^(1 / pars$gamma) },
+      none = r)
+    if (sr == "none") return(ifelse(sbpr > 0, R0, 0))
+    return(ifelse(r > 0 & x > 0, R0 * pmin(x, if (sr == "ricker") Inf else 1) / r, 0))
+  }
   if (sr == "survival") {
     z0 <- log(R0 / S0); zmin <- z0 * (1 - zfrac)
     # 1 / sbpr = exp((1 - x^beta)(zmin - z0) + z0), x = S / S0
@@ -127,7 +156,7 @@ flacc_refpts <- function(fit, nyears = 3, h = NULL, bp = NULL) {
   Fseq <- c(seq(0, 0.05 * Fhi, length.out = 401), seq(0.05 * Fhi, Fhi, length.out = 1601)[-1])
   pb <- flacc_prbrp(fit, nyears = nyears, Fseq = Fseq)
   spr <- pb$SBPR / pb$spr0
-  Req <- eq_recruit(pb$SBPR, sr, R0, S0, h, bp, st$hs.gamma %||% 0.1, st$sr.zfrac, st$sr.beta)
+  Req <- eq_recruit(pb$SBPR, sr, R0, S0, h, bp, st$hs.gamma %||% 0.1, st$sr.zfrac, st$sr.beta, list(c = st$sr.c, gamma = st$sr.gamma))
   SSBeq <- Req * pb$SBPR; Yeq <- Req * pb$YPR
   sf <- function(y) stats::splinefun(Fseq, y)
   root <- function(fun, target) {

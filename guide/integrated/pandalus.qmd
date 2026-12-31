@@ -293,6 +293,27 @@ knitr::kable(data.table(quantity = c("SSB0", "SSB at Btgt (30% SSB0)", "SPR at B
 
 SPR and SSB at the target agree; the retained yield is about 1% higher in FLacc, which takes selectivity, retention
 and the fleets' F shares of the last three years where SS3 averages over its benchmark years.
+
+## Reference points by area
+
+FLacc, like SS3, has one stock-recruitment curve for the summed SSB and splits the recruits between the areas by
+fixed shares (global density dependence, no movement). `flacc_refpts_area()` (after Kapur et al. 2021, Fish. Res.
+244: 106132) shows what the global reference points mean for each area, and what MSY would be with F allocated
+freely between the areas:
+
+```{r}
+ra <- flacc_refpts_area(fit)
+ra
+```
+
+At the global Fmsy each area keeps a different fraction of its own SSB0, and the last year's status differs between
+the areas. The free allocation gains little yield and does it by fishing one area down to a few per cent of its SSB0:
+under global density dependence that area receives its share of the recruits whatever its own spawners. A floor on
+each area's SSB/SSB0 removes the gain:
+
+```{r}
+flacc_refpts_area(fit, min_dep = 0.2)$alloc
+```
 # Results and forecasts
 
 ## Results
@@ -376,7 +397,7 @@ rt[, ratio := round(seconds[1] / seconds, 1)][]
 
 # Next
 
-* Movement between areas and two spawning units with mixing of adults or recruits.
+* Movement between areas, and local density dependence (a stock-recruitment curve per area), with reference points by area under either assumption.
 # Session
 
 ```{r}

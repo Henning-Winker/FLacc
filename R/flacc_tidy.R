@@ -13,13 +13,32 @@
 #'   the packed scale.
 #' @param after `"keep"` (default) keeps the last value after the range (SS3 link 23); `"base"` returns to the base
 #'   value (link 3).
-#' @param additive `FALSE` (default) multiplicative on the packed scale (SS3 link 3 / 23), `TRUE` additive (link 4 / 24).
+#' @param additive `FALSE` (default) a random walk (SS3 link 3 / 23); `TRUE` independent deviations added to the base
+#'   value in each year of the range (SS3 link 2 / 22).
 #' @return a `flacc_tv` object.
+#' @seealso [tv_block()] for steps at given years (time blocks).
 #' @export
 tv_rw <- function(years, se = 1, after = c("keep", "base"), additive = FALSE) {
   after <- match.arg(after)
   structure(list(type = "rw", years = range(years), se = se,
-                 link = (if (after == "keep") 20 else 0) + (if (additive) 4 else 3)), class = "flacc_tv")
+                 link = (if (after == "keep") 20 else 0) + (if (additive) 2 else 3)), class = "flacc_tv")
+}
+
+#' Time variation: blocks
+#'
+#' Time blocks on a selectivity parameter: the parameter steps to a new value in each year of `years` and keeps it
+#' until the next step (as SS3 time blocks that run on to the next block), estimated as deviations with SD `se`
+#' (a large `se`, the default, leaves the block values nearly free, as SS3's replacement blocks).
+#' @param years first years of the blocks (the base value applies before the first).
+#' @param se SD of each step, on the natural scale for the location of FLicc forms (cm), else on the packed scale
+#'   (SS3 forms: the SS3 parameter's scale).
+#' @return a `flacc_tv` object.
+#' @examples
+#' # gillnet mesh change in 2010 and 2018: the selectivity mode steps twice
+#' st <- list(sel_tv = list(gillnet = list(mode = tv_block(c(2010, 2018), se = 10))))
+#' @export
+tv_block <- function(years, se = 10) {
+  structure(list(type = "block", at = sort(unique(years)), years = range(years), se = se, link = 23), class = "flacc_tv")
 }
 
 #' @export
@@ -52,7 +71,7 @@ print.flacc_prior <- function(x, ...) {
 
 # names of the packed selectivity parameters of a form, in packed order (logistic: SL95 is packed as SL95 - SL50)
 sel_par_labels <- function(sel_fun, n = NULL) {
-  if (sel_fun == "ss3_rw_age") return(paste0("P", seq_len(n)))
+  if (sel_per_age(sel_fun)) return(paste0("P", seq_len(n)))
   tb <- sel_functions(); p <- tb$pars[match(sel_fun, tb$sel_fun)]
   if (is.na(p)) stop("unknown sel_fun ", sel_fun)
   trimws(strsplit(p, ",")[[1]])
@@ -96,7 +115,7 @@ flacc_tidy_settings <- function(data, settings) {
       chk_gear(g, "sel_tv")
       out[[g]] <- unname(lapply(names(x), function(p) {
         tv <- x[[p]]
-        list(par = sel_par_pos(data$sel_fun[[g]], p, np_of(g)), years = tv$years, se = tv$se, link = tv$link)
+        list(par = sel_par_pos(data$sel_fun[[g]], p, np_of(g)), years = tv$years, at = tv$at, se = tv$se, link = tv$link)
       }))
     }
     settings$sel_tv <- out
@@ -140,7 +159,7 @@ flacc_tidy_settings <- function(data, settings) {
   if (!is.null(settings$var_group)) { settings$sets.var <- grp(settings$var_group, "var_group"); settings$var_group <- NULL }
   # catch SD with a default
   cs <- settings$catch.sd
-  if (length(cs) > 1 && ".default" %in% names(cs)) {
+  if (!is.matrix(cs) && length(cs) > 1 && ".default" %in% names(cs)) {
     v <- stats::setNames(rep(cs[[".default"]], length(data$fleets)), data$fleets)
     o <- cs[setdiff(names(cs), ".default")]; v[names(o)] <- o
     settings$catch.sd <- v

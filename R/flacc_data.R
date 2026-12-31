@@ -280,7 +280,10 @@ read_flacc_csv <- function(lfd = NULL, catch = NULL, index = NULL) {
 #'   ([flacc_timing()]); default `"continuous"` for fleets, `0` for surveys.
 #' @param index.sel named character: gear whose selectivity each index uses, or `"B"`, `"SSB"`,
 #'   `"R"` (recruits, age 0; a recruitment survey) (default: a gear of the same name, else the first
-#'   fleet).
+#'   fleet). Model quantities without
+#'   selectivity, as SS3's special surveys: `"SSB"` (30), `"R"` (33), `"dep"` (SSB/SSB0, 34), `"rdev"` (exp of the
+#'   recruitment deviation, 31) and `"SSBrdev"` (SSB x exp(deviation), 32); q is fixed at 1 for the last three
+#'   (`settings$q_est = TRUE` estimates it).
 #' @param index.units named character: `"biomass"` (default) or `"numbers"`.
 #' @param index.time named numeric: within-year timing of each index (JABBA3 `index.time`;
 #'   default 0.5).
@@ -379,8 +382,13 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
     N <- rowSums(O)
     cap <- if (length(ess) == 1 && is.null(names(ess))) ess else ess[[g]]
     tm <- timing[[g]] %||% (if (g %in% surveys) 0 else "continuous")
+    # timing by year (data.frame year, tau; e.g. SS3 survey months that vary between years): the median as the
+    # gear's timing, the years' own times in timing$tau_y
+    tmy <- NULL
+    if (is.data.frame(tm)) { tmy <- rep(NA_real_, length(years)); tmy[match(tm$year, years)] <- tm$tau; tm <- stats::median(tm$tau) }
+    tmg <- flacc_timing(tm); if (!is.null(tmy)) tmg$tau_y <- tmy
     nS <- rowSums(oF) + rowSums(oM); nU <- rowSums(oU)
-    list(gear = g, obs = O, n = N, ess = ifelse(N > 0, pmin(N, cap), 0), timing = flacc_timing(tm),
+    list(gear = g, obs = O, n = N, ess = ifelse(N > 0, pmin(N, cap), 0), timing = tmg,
          survey = g %in% surveys, obsF = oF, obsM = oM, obsU = oU,
          ess_s = ifelse(nS > 0, pmin(nS, cap), 0), ess_u = ifelse(nU > 0, pmin(nU, cap), 0),
          sexed = any(nS > 0))
@@ -397,10 +405,14 @@ flacc_data <- function(catch, lfd, indices = NULL, lhpar = NULL, at_age = NULL, 
       I <- SE <- rep(NA_real_, ny)
       k <- match(y, years); ok <- !is.na(k) & is.finite(v) & v > 0
       I[k[ok]] <- v[ok]; SE[k[ok]] <- se[ok]
-      sel <- index.sel[[nm]] %||% (if (nm %in% gears) nm else fleets[1])
-      if (!sel %in% c(gears, "B", "SSB", "R")) stop("index.sel of ", nm, " must be a gear with lengths, 'B', 'SSB' or 'R'")
-      list(name = nm, obs = I, se = SE, sel = sel, units = index.units[[nm]] %||% "biomass",
-           tau = index.time[[nm]] %||% 0.5)
+      tau_y <- NULL                       # timing by year (column tau of a data.frame index)
+      if (is.data.frame(x) && "tau" %in% names(x)) { tau_y <- rep(NA_real_, ny); tau_y[k[ok]] <- x$tau[ok] }
+      pick <- function(v) if (!is.null(v) && nm %in% names(v)) v[[nm]] else NULL
+      sel <- pick(index.sel) %||% (if (nm %in% gears) nm else fleets[1])
+      if (!sel %in% c(gears, "B", "SSB", "R", "dep", "rdev", "SSBrdev"))
+        stop("index.sel of ", nm, " must be a gear with lengths, 'B', 'SSB', 'R', 'dep', 'rdev' or 'SSBrdev'")
+      list(name = nm, obs = I, se = SE, sel = sel, units = pick(index.units) %||% "biomass",
+           tau = pick(index.time) %||% 0.5, tau_y = tau_y)
     })
     names(il) <- names(indices)
   }

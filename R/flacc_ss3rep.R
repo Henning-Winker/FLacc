@@ -102,7 +102,7 @@ flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
   # catch, time series
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f)
     data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = 1, Yr = yrs, Seas = 1, Time = yrs + 0.5,
-               Obs = d$C[, f], Exp = r$Cpred[, f], se = flacc_catch_sd(fit$settings$catch.sd, d$fleets)[f], F = Fm[, f], Like = 0,
+               Obs = d$C[, f], Exp = r$Cpred[, f], se = flacc_catch_sd_y(fit$settings$catch.sd, d$fleets, ny)[, f], F = Fm[, f], Like = 0,
                ret_bio = r$Cpred[, f], dead_bio = r$Cpred[, f])))
   wt <- r$wt_v %||% s$wt_v
   ts <- data.frame(Area = 1, Yr = c(yrs[1] - 2, yrs[1] - 1, yrs), Era = c("VIRG", "INIT", rep("TIME", ny)), Seas = 1,
@@ -157,7 +157,7 @@ flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
   if (!is.null(rp)) {
     tb <- attr(rp, "table"); fbu <- function(q) { v <- tb$Fbar[tb$quantity == q]; if (length(v)) v else NA_real_ }
     pbs <- flacc_prbrp(fit, Fseq = c(0, rp[["Fspr"]]))
-    sspr <- eq_recruit(pbs$SBPR[2], fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1, fit$settings$sr.zfrac, fit$settings$sr.beta) * pbs$SBPR[2]
+    sspr <- eq_recruit(pbs$SBPR[2], fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1, fit$settings$sr.zfrac, fit$settings$sr.beta, list(c = fit$settings$sr.c, gamma = fit$settings$sr.gamma)) * pbs$SBPR[2]
     dq <- rbind(dq, data.frame(Label = c("SSB_unfished", "Recr_unfished", "Recr_Virgin", "SSB_MSY", "Dead_Catch_MSY", "annF_MSY", "SPR_MSY",
                                          "SSB_Btgt", "annF_Btgt", "SSB_SPR", "annF_SPR"),
                                Value = c(r$SSB0, r$R0, r$R0, rp[["SSBmsy"]], rp[["MSY"]], fbu("Fmsy"), rp[["SPRmsy"]],
@@ -250,7 +250,7 @@ flacc2ss3rep_annual <- function(fit, peel_years = fit$peel_years) {
   equil <- NULL
   if (!is.null(rp)) {
     pb <- flacc_prbrp(fit, Fseq = seq(0, max(3 * rp[["Fmsy"]], rp[["Fcrash"]] %||% 0, na.rm = TRUE), length.out = 201))
-    Req <- eq_recruit(pb$SBPR, fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1, fit$settings$sr.zfrac, fit$settings$sr.beta)
+    Req <- eq_recruit(pb$SBPR, fit$settings$sr %||% "bevholt", r$R0, r$SSB0, rp[["h"]], r$bp %||% NA, fit$settings$hs.gamma %||% 0.1, fit$settings$sr.zfrac, fit$settings$sr.beta, list(c = fit$settings$sr.c, gamma = fit$settings$sr.gamma))
     ratio <- fbu("Fmsy") / rp[["Fmsy"]]
     equil <- data.frame(SPRloop = 0, Iter = seq_along(pb$Fseq), F_report = pb$Fseq * ratio, F_std = pb$Fseq * ratio,
                         SPR = pb$SBPR / pb$spr0, SSB = Req * pb$SBPR, Tot_Catch = Req * pb$YPR, Recruits = Req)
@@ -389,7 +389,7 @@ flacc_ss3rep_struct <- function(fit, out, peel_years = NULL) {
   csd <- flacc_catch_sd(fit$settings$catch.sd, d$fleets)
   catch <- do.call(rbind, lapply(seq_along(d$fleets), function(f) do.call(rbind, lapply(seq_len(nse), function(q)
     data.frame(Fleet = fid(d$fleets[f]), Fleet_Name = d$fleets[f], Area = garea(d$fleets[f]), Yr = yrs, Seas = q, Time = yrs + sst[q] + dur[q] / 2,
-               Obs = Cs[, q, f], Exp = Cp[, q, f], Mult = 1, `Exp*Mult` = Cp[, q, f], se = csd[f],
+               Obs = Cs[, q, f], Exp = Cp[, q, f], Mult = 1, `Exp*Mult` = Cp[, q, f], se = flacc_catch_sd_y(fit$settings$catch.sd, d$fleets, ny)[, f],
                F = vapply(seq_len(ny), function(y) Fq(y, q, f), 0), Like = 0,
                sel_bio = Cp[, q, f] + Dp[, q, f], dead_bio = Cp[, q, f] + dm[f] * Dp[, q, f], ret_bio = Cp[, q, f], check.names = FALSE)))))
   discard <- data.frame()
