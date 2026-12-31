@@ -174,10 +174,10 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
   pars
 }
 
-# stock-recruitment of the draws as predictModel (slot sr of FLStockR), from the fwd_draw() lists that also give the
-# reference points: R0 and SSB0 are those of the last recruitment regime, as in refpts. NULL without an FLCore model.
-# Beverton-Holt as bevholt (a, b), as in flacc2flr(): FLBRP's solver does not take bevholtss3.
-flacc_sr_model <- function(D) {
+# stock-recruitment parameters of the draws for FLR: list of the FLCore model name and the FLPar (a, b by iteration),
+# or NULL for a curve without an FLCore model here. D: list by draw with sr, h, bp, R0e, S0e (R0 and SSB0).
+# Beverton-Holt as bevholt (a, b): FLBRP's solver does not take bevholtss3. Hockey stick as segreg.
+flacc_sr_ab <- function(D) {
   sr <- D[[1]]$sr
   if (!sr %in% c("bevholt", "hockey")) return(NULL)
   num <- function(x) as.numeric(x)[1]
@@ -185,8 +185,15 @@ flacc_sr_model <- function(D) {
     bevholt = vapply(D, function(d) { h <- num(d$h); c(a = 4 * h * num(d$R0e), b = num(d$S0e) * (1 - h)) / (5 * h - 1) }, numeric(2)),
     hockey = vapply(D, function(d) c(a = num(d$R0e) / (num(d$bp) * num(d$S0e)), b = num(d$bp) * num(d$S0e)), numeric(2)))
   params <- FLCore::FLPar(array(pm, dim = dim(pm), dimnames = list(params = rownames(pm), iter = seq_len(ncol(pm)))))
-  model <- switch(sr, bevholt = FLCore::bevholt()$model, hockey = FLCore::segreg()$model)
-  FLCore::predictModel(model = model, params = params)
+  list(model = switch(sr, bevholt = "bevholt", hockey = "segreg"), params = params)
+}
+
+# the same as predictModel (slot sr of FLStockR), from the fwd_draw() lists that also give the reference points: R0 and
+# SSB0 are those of the last recruitment regime, as in refpts
+flacc_sr_model <- function(D) {
+  x <- flacc_sr_ab(D)
+  if (is.null(x)) return(NULL)
+  FLCore::predictModel(model = switch(x$model, bevholt = FLCore::bevholt()$model, segreg = FLCore::segreg()$model), params = x$params)
 }
 
 #' FLStockR from a FLacc fit
@@ -216,10 +223,11 @@ flacc_sr_model <- function(D) {
 #' annual Fbar to compare with `Ftgt` is `seasonSums(fbar(stk))`; spawning (`mat`) is in season 1, at its start.
 #'
 #' **Stock-recruitment** (`sr`, by iteration): the relationship of the same draw as the numbers and reference points, so
-#' that `FLBRP(stk)` uses matching parameters: Beverton-Holt as `bevholt` (`a`, `b`; [flacc_sr()] has
-#' the same curve in steepness, R0 and SSB0, which FLBRP does not take) or hockey stick as `segreg` (`a`, `b`; FLacc's smoothing of the breakpoint is not in the formula). With recruitment
+#' that `FLBRP(stk)` uses matching parameters: Beverton-Holt as `bevholt` (`a`, `b`; [flacc_sr()] has the same curve
+#' in steepness, R0 and SSB0, which FLBRP does not take) or hockey stick as `segreg` (`a`, `b`; FLacc's smoothing of
+#' the breakpoint is not in the formula). With recruitment
 #' regimes, the parameters are those of the last regime, as `refpts` ([flacc_sr()] gives the base regime). The
-#' survival-based relationship has no FLCore model and leaves the slot empty.
+#' other curves (`settings$sr`) leave the slot empty.
 #' @param fit a `flacc_fit` (with `sdrep` for `nsim` > 1).
 #' @param nsim number of iterations (1: the MLE only).
 #' @param units `"combined"` (default) or `"sex"` (unit F / M in two-sex models).

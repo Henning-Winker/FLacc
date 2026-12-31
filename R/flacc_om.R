@@ -6,8 +6,9 @@
 #' Conditions an FLR operating model on a FLacc fit, as `RCM2MOM()` does for MSEtool and as
 #' FLOSS needs for an MSE that starts from the assessed history: an `FLStock` (age x year x unit =
 #' sex x iter) with numbers, F, natural mortality, maturity and weights at age (summed over growth
-#' groups, weights and maturity numbers-weighted), the Beverton-Holt `FLSR` (a, b from R0, h and
-#' SSB0; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
+#' groups, weights and maturity numbers-weighted), the stock-recruitment `FLSR` as fitted
+#' (a, b: `bevholt`, or `segreg` for the hockey stick, without FLacc's smoothing; `NULL` with a warning for
+#' other curves; FLasher keeps only a, b), the recruitment deviations (multipliers, year x iter) and the
 #' reference points. Iterations: the first is the maximum likelihood fit; the others are draws of
 #' the fixed effects from their joint normal distribution (`sdreport` covariance), with random
 #' effects at their conditional modes for each draw (delta-MVLN principle of JABBA3 and ss3diags). With the
@@ -48,12 +49,15 @@ flacc2flr <- function(fit, nsim = 1, seed = 1) {
   }
   yrs <- fit$data$years; b <- fit$data$biol; s <- fit$setup
   h <- fit$report$h %||% b$h
-  ab <- t(vapply(sims, function(z) {
-    R0 <- z$report$R0; S0 <- z$report$SSB0; h <- z$report$h %||% h
-    c(a = 4 * h * R0 / (5 * h - 1), b = S0 * (1 - h) / (5 * h - 1))
-  }, numeric(2)))
-  sr <- FLCore::FLSR(model = "bevholt")
-  FLCore::params(sr) <- FLCore::FLPar(array(t(ab), dim = c(2, nsim), dimnames = list(params = c("a", "b"), iter = seq_len(nsim))))
+  ab <- flacc_sr_ab(lapply(sims, function(z) {
+    hz <- z$report$h %||% h
+    list(sr = fit$settings$sr %||% "bevholt", h = hz, bp = z$report$bp %||% (0.2 / hz), R0e = z$report$R0, S0e = z$report$SSB0)
+  }))
+  sr <- NULL
+  if (is.null(ab)) warning("flacc2flr(): stock-recruitment '", fit$settings$sr, "' is not available as FLSR; sr is NULL") else {
+    sr <- FLCore::FLSR(model = ab$model)
+    FLCore::params(sr) <- ab$params
+  }
   dev <- FLCore::FLQuant(1, dimnames = list(age = "all", year = yrs, iter = seq_len(nsim)))
   for (i in seq_len(nsim)) {
     p <- sims[[i]]$par; sigR <- sims[[i]]$report$sigR %||% s$sigR

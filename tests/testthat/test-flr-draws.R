@@ -33,13 +33,27 @@ test_that("flacc2FLStockR(), flacc_sr() and flacc2flr() give the same draws (Bev
   expect_equal(c(n[a + 1, -1, , , , ]), c((n * exp(-z))[a, -ny, , , , ]), tolerance = 1e-8)
 })
 
-test_that("flacc2FLStockR() has the hockey stick of each draw in the sr slot", {
+test_that("flacc2FLStockR() and flacc2flr() have the hockey stick of each draw", {
   skip_on_cran()
   skip_if_not_installed("FLCore")
   fit <- draws_fit(sr = "hockey")
   p <- FLCore::params(flacc2FLStockR(fit, nsim = 3)@sr); q <- FLCore::params(flacc_sr(fit, nsim = 3))
   expect_identical(dimnames(p)$params, c("a", "b"))
-  for (x in c("a", "b")) expect_equal(c(p[x]), c(q[x]), tolerance = 1e-10)
+  om <- flacc2flr(fit, nsim = 3); o <- FLCore::params(om$sr)
+  expect_identical(FLCore::SRModelName(FLCore::model(om$sr)), "segreg")
+  for (x in c("a", "b")) {
+    expect_equal(c(p[x]), c(q[x]), tolerance = 1e-10)
+    expect_equal(c(o[x]), c(q[x]), tolerance = 1e-10)
+  }
+})
+
+test_that("flacc2flr() gives no FLSR, with a warning, for a curve without an FLCore model", {
+  skip_on_cran()
+  skip_if_not_installed("FLCore")
+  fit <- draws_fit(sr = "ricker")
+  expect_warning(om <- flacc2flr(fit), "not available as FLSR")
+  expect_null(om$sr)
+  expect_s4_class(om$stock, "FLStock")
 })
 
 test_that("FLBRP(stk) runs by iteration and reproduces FLacc's reference points (one growth group)", {

@@ -70,10 +70,11 @@ the last `nyears` years. With sex units, `fbar()` is by sex; `Ftgt` refers to bo
 annual Fbar to compare with `Ftgt` is `seasonSums(fbar(stk))`; spawning (`mat`) is in season 1, at its start.
 
 **Stock-recruitment** (`sr`, by iteration): the relationship of the same draw as the numbers and reference points, so
-that `FLBRP(stk)` uses matching parameters: Beverton-Holt as `bevholt` (`a`, `b`; [flacc_sr()] has
-the same curve in steepness, R0 and SSB0, which FLBRP does not take) or hockey stick as `segreg` (`a`, `b`; FLacc's smoothing of the breakpoint is not in the formula). With recruitment
+that `FLBRP(stk)` uses matching parameters: Beverton-Holt as `bevholt` (`a`, `b`; [flacc_sr()] has the same curve
+in steepness, R0 and SSB0, which FLBRP does not take) or hockey stick as `segreg` (`a`, `b`; FLacc's smoothing of
+the breakpoint is not in the formula). With recruitment
 regimes, the parameters are those of the last regime, as `refpts` ([flacc_sr()] gives the base regime). The
-survival-based relationship has no FLCore model and leaves the slot empty.
+other curves (`settings$sr`) leave the slot empty.
 }
 \seealso{
 [flacc_flr_check()], [flacc2flr()]
