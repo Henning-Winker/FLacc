@@ -72,7 +72,8 @@ sr_curve <- function(S, R0, S0, sr, h, pars = list()) {
   switch(sr,
     bevholt = 4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1)),
     bh_flat = { w <- ad_step(x - 1, 1e-4); (1 - w) * 4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1)) + w * R0 },
-    ricker = R0 * x * exp(h * (1 - x)),
+    ricker = R0 * x * exp(h * (1 - x)),                               # SS3 SRR 2: h is the exponent, true steepness 0.2 exp(0.8 h)
+    rickerSV = R0 * x * exp(log(5 * h) / 0.8 * (1 - x)),             # FLSRTMB / FLCore rickerSV: h = R(0.2 SSB0) / R0
     shepherd = { cc <- pars$c; ha <- 0.2 + (h - 0.2) / 0.8 * (1 / (5 * 0.2^cc) - 0.2)
                  5 * ha * R0 * (1 - 0.2^cc) * x / (1 - 5 * ha * 0.2^cc + (5 * ha - 1) * x^cc) },
     ricker_power = { tm <- 1 - x; tm <- 0.001 + (tm - 0.001) * ad_step(tm - 0.001, 1e-5)
@@ -84,17 +85,18 @@ sr_curve <- function(S, R0, S0, sr, h, pars = list()) {
 # equilibrium recruitment for spawning biomass per recruit sbpr (absolute) under the fitted SR
 eq_recruit <- function(sbpr, sr, R0, S0, h, bp, gamma = 0.1, zfrac = NULL, beta = NULL, pars = list()) {
   spr0 <- S0 / R0
-  if (sr %in% c("ricker", "shepherd", "ricker_power", "none", "bh_flat")) {
+  if (sr %in% c("ricker", "rickerSV", "shepherd", "ricker_power", "none", "bh_flat")) {
     r <- sbpr / spr0                                   # SPR; x = S / S0 at equilibrium, R = R0 x / r
     x <- switch(sr,
       bh_flat = (4 * h * r - (1 - h)) / (5 * h - 1),
       ricker = 1 - log(1 / r) / h,
+      rickerSV = 1 - 0.8 * log(1 / r) / log(5 * h),
       shepherd = { cc <- pars$c; ha <- 0.2 + (h - 0.2) / 0.8 * (1 / (5 * 0.2^cc) - 0.2)
                    v <- (5 * ha * (1 - 0.2^cc) * r - 1 + 5 * ha * 0.2^cc) / (5 * ha - 1); ifelse(v > 0, v^(1 / cc), 0) },
       ricker_power = { v <- 0.8 * log(1 / r) / log(5 * h); 1 - ifelse(v > 0, v, 0)^(1 / pars$gamma) },
       none = r)
     if (sr == "none") return(ifelse(sbpr > 0, R0, 0))
-    return(ifelse(r > 0 & x > 0, R0 * pmin(x, if (sr == "ricker") Inf else 1) / r, 0))
+    return(ifelse(r > 0 & x > 0, R0 * pmin(x, if (sr %in% c("ricker", "rickerSV")) Inf else 1) / r, 0))
   }
   if (sr == "survival") {
     z0 <- log(R0 / S0); zmin <- z0 * (1 - zfrac)
@@ -136,7 +138,8 @@ eq_recruit <- function(sbpr, sr, R0, S0, h, bp, gamma = 0.1, zfrac = NULL, beta 
 #' * Unfished: SSB0, R0, B0 (total biomass).
 #'
 #' Every F is given as the sum of apical fleet F (FLacc's internal F), as total Fbar over
-#' [flacc_fbar_ages()] and as partial Fbar by fleet, so ratios can be formed in either unit.
+#' [flacc_fbar_ages()], as partial Fbar by fleet and in the reporting basis `settings$F_report` (column `F_report`;
+#' [flacc_F()]), so ratios can be formed in either unit.
 #'
 #' @param fit a `flacc_fit`.
 #' @param nyears years over which the fleet mix is averaged.
@@ -176,7 +179,7 @@ flacc_refpts <- function(fit, nyears = 3, h = NULL, bp = NULL) {
   vals <- c(Fmsy = Fmsy, MSY = y_f(Fmsy), SSBmsy = ssb_f(Fmsy) * S0, SSBmsy_SSB0 = ssb_f(Fmsy), SPRmsy = spr_f(Fmsy),
             SSB0 = S0, R0 = R0, B0 = R0 * sum(eq_npr_num(s$M_v, s$na, s$nb %||% s$ng, s$wb %||% s$wg, s$sc, r$eqs$M) * (r$wt_v %||% s$wt_v)),
             F0.1 = F01, SPR_F0.1 = spr_f(F01), B_F0.1 = ssb_f(F01) * S0, B_F0.1_SSB0 = ssb_f(F01), Fmax = Fmax,
-            h = h, h_eq = h)
+            h = h, h_eq = if (sr == "ricker") 0.2 * exp(0.8 * h) else h)   # h_eq: steepness R(0.2 SSB0) / R0
   if (sr == "hockey") {
     Sb <- bp * S0; gm2 <- ((st$hs.gamma %||% 0.1) * Sb)^2 / 4; g <- function(x) x + sqrt(Sb^2 + gm2) - sqrt((x - Sb)^2 + gm2)
     vals["h_eq"] <- g(0.2 * S0) / g(S0); vals["bp"] <- bp; vals["Blim_bp"] <- Sb
@@ -197,7 +200,7 @@ flacc_refpts <- function(fit, nyears = 3, h = NULL, bp = NULL) {
     Fv <- vals[[k]]
     u <- if (is.finite(Fv)) flacc_prbrp(fit, nyears, Fseq = Fv, fbar = TRUE)$fbar else rep(NA, length(fit$data$fleets) + 1)
     data.frame(quantity = k, F_apical_sum = Fv, Fbar = u[1], t(stats::setNames(u[-1], paste0("Fbar_", fit$data$fleets))),
-               check.names = FALSE)
+               F_report = tryCatch(flacc_F_eq(fit, Fv, nyears = nyears), error = function(e) NA_real_), check.names = FALSE)
   }))
   attr(vals, "table") <- tab
   attr(vals, "fbar_ages") <- flacc_fbar_ages(fit)

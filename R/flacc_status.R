@@ -25,7 +25,7 @@ flacc_status <- function(fits, truth = NULL, digits = 3) {
     o <- data.frame(model = k, years = paste(range(dy), collapse = "-"), spinup = nsp,
                     `SSB/SSB0` = signif(dep, digits),
                     `SSB/SSBmsy` = if (!is.null(rp)) signif(r$SSB[ny] / rp[["SSBmsy"]], digits) else NA,
-                    `F/Fmsy` = if (!is.null(rp)) signif(r$Ftot[ny] / rp[["Fmsy"]], digits) else NA,
+                    `F/Fmsy` = if (!is.null(rp)) { fb <- flacc_F(f); signif(fb$F[ny] / attr(fb, "Fmsy"), digits) } else NA,
                     check.names = FALSE)
     if (!is.null(tv)) {
       t1 <- unname(tv[as.character(yl)])

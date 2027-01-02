@@ -39,8 +39,8 @@ fitlist_flacc <- function(x) {
 
 #' Time series of a FLacc fit with 95% confidence intervals
 #'
-#' SSB, F (sum of fleet F at full selectivity at length), recruitment, catch, SSB/SSB0, SSB/SSBmsy
-#' and F/Fmsy. Intervals from the `sdreport` (log scale, delta method); ratios to SSBmsy and Fmsy
+#' SSB, F (in the reporting basis `settings$F_report`, default Fbar; [flacc_F()]), recruitment, catch, SSB/SSB0,
+#' SSB/SSBmsy and F/Fmsy (Fmsy in the same basis). Intervals from the `sdreport` (log scale, delta method); ratios to SSBmsy and Fmsy
 #' use their point estimates.
 #' @param fit a `flacc_fit`.
 #' @return data frame `year, quant, est, lci, uci`.
@@ -56,9 +56,10 @@ flacc_ts <- function(fit, spinup = FALSE) {
   }
   mk <- function(q, m) data.frame(year = yrs, quant = q, est = m[, 1], lci = m[, 2], uci = m[, 3])
   ssb <- ci("log_SSB", r$SSB); f <- ci("log_F", r$Ftot)
+  fb <- flacc_F(fit); f <- f * fb$scale          # F in the reporting basis (settings$F_report); CIs scaled
   out <- rbind(mk("SSB", ssb), mk("F", f), mk("Recruitment", ci("log_R", r$R)),
                mk("Catch", cbind(rowSums(r$Cpred), NA, NA)), mk("SSB/SSB0", ci("log_dep", r$SSB / r$SSB0)))
-  if (!is.null(rp)) out <- rbind(out, mk("SSB/SSBmsy", ssb / rp[["SSBmsy"]]), mk("F/Fmsy", f / rp[["Fmsy"]]))
+  if (!is.null(rp)) out <- rbind(out, mk("SSB/SSBmsy", ssb / rp[["SSBmsy"]]), mk("F/Fmsy", f / attr(fb, "Fmsy")))
   if (!spinup) out <- out[!out$year %in% flacc_spinup_years(fit), ]
   rownames(out) <- NULL
   out

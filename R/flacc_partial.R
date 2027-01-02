@@ -83,6 +83,8 @@ flacc_replay <- function(fit, r, pl, fmult, Fel = NULL) {
   rtype <- st$rec_regime_type %||% "R0"; sr <- st$sr %||% "bevholt"
   srf <- function(S, R0, S0) {
     if (sr == "bevholt") return(4 * h * R0 * S / (S0 * (1 - h) + S * (5 * h - 1)))
+    if (sr == "survival") return(sr_survival(S, R0, S0, st$sr.zfrac, st$sr.beta))
+    if (sr != "hockey") return(sr_curve(S, R0, S0, sr, h, list(c = st$sr.c, gamma = st$sr.gamma)))
     bp <- r$bp %||% (0.2 / h); Sb <- bp * S0; gm2 <- ((st$hs.gamma %||% 0.1) * Sb)^2 / 4
     g <- function(x) x + sqrt(Sb^2 + gm2) - sqrt((x - Sb)^2 + gm2); R0 * g(S) / g(S0)
   }

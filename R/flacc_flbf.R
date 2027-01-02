@@ -129,9 +129,12 @@ flacc2FLBiol <- function(fit, nsim = 1, units = c("combined", "sex"), seasons = 
   ab <- t(vapply(PR, function(z) switch(sr,
     bevholt = c(a = 4 * z$h * z$R0 / (5 * z$h - 1), b = z$S0 * (1 - z$h) / (5 * z$h - 1)),
     hockey = c(a = z$R0 / (z$bp * z$S0), b = z$bp * z$S0),
+    rickerSV = { b <- log(5 * z$h) / (0.8 * z$S0); c(a = z$R0 / z$S0 * exp(b * z$S0), b = b) },
+    ricker = { b <- z$h / z$S0; c(a = z$R0 / z$S0 * exp(b * z$S0), b = b) },
     c(a = exp(mean(log(z$R))), b = NA_real_)), numeric(2)))
-  model <- switch(sr, bevholt = FLCore::bevholt()$model, hockey = FLCore::segreg()$model, FLCore::geomean()$model)
-  pn <- if (sr %in% c("bevholt", "hockey")) c("a", "b") else "a"
+  model <- switch(sr, bevholt = FLCore::bevholt()$model, hockey = FLCore::segreg()$model,
+                  ricker = , rickerSV = FLCore::ricker()$model, FLCore::geomean()$model)
+  pn <- if (sr %in% c("bevholt", "hockey", "ricker", "rickerSV")) c("a", "b") else "a"
   par <- FLCore::FLPar(array(t(ab[, pn, drop = FALSE]), dim = c(length(pn), ni), dimnames = list(params = pn, iter = seq_len(ni))))
   FLCore::rec(biol) <- FLCore::predictModel(model = model, params = par)
   biol@name <- name; biol@desc <- paste("FLacc fit converted with flacc2FLBiol()", format(Sys.Date()))

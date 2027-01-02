@@ -50,7 +50,7 @@ test_that("flacc2FLStockR() and flacc2flr() have the hockey stick of each draw",
 test_that("flacc2flr() gives no FLSR, with a warning, for a curve without an FLCore model", {
   skip_on_cran()
   skip_if_not_installed("FLCore")
-  fit <- draws_fit(sr = "ricker")
+  fit <- draws_fit(sr = "bh_flat")
   expect_warning(om <- flacc2flr(fit), "not available as FLSR")
   expect_null(om$sr)
   expect_s4_class(om$stock, "FLStock")
@@ -64,4 +64,18 @@ test_that("FLBRP(stk) runs by iteration and reproduces FLacc's reference points 
   rp <- FLCore::refpts(FLBRP::brp(FLBRP::FLBRP(stk)))
   expect_equal(c(rp["virgin", "ssb"]), c(FLCore::refpts(stk)["B0"]), tolerance = 1e-3)
   expect_equal(c(rp["msy", "harvest"]), c(FLCore::refpts(stk)["Ftgt"]), tolerance = 0.02)
+})
+
+test_that("Ricker curves (rickerSV and SS3's form) go to FLR as FLCore ricker", {
+  skip_on_cran()
+  skip_if_not_installed("FLCore")
+  fit <- draws_fit(sr = "rickerSV")
+  om <- flacc2flr(fit)
+  expect_identical(FLCore::SRModelName(FLCore::model(om$sr)), "ricker")
+  p <- FLCore::params(om$sr); S0 <- fit$report$SSB0; R0 <- fit$report$R0; h <- fit$report$h
+  # R(SSB0) = R0 and R(0.2 SSB0) = h R0
+  rk <- function(S) c(p["a"]) * S * exp(-c(p["b"]) * S)
+  expect_equal(rk(S0)[1], R0, tolerance = 1e-8)
+  expect_equal(rk(0.2 * S0)[1] / R0, h, tolerance = 1e-8)
+  expect_identical(FLCore::SRModelName(FLCore::model(flacc_sr(fit))), "rickerSV")
 })

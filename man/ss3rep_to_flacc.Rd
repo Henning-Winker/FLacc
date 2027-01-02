@@ -11,6 +11,7 @@ ss3rep_to_flacc(
   sel_form = c("flicc", "ss3"),
   comp_error = c("mn", "dm"),
   retention = TRUE,
+  h_prior = c("ss3", "logitnormal"),
   verbose = TRUE
 )
 }
@@ -42,6 +43,10 @@ inflection, is read into `settings$retention`; retained, discard and whole-catch
 (discard and whole-catch samples as gears `<fleet>_disc`, `<fleet>_whole` linked to the fleet), and SS3's discard
 amounts are fitted (SS3's normal likelihood). `FALSE`: the older approximation (retained lengths read as whole
 catch, discards dropped).}
+
+\item{h_prior}{`"ss3"` (default): SS3's prior on steepness as it is (a full beta, Pr_type 2, peaks above its mean when
+the mean is above the middle of its bounds, so the fit is pulled upward; the notes give the peak). `"logitnormal"`:
+a logit-normal prior (FLSRTMB) with SS3's mean and SD, centred at the mean on the estimation scale.}
 
 \item{verbose}{print the notes.}
 }

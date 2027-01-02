@@ -18,6 +18,20 @@ h_to_logit <- function(h, bounds = c(0.2, 1)) {
   u <- min(max((h - bounds[1]) / (bounds[2] - bounds[1]), 1e-6), 1 - 1e-6); log(u / (1 - u))
 }
 
+# centre of the steepness prior (and start value) when none is given: the life-history steepness in the data, a
+# Beverton-Holt value, carried to the Ricker through the maximum lifetime reproductive rate alpha = 4 h / (1 - h)
+# (Myers et al. 1999): Ricker steepness 0.2 alpha^0.8 (rickerSV) or SS3's Ricker parameter log(alpha) ("ricker")
+h_centre <- function(settings, data) {
+  hp <- settings$h.prior[1]
+  if (!is.null(hp) && is.finite(hp)) return(hp)
+  h <- data$biol$h
+  if (settings$sr %in% c("rickerSV", "ricker") && is.finite(h) && h > 0.2 && h < 1) {
+    alpha <- 4 * h / (1 - h)
+    return(if (settings$sr == "rickerSV") 0.2 * alpha^0.8 else log(alpha))
+  }
+  h
+}
+
 # logit-scale SD for a prior on h given as a CV on the h scale: the SD of theta for which the bounded-logit-normal
 # prior, centred at h_to_logit(h), has the requested CV of h (Gauss-Hermite moments; delta-method start). Very large
 # CVs that the bounds cannot give return the largest reachable value with a warning.
@@ -444,7 +458,7 @@ flacc_start <- function(data, settings = flacc_settings()) {
        rdev = rep(0, s$ny), rdev_init = rep(0, max(1, s$n_init)), log_Fsp = rep(log(0.1), max(1, s$nsp)),
        log_sigR = log(s$sigR), atanh_rho = atanh(max(min(settings$rho_R %||% 0, 0.95), -0.95)), Sm = Sm, log_Finit = log(pmax(as.vector(settings$Finit %||% 0.1), 1e-12)),
        log_rmult = rep(0, max(1, length(settings$rec_regimes))),
-       logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(settings$h.prior[1] %||% data$biol$h, settings$h.bounds),
+       logit_h = if (identical(settings$sr, "hockey")) 0 else h_to_logit(h_centre(settings, data), settings$h.bounds),
        log_dm = rep(log(50), length(data$gears)), sel_dev = rep(0, max(1, s$ntv)),
        log_rinit = settings$init_regime$start %||% 0,
        ret_par = if (is.null(s$ret$f)) 0 else cbind(s$ret$infl, log(s$ret$width)),
@@ -1296,7 +1310,7 @@ flacc_objective <- function(data, settings, s) {
         tau <- mu * (1 - mu) / sdx^2 - 1; xh <- (h - hb[1]) / (hb[2] - hb[1])
         nll_s <- nll_s - ((tau * mu - 1) * log(xh) + (tau * (1 - mu) - 1) * log(1 - xh))
       }
-      else nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit((settings$h.prior %||% b$h)[1], settings$h.bounds), s$h_logitsd, TRUE)
+      else nll_s <- nll_s - RTMB::dnorm(logit_h, h_to_logit(h_centre(settings, data), settings$h.bounds), s$h_logitsd, TRUE)
     }
     if (s$nreg > 1 && !is.null(settings$rec_regime.sd))
       nll_s <- nll_s - sum(RTMB::dnorm(log_rmult[seq_len(s$nreg - 1)], 0, settings$rec_regime.sd, TRUE))
@@ -1698,6 +1712,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   for (k in seq_len(settings$restarts %||% 2)) {
     if (!is.finite(opt$objective) || free_grad(opt$par) <= 0.1) break
     o2 <- tryCatch(stats::nlminb(opt$par, obj$fn, obj$gr, scale = psc, control = control, lower = lo, upper = hi), error = function(e) NULL)
+    # a preconditioned restart can stop at once on X-convergence along a ridge (e.g. steepness and R0 with wide bounds):
+    # then restart on the unscaled parameters
+    if (length(psc) > 1 && (is.null(o2) || o2$iterations <= 2 || o2$objective > opt$objective - 1e-6)) {
+      o3 <- tryCatch(stats::nlminb(opt$par, obj$fn, obj$gr, control = control, lower = lo, upper = hi), error = function(e) NULL)
+      if (!is.null(o3) && is.finite(o3$objective) && (is.null(o2) || o3$objective < o2$objective)) o2 <- o3
+    }
     if (getOption("flacc.debug", FALSE)) message("restart ", k, ": objective ", opt$objective, " -> ", o2$objective, ", grad ", free_grad(o2$par), ", it ", o2$iterations, " ", o2$message)
     if (is.null(o2) || !is.finite(o2$objective) || o2$objective > opt$objective + 1e-8) break
     o2$iterations <- opt$iterations + o2$iterations; opt <- o2
@@ -1789,8 +1809,9 @@ print.flacc_fit <- function(x, ...) {
       round(x$opt$objective, 2), "| max gradient", signif(x$maxgrad, 2), "| convergence", x$opt$convergence, "\n")
   cat("time (s): total", round(x$time["total"], 2), ", optimisation", round(x$time["optim"], 2), "\n")
   cat("SSB/SSB0", y, ":", round(r$SSB[ny] / r$SSB0, 3))
-  if (!is.null(x$refpts)) cat(" | SSB/SSBmsy:", round(r$SSB[ny] / x$refpts[["SSBmsy"]], 3),
-                              " | F/Fmsy:", round(r$Ftot[ny] / x$refpts[["Fmsy"]], 3))
+  if (!is.null(x$refpts)) { fb <- tryCatch(flacc_F(x), error = function(e) NULL)
+    cat(" | SSB/SSBmsy:", round(r$SSB[ny] / x$refpts[["SSBmsy"]], 3),
+        " | F/Fmsy:", round(if (is.null(fb)) r$Ftot[ny] / x$refpts[["Fmsy"]] else fb$F[ny] / attr(fb, "Fmsy"), 3)) }
   cat("\n")
   if (length(x$settings$est_growth)) {
     sx <- x$setup$sexes

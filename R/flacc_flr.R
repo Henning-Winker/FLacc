@@ -179,13 +179,17 @@ flacc_par_draws <- function(fit, nsim, seed = 1) {
 # Beverton-Holt as bevholt (a, b): FLBRP's solver does not take bevholtss3. Hockey stick as segreg.
 flacc_sr_ab <- function(D) {
   sr <- D[[1]]$sr
-  if (!sr %in% c("bevholt", "hockey")) return(NULL)
+  if (!sr %in% c("bevholt", "hockey", "ricker", "rickerSV")) return(NULL)
   num <- function(x) as.numeric(x)[1]
+  # Ricker R = a S exp(-b S): b = log(5 h) / (0.8 SSB0) (rickerSV) or h / SSB0 (SS3's form), a = R0 / SSB0 exp(b SSB0)
+  rk <- function(d, b) c(a = num(d$R0e) / num(d$S0e) * exp(b * num(d$S0e)), b = b)
   pm <- switch(sr,
+    rickerSV = vapply(D, function(d) rk(d, log(5 * num(d$h)) / (0.8 * num(d$S0e))), numeric(2)),
+    ricker = vapply(D, function(d) rk(d, num(d$h) / num(d$S0e)), numeric(2)),
     bevholt = vapply(D, function(d) { h <- num(d$h); c(a = 4 * h * num(d$R0e), b = num(d$S0e) * (1 - h)) / (5 * h - 1) }, numeric(2)),
     hockey = vapply(D, function(d) c(a = num(d$R0e) / (num(d$bp) * num(d$S0e)), b = num(d$bp) * num(d$S0e)), numeric(2)))
   params <- FLCore::FLPar(array(pm, dim = dim(pm), dimnames = list(params = rownames(pm), iter = seq_len(ncol(pm)))))
-  list(model = switch(sr, bevholt = "bevholt", hockey = "segreg"), params = params)
+  list(model = switch(sr, bevholt = "bevholt", hockey = "segreg", ricker = , rickerSV = "ricker"), params = params)
 }
 
 # the same as predictModel (slot sr of FLStockR), from the fwd_draw() lists that also give the reference points: R0 and
@@ -193,7 +197,7 @@ flacc_sr_ab <- function(D) {
 flacc_sr_model <- function(D) {
   x <- flacc_sr_ab(D)
   if (is.null(x)) return(NULL)
-  FLCore::predictModel(model = switch(x$model, bevholt = FLCore::bevholt()$model, segreg = FLCore::segreg()$model), params = x$params)
+  FLCore::predictModel(model = switch(x$model, bevholt = FLCore::bevholt()$model, segreg = FLCore::segreg()$model, ricker = FLCore::ricker()$model), params = x$params)
 }
 
 #' FLStockR from a FLacc fit

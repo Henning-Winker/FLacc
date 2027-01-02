@@ -124,7 +124,7 @@ fwd_srf <- function(S, d) {
     R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
     return((if (d$rtype == "R0") 1 else d$mR) * sr_survival(S, R0, S0, d$zfrac, d$sbeta))
   }
-  if (d$sr %in% c("ricker", "shepherd", "ricker_power", "none", "bh_flat")) {
+  if (d$sr %in% c("ricker", "rickerSV", "shepherd", "ricker_power", "none", "bh_flat")) {
     R0 <- if (d$rtype == "R0") d$R0e else d$R0; S0 <- if (d$rtype == "R0") d$S0e else d$S0
     R <- sr_curve(S, R0, S0, d$sr, d$h, d$srpars %||% list())
     return(if (d$rtype != "R0") d$mR * R else R)
