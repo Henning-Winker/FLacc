@@ -320,14 +320,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_check</span>(fit)                   <span class="co"># convergence: gradient, Hessian, bounds</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc checks: 4 finding(s)</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - convergence : max gradient (0.0665) -&gt; gradient not near 0; refit with more Newton steps </span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_F.17 ~ log_F.18 (0.951) -&gt; strongly confounded: fix one or add a prior </span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_F.18 ~ log_F.19 (0.95) -&gt; strongly confounded: fix one or add a prior </span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_F.53 ~ log_F.54 (0.952) -&gt; strongly confounded: fix one or add a prior</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fit)                  <span class="co"># last-year status</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   model     years spinup SSB/SSB0 SSB/SSBmsy F/Fmsy max gradient seconds</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   fit 1971-2025      0    0.488       1.55  0.471        0.066       5</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; FLacc checks: 3 finding(s)</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_F.17 ~ log_F.18 (0.951) -&gt; strongly confounded: fix one or add a prior </span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_F.18 ~ log_F.19 (0.95) -&gt; strongly confounded: fix one or add a prior </span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  - correlation : log_F.53 ~ log_F.54 (0.952) -&gt; strongly confounded: fix one or add a prior</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fit)                  <span class="co"># last-year status</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   model     years spinup SSB/SSB0 SSB/SSBmsy F/Fmsy max gradient seconds</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   fit 1971-2025      0    0.488       1.55  0.471      8.8e-05     6.3</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(fit)                          <span class="co"># stock status by year</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>

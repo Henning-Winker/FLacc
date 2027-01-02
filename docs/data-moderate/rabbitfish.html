@@ -325,7 +325,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_flacc</span>(dat, st)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">flacc_status</span>(fit)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   model     years spinup SSB/SSB0 SSB/SSBmsy F/Fmsy max gradient seconds</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   fit 1971-2025      0    0.498       1.57  0.491        2e-04     5.6</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   fit 1971-2025      0    0.498       1.57  0.491        2e-04     6.7</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_mlen_flacc</span>(fit)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
@@ -371,9 +371,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 2001 + spin-up 2001-2025      5    0.526       1.66  0.498 0.544   -3%</span></span>
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 catch + length 1971-2025      0    0.475       1.50  0.456 0.544  -13%</span></span>
 <span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   max gradient seconds</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1      2.0e-04     5.6</span></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2      8.9e-06     2.5</span></span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3      2.8e-04     4.3</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1      2.0e-04     6.7</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2      8.8e-06     2.6</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3      2.8e-04     5.0</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="diagnostics-results-and-forecasts" class="level2">
@@ -456,10 +456,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>rr <span class="ot">&lt;-</span> <span class="fu">flacc2ss3rep</span>(ro)</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(rr)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant     peel        rho      fcrho</span></span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;   &lt;char&gt;      &lt;num&gt;      &lt;num&gt;</span></span>
-<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined -0.1293139 -0.1890556</span></span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined  0.1109727  0.2862269</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant     peel       rho      fcrho</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;   &lt;char&gt;     &lt;num&gt;      &lt;num&gt;</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined -0.147950 -0.1889905</span></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined  0.760936  0.6948145</span></span>
 <span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_retro</span>(<span class="fu">ss3_retro</span>(rr))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
@@ -500,13 +500,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                         1                  1             1                0</span></span>
 <span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE index: cpue_traps MASE index: cpue_gillnet MASE index: cpue_linefish</span></span>
 <span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                     &lt;int&gt;                    &lt;int&gt;                     &lt;int&gt;</span></span>
-<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                      0                        0                         1</span></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                      0                        1                         1</span></span>
 <span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE index: survey MASE index: joint MASE len: traps MASE len: gillnet</span></span>
 <span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                 &lt;int&gt;             &lt;int&gt;           &lt;int&gt;             &lt;int&gt;</span></span>
 <span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                  1                 1               1                 1</span></span>
 <span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE len: linefish MASE len: survey MASE len: joint OSA len: traps</span></span>
 <span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                 &lt;int&gt;            &lt;int&gt;           &lt;int&gt;          &lt;int&gt;</span></span>
-<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                  1                0               1              0</span></span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                  1                1               1              0</span></span>
 <span id="cb22-19"><a href="#cb22-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    OSA len: gillnet OSA len: linefish OSA len: survey</span></span>
 <span id="cb22-20"><a href="#cb22-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;               &lt;int&gt;             &lt;int&gt;           &lt;int&gt;</span></span>
 <span id="cb22-21"><a href="#cb22-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                1                 0               0</span></span>
@@ -518,18 +518,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb22-27"><a href="#cb22-27" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:  C+L+I  Runs index: cpue_gillnet  0.0900000     1</span></span>
 <span id="cb22-28"><a href="#cb22-28" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:  C+L+I Runs index: cpue_linefish  0.3420000     1</span></span>
 <span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:  C+L+I        Runs index: survey  0.7330000     1</span></span>
-<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I             Retro SSB rho -0.1293139     1</span></span>
-<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I          Forecast SSB rho -0.1890556     0</span></span>
-<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I    MASE index: cpue_traps  1.2745795     0</span></span>
-<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I  MASE index: cpue_gillnet  1.2606943     0</span></span>
-<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I MASE index: cpue_linefish  0.7609683     1</span></span>
-<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I        MASE index: survey  0.8416853     1</span></span>
-<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:  C+L+I         MASE index: joint  0.9779093     1</span></span>
-<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:  C+L+I           MASE len: traps  0.8117124     1</span></span>
-<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13:  C+L+I         MASE len: gillnet  0.3819459     1</span></span>
-<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14:  C+L+I        MASE len: linefish  0.4478851     1</span></span>
-<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15:  C+L+I          MASE len: survey  1.0199112     0</span></span>
-<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16:  C+L+I           MASE len: joint  0.6263489     1</span></span>
+<span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I             Retro SSB rho -0.1479500     1</span></span>
+<span id="cb22-31"><a href="#cb22-31" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I          Forecast SSB rho -0.1889905     0</span></span>
+<span id="cb22-32"><a href="#cb22-32" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I    MASE index: cpue_traps  1.2745575     0</span></span>
+<span id="cb22-33"><a href="#cb22-33" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I  MASE index: cpue_gillnet  0.7846297     1</span></span>
+<span id="cb22-34"><a href="#cb22-34" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I MASE index: cpue_linefish  0.6791427     1</span></span>
+<span id="cb22-35"><a href="#cb22-35" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I        MASE index: survey  0.6938066     1</span></span>
+<span id="cb22-36"><a href="#cb22-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:  C+L+I         MASE index: joint  0.7948380     1</span></span>
+<span id="cb22-37"><a href="#cb22-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:  C+L+I           MASE len: traps  0.8117157     1</span></span>
+<span id="cb22-38"><a href="#cb22-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13:  C+L+I         MASE len: gillnet  0.3806068     1</span></span>
+<span id="cb22-39"><a href="#cb22-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14:  C+L+I        MASE len: linefish  0.3765080     1</span></span>
+<span id="cb22-40"><a href="#cb22-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15:  C+L+I          MASE len: survey  0.7328321     1</span></span>
+<span id="cb22-41"><a href="#cb22-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16:  C+L+I           MASE len: joint  0.5691281     1</span></span>
 <span id="cb22-42"><a href="#cb22-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 17:  C+L+I            OSA len: traps  0.0010000     0</span></span>
 <span id="cb22-43"><a href="#cb22-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 18:  C+L+I          OSA len: gillnet  0.0500000     1</span></span>
 <span id="cb22-44"><a href="#cb22-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 19:  C+L+I         OSA len: linefish  0.0010000     0</span></span>
@@ -554,16 +554,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb22-63"><a href="#cb22-63" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $mohn</span></span>
 <span id="cb22-64"><a href="#cb22-64" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model  quant     peel         rho         fcrho</span></span>
 <span id="cb22-65"><a href="#cb22-65" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt; &lt;char&gt;   &lt;char&gt;       &lt;num&gt;         &lt;num&gt;</span></span>
-<span id="cb22-66"><a href="#cb22-66" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1:  C+L+I    SSB     2024 -0.05457284  0.0021182295</span></span>
-<span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:  C+L+I    SSB     2023 -0.09627301 -0.2015449967</span></span>
-<span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:  C+L+I    SSB     2022 -0.22695846 -0.4169020177</span></span>
-<span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:  C+L+I    SSB     2021 -0.13945127 -0.1398935729</span></span>
-<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I    SSB Combined -0.12931390 -0.1890555895</span></span>
-<span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I      F     2024 -0.03366012  0.0404589937</span></span>
-<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I      F     2023  0.07438445  0.2004893262</span></span>
-<span id="cb22-73"><a href="#cb22-73" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I      F     2022  0.44783487  0.9031236745</span></span>
-<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I      F     2021 -0.04466841  0.0008356208</span></span>
-<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I      F Combined  0.11097269  0.2862269038</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb22-66"><a href="#cb22-66" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1:  C+L+I    SSB     2024 -0.05457201  0.0021191627</span></span>
+<span id="cb22-67"><a href="#cb22-67" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:  C+L+I    SSB     2023 -0.09627310 -0.2015450885</span></span>
+<span id="cb22-68"><a href="#cb22-68" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:  C+L+I    SSB     2022 -0.22695850 -0.4169020747</span></span>
+<span id="cb22-69"><a href="#cb22-69" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:  C+L+I    SSB     2021 -0.13945281 -0.1398952655</span></span>
+<span id="cb22-70"><a href="#cb22-70" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I    SSB     2020 -0.22249343 -0.1887294446</span></span>
+<span id="cb22-71"><a href="#cb22-71" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I    SSB Combined -0.14794997 -0.1889905421</span></span>
+<span id="cb22-72"><a href="#cb22-72" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I      F     2024 -0.03366247  0.0404558445</span></span>
+<span id="cb22-73"><a href="#cb22-73" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I      F     2023  0.07438455  0.2004895008</span></span>
+<span id="cb22-74"><a href="#cb22-74" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I      F     2022  0.44783634  0.9031251174</span></span>
+<span id="cb22-75"><a href="#cb22-75" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I      F     2021 -0.04466192  0.0008603611</span></span>
+<span id="cb22-76"><a href="#cb22-76" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:  C+L+I      F     2020  3.36078374  2.3291416750</span></span>
+<span id="cb22-77"><a href="#cb22-77" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:  C+L+I      F Combined  0.76093605  0.6948144998</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="jitter-and-likelihood-profile" class="level4">
@@ -575,13 +577,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>jt</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   run      nll      maxgrad conv       dep         dnll</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   1 6638.968 0.0014451220    0 0.4978880 8.913048e-11</span></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   2 6638.968 0.0071779119    0 0.4978881 1.804437e-09</span></span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   3 6638.968 0.0009975854    0 0.4978880 1.318767e-10</span></span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   4 6638.968 0.0033887678    0 0.4978879 5.002221e-10</span></span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5   5 6638.968 0.0007655187    0 0.4978880 1.818989e-11</span></span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6   6 6638.968 0.0008493714    0 0.4978880 2.455636e-11</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   run      nll      maxgrad conv      dep          dnll</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   1 6638.968 1.058353e-09    0 0.497888 -2.000888e-11</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   2 6638.968 9.165778e-04    0 0.497888  5.820766e-11</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   3 6638.968 2.451146e-09    0 0.497888 -2.273737e-11</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   4 6638.968 1.034532e-09    0 0.497888 -2.091838e-11</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5   5 6638.968 4.312227e-09    0 0.497888 -2.000888e-11</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6   6 6638.968 1.030065e-09    0 0.497888 -2.182787e-11</span></span>
 <span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(pr)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
@@ -668,12 +670,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    0 Fmsy          0        0.00     0.000           3.131         0.993</span></span>
 <span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2  0.5 Fmsy        958        0.50     0.169           2.567         0.812</span></span>
 <span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy       1372        0.75     0.254           2.319         0.735</span></span>
-<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy       1752        1.00     0.339           2.102         0.666</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy       1752        1.00     0.339           2.101         0.666</span></span>
 <span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy       2094        1.25     0.424           1.904         0.602</span></span>
 <span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   SSB change % P(SSB&gt;Blim) % P(SSB&gt;Bpa) % P(SSB&gt;SSBmsy) %</span></span>
 <span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1        112.2          99.6         99.6            99.6</span></span>
 <span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2         73.6          99.6         99.6            99.6</span></span>
-<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3         57.5          99.6         99.6            99.2</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3         57.4          99.6         99.6            99.2</span></span>
 <span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4         42.8          99.6         99.6            99.0</span></span>
 <span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5         29.3          99.6         99.6            97.8</span></span>
 <span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_flacc_kobematrix</span>(<span class="fu">flacc_kobematrix</span>(pj))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
@@ -767,8 +769,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3_mohn</span>(rr_cl)[peel <span class="sc">==</span> <span class="st">"Combined"</span>]</span>
 <span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant     peel        rho      fcrho</span></span>
 <span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;   &lt;char&gt;      &lt;num&gt;      &lt;num&gt;</span></span>
-<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined  0.2344867 0.29185979</span></span>
-<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined -0.1250504 0.07471041</span></span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB Combined  0.2344619 0.29183170</span></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F Combined -0.1249265 0.07480784</span></span>
 <span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a><span class="fu">ss3plot_retro</span>(<span class="fu">ss3_retro</span>(rr_cl))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
@@ -806,12 +808,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb42-14"><a href="#cb42-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $values</span></span>
 <span id="cb42-15"><a href="#cb42-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     model          criterion     value  pass</span></span>
 <span id="cb42-16"><a href="#cb42-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;             &lt;char&gt;     &lt;num&gt; &lt;int&gt;</span></span>
-<span id="cb42-17"><a href="#cb42-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    C+L      Retro SSB rho 0.2344867     0</span></span>
-<span id="cb42-18"><a href="#cb42-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:    C+L   Forecast SSB rho 0.2918598     0</span></span>
-<span id="cb42-19"><a href="#cb42-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3:    C+L    MASE len: traps 0.8711934     1</span></span>
-<span id="cb42-20"><a href="#cb42-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4:    C+L  MASE len: gillnet 0.4578296     1</span></span>
-<span id="cb42-21"><a href="#cb42-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5:    C+L MASE len: linefish 0.3106647     1</span></span>
-<span id="cb42-22"><a href="#cb42-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6:    C+L    MASE len: joint 0.5542546     1</span></span>
+<span id="cb42-17"><a href="#cb42-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    C+L      Retro SSB rho 0.2344619     0</span></span>
+<span id="cb42-18"><a href="#cb42-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:    C+L   Forecast SSB rho 0.2918317     0</span></span>
+<span id="cb42-19"><a href="#cb42-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3:    C+L    MASE len: traps 0.8711937     1</span></span>
+<span id="cb42-20"><a href="#cb42-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4:    C+L  MASE len: gillnet 0.4578329     1</span></span>
+<span id="cb42-21"><a href="#cb42-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5:    C+L MASE len: linefish 0.3106632     1</span></span>
+<span id="cb42-22"><a href="#cb42-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6:    C+L    MASE len: joint 0.5542562     1</span></span>
 <span id="cb42-23"><a href="#cb42-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7:    C+L     OSA len: traps 0.0010000     0</span></span>
 <span id="cb42-24"><a href="#cb42-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 8:    C+L   OSA len: gillnet 0.0370000     0</span></span>
 <span id="cb42-25"><a href="#cb42-25" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9:    C+L  OSA len: linefish 0.0010000     0</span></span>
@@ -831,18 +833,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb42-39"><a href="#cb42-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $mohn</span></span>
 <span id="cb42-40"><a href="#cb42-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model  quant     peel         rho       fcrho</span></span>
 <span id="cb42-41"><a href="#cb42-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt; &lt;char&gt;   &lt;char&gt;       &lt;num&gt;       &lt;num&gt;</span></span>
-<span id="cb42-42"><a href="#cb42-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1:    C+L    SSB     2024  0.32541567  0.43491380</span></span>
+<span id="cb42-42"><a href="#cb42-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1:    C+L    SSB     2024  0.32541219  0.43491019</span></span>
 <span id="cb42-43"><a href="#cb42-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:    C+L    SSB     2023  0.39384558  0.39914642</span></span>
-<span id="cb42-44"><a href="#cb42-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:    C+L    SSB     2022  0.13358811  0.13232949</span></span>
-<span id="cb42-45"><a href="#cb42-45" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:    C+L    SSB     2021  0.26508496  0.30202673</span></span>
-<span id="cb42-46"><a href="#cb42-46" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:    C+L    SSB     2020  0.05449943  0.19088254</span></span>
-<span id="cb42-47"><a href="#cb42-47" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:    C+L    SSB Combined  0.23448675  0.29185979</span></span>
-<span id="cb42-48"><a href="#cb42-48" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:    C+L      F     2024 -0.30633889 -0.28250190</span></span>
+<span id="cb42-44"><a href="#cb42-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:    C+L    SSB     2022  0.13358719  0.13232854</span></span>
+<span id="cb42-45"><a href="#cb42-45" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:    C+L    SSB     2021  0.26508443  0.30202618</span></span>
+<span id="cb42-46"><a href="#cb42-46" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:    C+L    SSB     2020  0.05438005  0.19074718</span></span>
+<span id="cb42-47"><a href="#cb42-47" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:    C+L    SSB Combined  0.23446189  0.29183170</span></span>
+<span id="cb42-48"><a href="#cb42-48" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:    C+L      F     2024 -0.30633662 -0.28249956</span></span>
 <span id="cb42-49"><a href="#cb42-49" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:    C+L      F     2023 -0.27797012 -0.31772671</span></span>
-<span id="cb42-50"><a href="#cb42-50" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:    C+L      F     2022 -0.07535384 -0.03449193</span></span>
-<span id="cb42-51"><a href="#cb42-51" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:    C+L      F     2021 -0.26666059 -0.24225530</span></span>
-<span id="cb42-52"><a href="#cb42-52" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:    C+L      F     2020  0.30107167  1.25052788</span></span>
-<span id="cb42-53"><a href="#cb42-53" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:    C+L      F Combined -0.12505035  0.07471041</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb42-50"><a href="#cb42-50" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:    C+L      F     2022 -0.07535314 -0.03449115</span></span>
+<span id="cb42-51"><a href="#cb42-51" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:    C+L      F     2021 -0.26666027 -0.24225496</span></span>
+<span id="cb42-52"><a href="#cb42-52" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:    C+L      F     2020  0.30168769  1.25101157</span></span>
+<span id="cb42-53"><a href="#cb42-53" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:    C+L      F Combined -0.12492649  0.07480784</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="jitter-and-likelihood-profile-1" class="level4">
@@ -853,13 +855,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="cell" data-layout-align="center">
 <div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>jt_cl</span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   run      nll      maxgrad conv       dep         dnll</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   1 3081.611 0.0029827327    0 0.4750901 4.342837e-10</span></span>
-<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   2 3081.611 0.1186655106    0 0.4750728 3.649984e-07</span></span>
-<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   3 3081.611 0.1275084717    0 0.4750674 4.503477e-07</span></span>
-<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   4 3081.611 0.0001734467    0 0.4750898 4.865797e-11</span></span>
-<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5   5 3081.611 0.0012148509    0 0.4750901 5.002221e-11</span></span>
-<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6   6 3081.611 0.0015896498    0 0.4750900 5.229595e-11</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   run      nll      maxgrad conv       dep          dnll</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1   1 3081.611 1.889128e-08    0 0.4750894 -9.003998e-11</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2   2 3081.611 2.004698e-02    0 0.4750711  6.581248e-05</span></span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3   3 3081.611 4.065248e-05    0 0.4750878 -5.729817e-11</span></span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4   4 3081.611 1.640114e-04    0 0.4750897  4.774847e-11</span></span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5   5 3081.611 1.779653e-08    0 0.4750894 -8.685674e-11</span></span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6   6 3081.611 5.410452e-09    0 0.4750894 -8.640200e-11</span></span>
 <span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(pr_cl)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
@@ -933,9 +935,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       Basis Catch 2026 F/Fmsy 2026 Fbar 2026 SSB/SSBmsy 2027 SSB/SSB0 2027</span></span>
 <span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1    0 Fmsy          0        0.00     0.000           2.389         0.755</span></span>
 <span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2  0.5 Fmsy       1009        0.50     0.153           1.962         0.621</span></span>
-<span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy       1449        0.75     0.230           1.778         0.563</span></span>
-<span id="cb52-6"><a href="#cb52-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy       1850        1.00     0.307           1.613         0.511</span></span>
-<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy       2216        1.25     0.383           1.464         0.464</span></span>
+<span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 0.75 Fmsy       1449        0.75     0.230           1.779         0.563</span></span>
+<span id="cb52-6"><a href="#cb52-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4    1 Fmsy       1851        1.00     0.307           1.613         0.511</span></span>
+<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 1.25 Fmsy       2217        1.25     0.383           1.464         0.464</span></span>
 <span id="cb52-8"><a href="#cb52-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   SSB change % P(SSB&gt;Blim) % P(SSB&gt;Bpa) % P(SSB&gt;SSBmsy) %</span></span>
 <span id="cb52-9"><a href="#cb52-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1         91.7          92.0         89.8            82.4</span></span>
 <span id="cb52-10"><a href="#cb52-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2         57.2          91.2         88.2            77.6</span></span>
@@ -972,7 +974,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb53-11"><a href="#cb53-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:                        NA                 NA             0                0</span></span>
 <span id="cb53-12"><a href="#cb53-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE index: cpue_traps MASE index: cpue_gillnet MASE index: cpue_linefish</span></span>
 <span id="cb53-13"><a href="#cb53-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                     &lt;int&gt;                    &lt;int&gt;                     &lt;int&gt;</span></span>
-<span id="cb53-14"><a href="#cb53-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                      0                        0                         1</span></span>
+<span id="cb53-14"><a href="#cb53-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                      0                        1                         1</span></span>
 <span id="cb53-15"><a href="#cb53-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:                     NA                       NA                        NA</span></span>
 <span id="cb53-16"><a href="#cb53-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE index: survey MASE index: joint MASE len: traps MASE len: gillnet</span></span>
 <span id="cb53-17"><a href="#cb53-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                 &lt;int&gt;             &lt;int&gt;           &lt;int&gt;             &lt;int&gt;</span></span>
@@ -980,7 +982,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb53-19"><a href="#cb53-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:                 NA                NA               1                 1</span></span>
 <span id="cb53-20"><a href="#cb53-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    MASE len: linefish MASE len: survey MASE len: joint OSA len: traps</span></span>
 <span id="cb53-21"><a href="#cb53-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                 &lt;int&gt;            &lt;int&gt;           &lt;int&gt;          &lt;int&gt;</span></span>
-<span id="cb53-22"><a href="#cb53-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                  1                0               1              0</span></span>
+<span id="cb53-22"><a href="#cb53-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:                  1                1               1              0</span></span>
 <span id="cb53-23"><a href="#cb53-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:                  1               NA               1              0</span></span>
 <span id="cb53-24"><a href="#cb53-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    OSA len: gillnet OSA len: linefish OSA len: survey</span></span>
 <span id="cb53-25"><a href="#cb53-25" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;               &lt;int&gt;             &lt;int&gt;           &lt;int&gt;</span></span>
@@ -994,28 +996,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb53-33"><a href="#cb53-33" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:  C+L+I  Runs index: cpue_gillnet  0.0900000     1</span></span>
 <span id="cb53-34"><a href="#cb53-34" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:  C+L+I Runs index: cpue_linefish  0.3420000     1</span></span>
 <span id="cb53-35"><a href="#cb53-35" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:  C+L+I        Runs index: survey  0.7330000     1</span></span>
-<span id="cb53-36"><a href="#cb53-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I             Retro SSB rho -0.1293139     1</span></span>
-<span id="cb53-37"><a href="#cb53-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I          Forecast SSB rho -0.1890556     0</span></span>
-<span id="cb53-38"><a href="#cb53-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I    MASE index: cpue_traps  1.2745795     0</span></span>
-<span id="cb53-39"><a href="#cb53-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I  MASE index: cpue_gillnet  1.2606943     0</span></span>
-<span id="cb53-40"><a href="#cb53-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I MASE index: cpue_linefish  0.7609683     1</span></span>
-<span id="cb53-41"><a href="#cb53-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I        MASE index: survey  0.8416853     1</span></span>
-<span id="cb53-42"><a href="#cb53-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:  C+L+I         MASE index: joint  0.9779093     1</span></span>
-<span id="cb53-43"><a href="#cb53-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:  C+L+I           MASE len: traps  0.8117124     1</span></span>
-<span id="cb53-44"><a href="#cb53-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13:  C+L+I         MASE len: gillnet  0.3819459     1</span></span>
-<span id="cb53-45"><a href="#cb53-45" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14:  C+L+I        MASE len: linefish  0.4478851     1</span></span>
-<span id="cb53-46"><a href="#cb53-46" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15:  C+L+I          MASE len: survey  1.0199112     0</span></span>
-<span id="cb53-47"><a href="#cb53-47" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16:  C+L+I           MASE len: joint  0.6263489     1</span></span>
+<span id="cb53-36"><a href="#cb53-36" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I             Retro SSB rho -0.1479500     1</span></span>
+<span id="cb53-37"><a href="#cb53-37" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I          Forecast SSB rho -0.1889905     0</span></span>
+<span id="cb53-38"><a href="#cb53-38" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I    MASE index: cpue_traps  1.2745575     0</span></span>
+<span id="cb53-39"><a href="#cb53-39" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I  MASE index: cpue_gillnet  0.7846297     1</span></span>
+<span id="cb53-40"><a href="#cb53-40" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I MASE index: cpue_linefish  0.6791427     1</span></span>
+<span id="cb53-41"><a href="#cb53-41" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I        MASE index: survey  0.6938066     1</span></span>
+<span id="cb53-42"><a href="#cb53-42" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:  C+L+I         MASE index: joint  0.7948380     1</span></span>
+<span id="cb53-43"><a href="#cb53-43" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:  C+L+I           MASE len: traps  0.8117157     1</span></span>
+<span id="cb53-44"><a href="#cb53-44" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13:  C+L+I         MASE len: gillnet  0.3806068     1</span></span>
+<span id="cb53-45"><a href="#cb53-45" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14:  C+L+I        MASE len: linefish  0.3765080     1</span></span>
+<span id="cb53-46"><a href="#cb53-46" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15:  C+L+I          MASE len: survey  0.7328321     1</span></span>
+<span id="cb53-47"><a href="#cb53-47" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16:  C+L+I           MASE len: joint  0.5691281     1</span></span>
 <span id="cb53-48"><a href="#cb53-48" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 17:  C+L+I            OSA len: traps  0.0010000     0</span></span>
 <span id="cb53-49"><a href="#cb53-49" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 18:  C+L+I          OSA len: gillnet  0.0500000     1</span></span>
 <span id="cb53-50"><a href="#cb53-50" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 19:  C+L+I         OSA len: linefish  0.0010000     0</span></span>
 <span id="cb53-51"><a href="#cb53-51" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 20:  C+L+I           OSA len: survey  0.0010000     0</span></span>
-<span id="cb53-52"><a href="#cb53-52" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 21:    C+L             Retro SSB rho  0.2344867     0</span></span>
-<span id="cb53-53"><a href="#cb53-53" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 22:    C+L          Forecast SSB rho  0.2918598     0</span></span>
-<span id="cb53-54"><a href="#cb53-54" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 23:    C+L           MASE len: traps  0.8711934     1</span></span>
-<span id="cb53-55"><a href="#cb53-55" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 24:    C+L         MASE len: gillnet  0.4578296     1</span></span>
-<span id="cb53-56"><a href="#cb53-56" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 25:    C+L        MASE len: linefish  0.3106647     1</span></span>
-<span id="cb53-57"><a href="#cb53-57" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 26:    C+L           MASE len: joint  0.5542546     1</span></span>
+<span id="cb53-52"><a href="#cb53-52" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 21:    C+L             Retro SSB rho  0.2344619     0</span></span>
+<span id="cb53-53"><a href="#cb53-53" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 22:    C+L          Forecast SSB rho  0.2918317     0</span></span>
+<span id="cb53-54"><a href="#cb53-54" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 23:    C+L           MASE len: traps  0.8711937     1</span></span>
+<span id="cb53-55"><a href="#cb53-55" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 24:    C+L         MASE len: gillnet  0.4578329     1</span></span>
+<span id="cb53-56"><a href="#cb53-56" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 25:    C+L        MASE len: linefish  0.3106632     1</span></span>
+<span id="cb53-57"><a href="#cb53-57" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 26:    C+L           MASE len: joint  0.5542562     1</span></span>
 <span id="cb53-58"><a href="#cb53-58" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 27:    C+L            OSA len: traps  0.0010000     0</span></span>
 <span id="cb53-59"><a href="#cb53-59" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 28:    C+L          OSA len: gillnet  0.0370000     0</span></span>
 <span id="cb53-60"><a href="#cb53-60" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 29:    C+L         OSA len: linefish  0.0010000     0</span></span>
@@ -1045,42 +1047,44 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb53-84"><a href="#cb53-84" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $mohn</span></span>
 <span id="cb53-85"><a href="#cb53-85" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model  quant     peel         rho         fcrho</span></span>
 <span id="cb53-86"><a href="#cb53-86" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt; &lt;char&gt;   &lt;char&gt;       &lt;num&gt;         &lt;num&gt;</span></span>
-<span id="cb53-87"><a href="#cb53-87" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1:  C+L+I    SSB     2024 -0.05457284  0.0021182295</span></span>
-<span id="cb53-88"><a href="#cb53-88" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:  C+L+I    SSB     2023 -0.09627301 -0.2015449967</span></span>
-<span id="cb53-89"><a href="#cb53-89" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:  C+L+I    SSB     2022 -0.22695846 -0.4169020177</span></span>
-<span id="cb53-90"><a href="#cb53-90" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:  C+L+I    SSB     2021 -0.13945127 -0.1398935729</span></span>
-<span id="cb53-91"><a href="#cb53-91" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I    SSB Combined -0.12931390 -0.1890555895</span></span>
-<span id="cb53-92"><a href="#cb53-92" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I      F     2024 -0.03366012  0.0404589937</span></span>
-<span id="cb53-93"><a href="#cb53-93" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I      F     2023  0.07438445  0.2004893262</span></span>
-<span id="cb53-94"><a href="#cb53-94" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I      F     2022  0.44783487  0.9031236745</span></span>
-<span id="cb53-95"><a href="#cb53-95" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I      F     2021 -0.04466841  0.0008356208</span></span>
-<span id="cb53-96"><a href="#cb53-96" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I      F Combined  0.11097269  0.2862269038</span></span>
-<span id="cb53-97"><a href="#cb53-97" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:    C+L    SSB     2024  0.32541567  0.4349137970</span></span>
-<span id="cb53-98"><a href="#cb53-98" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:    C+L    SSB     2023  0.39384558  0.3991464165</span></span>
-<span id="cb53-99"><a href="#cb53-99" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13:    C+L    SSB     2022  0.13358811  0.1323294862</span></span>
-<span id="cb53-100"><a href="#cb53-100" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14:    C+L    SSB     2021  0.26508496  0.3020267340</span></span>
-<span id="cb53-101"><a href="#cb53-101" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15:    C+L    SSB     2020  0.05449943  0.1908825381</span></span>
-<span id="cb53-102"><a href="#cb53-102" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16:    C+L    SSB Combined  0.23448675  0.2918597944</span></span>
-<span id="cb53-103"><a href="#cb53-103" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 17:    C+L      F     2024 -0.30633889 -0.2825019044</span></span>
-<span id="cb53-104"><a href="#cb53-104" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 18:    C+L      F     2023 -0.27797012 -0.3177267101</span></span>
-<span id="cb53-105"><a href="#cb53-105" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 19:    C+L      F     2022 -0.07535384 -0.0344919275</span></span>
-<span id="cb53-106"><a href="#cb53-106" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 20:    C+L      F     2021 -0.26666059 -0.2422552950</span></span>
-<span id="cb53-107"><a href="#cb53-107" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 21:    C+L      F     2020  0.30107167  1.2505278833</span></span>
-<span id="cb53-108"><a href="#cb53-108" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 22:    C+L      F Combined -0.12505035  0.0747104093</span></span>
-<span id="cb53-109"><a href="#cb53-109" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model  quant     peel         rho         fcrho</span></span>
-<span id="cb53-110"><a href="#cb53-110" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt; &lt;char&gt;   &lt;char&gt;       &lt;num&gt;         &lt;num&gt;</span></span>
-<span id="cb53-111"><a href="#cb53-111" aria-hidden="true" tabindex="-1"></a><span class="fu">lapply</span>(<span class="fu">list</span>(<span class="st">`</span><span class="at">C+L+I</span><span class="st">`</span> <span class="ot">=</span> rr, <span class="st">`</span><span class="at">C+L</span><span class="st">`</span> <span class="ot">=</span> rr_cl), <span class="cf">function</span>(x) <span class="fu">ss3_mohn</span>(x)[peel <span class="sc">==</span> <span class="st">"Combined"</span>, .(quant, rho)])</span>
-<span id="cb53-112"><a href="#cb53-112" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $`C+L+I`</span></span>
-<span id="cb53-113"><a href="#cb53-113" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant        rho</span></span>
-<span id="cb53-114"><a href="#cb53-114" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;      &lt;num&gt;</span></span>
-<span id="cb53-115"><a href="#cb53-115" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB -0.1293139</span></span>
-<span id="cb53-116"><a href="#cb53-116" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F  0.1109727</span></span>
-<span id="cb53-117"><a href="#cb53-117" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
-<span id="cb53-118"><a href="#cb53-118" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $`C+L`</span></span>
-<span id="cb53-119"><a href="#cb53-119" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant        rho</span></span>
-<span id="cb53-120"><a href="#cb53-120" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;      &lt;num&gt;</span></span>
-<span id="cb53-121"><a href="#cb53-121" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB  0.2344867</span></span>
-<span id="cb53-122"><a href="#cb53-122" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F -0.1250504</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb53-87"><a href="#cb53-87" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  1:  C+L+I    SSB     2024 -0.05457201  0.0021191627</span></span>
+<span id="cb53-88"><a href="#cb53-88" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  2:  C+L+I    SSB     2023 -0.09627310 -0.2015450885</span></span>
+<span id="cb53-89"><a href="#cb53-89" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  3:  C+L+I    SSB     2022 -0.22695850 -0.4169020747</span></span>
+<span id="cb53-90"><a href="#cb53-90" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  4:  C+L+I    SSB     2021 -0.13945281 -0.1398952655</span></span>
+<span id="cb53-91"><a href="#cb53-91" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  5:  C+L+I    SSB     2020 -0.22249343 -0.1887294446</span></span>
+<span id="cb53-92"><a href="#cb53-92" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  6:  C+L+I    SSB Combined -0.14794997 -0.1889905421</span></span>
+<span id="cb53-93"><a href="#cb53-93" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  7:  C+L+I      F     2024 -0.03366247  0.0404558445</span></span>
+<span id="cb53-94"><a href="#cb53-94" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  8:  C+L+I      F     2023  0.07438455  0.2004895008</span></span>
+<span id="cb53-95"><a href="#cb53-95" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;  9:  C+L+I      F     2022  0.44783634  0.9031251174</span></span>
+<span id="cb53-96"><a href="#cb53-96" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 10:  C+L+I      F     2021 -0.04466192  0.0008603611</span></span>
+<span id="cb53-97"><a href="#cb53-97" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 11:  C+L+I      F     2020  3.36078374  2.3291416750</span></span>
+<span id="cb53-98"><a href="#cb53-98" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 12:  C+L+I      F Combined  0.76093605  0.6948144998</span></span>
+<span id="cb53-99"><a href="#cb53-99" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 13:    C+L    SSB     2024  0.32541219  0.4349101948</span></span>
+<span id="cb53-100"><a href="#cb53-100" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 14:    C+L    SSB     2023  0.39384558  0.3991464165</span></span>
+<span id="cb53-101"><a href="#cb53-101" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 15:    C+L    SSB     2022  0.13358719  0.1323285411</span></span>
+<span id="cb53-102"><a href="#cb53-102" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 16:    C+L    SSB     2021  0.26508443  0.3020261834</span></span>
+<span id="cb53-103"><a href="#cb53-103" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 17:    C+L    SSB     2020  0.05438005  0.1907471760</span></span>
+<span id="cb53-104"><a href="#cb53-104" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 18:    C+L    SSB Combined  0.23446189  0.2918317024</span></span>
+<span id="cb53-105"><a href="#cb53-105" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 19:    C+L      F     2024 -0.30633662 -0.2824995582</span></span>
+<span id="cb53-106"><a href="#cb53-106" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 20:    C+L      F     2023 -0.27797012 -0.3177267101</span></span>
+<span id="cb53-107"><a href="#cb53-107" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 21:    C+L      F     2022 -0.07535314 -0.0344911535</span></span>
+<span id="cb53-108"><a href="#cb53-108" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 22:    C+L      F     2021 -0.26666027 -0.2422549607</span></span>
+<span id="cb53-109"><a href="#cb53-109" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 23:    C+L      F     2020  0.30168769  1.2510115693</span></span>
+<span id="cb53-110"><a href="#cb53-110" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 24:    C+L      F Combined -0.12492649  0.0748078374</span></span>
+<span id="cb53-111"><a href="#cb53-111" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      model  quant     peel         rho         fcrho</span></span>
+<span id="cb53-112"><a href="#cb53-112" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     &lt;char&gt; &lt;char&gt;   &lt;char&gt;       &lt;num&gt;         &lt;num&gt;</span></span>
+<span id="cb53-113"><a href="#cb53-113" aria-hidden="true" tabindex="-1"></a><span class="fu">lapply</span>(<span class="fu">list</span>(<span class="st">`</span><span class="at">C+L+I</span><span class="st">`</span> <span class="ot">=</span> rr, <span class="st">`</span><span class="at">C+L</span><span class="st">`</span> <span class="ot">=</span> rr_cl), <span class="cf">function</span>(x) <span class="fu">ss3_mohn</span>(x)[peel <span class="sc">==</span> <span class="st">"Combined"</span>, .(quant, rho)])</span>
+<span id="cb53-114"><a href="#cb53-114" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $`C+L+I`</span></span>
+<span id="cb53-115"><a href="#cb53-115" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant       rho</span></span>
+<span id="cb53-116"><a href="#cb53-116" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;     &lt;num&gt;</span></span>
+<span id="cb53-117"><a href="#cb53-117" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB -0.147950</span></span>
+<span id="cb53-118"><a href="#cb53-118" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F  0.760936</span></span>
+<span id="cb53-119"><a href="#cb53-119" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb53-120"><a href="#cb53-120" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; $`C+L`</span></span>
+<span id="cb53-121"><a href="#cb53-121" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     quant        rho</span></span>
+<span id="cb53-122"><a href="#cb53-122" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;    &lt;char&gt;      &lt;num&gt;</span></span>
+<span id="cb53-123"><a href="#cb53-123" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1:    SSB  0.2344619</span></span>
+<span id="cb53-124"><a href="#cb53-124" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2:      F -0.1249265</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <p>As for the emperor, the survey steadies the assessment: Mohn’s rho for SSB is about −0.13 with it and +0.23 without it.</p>
 </section>

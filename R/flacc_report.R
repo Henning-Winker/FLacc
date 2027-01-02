@@ -132,7 +132,16 @@ flacc_mvln <- function(fit, year = max(fit$data$years), n = 1000) {
   i_s <- which(nm == "log_SSB")[y]; i_f <- which(nm == "log_F")[y]; i_d <- which(nm == "log_dep")[y]
   ii <- c(i_s, i_f, i_d)
   mu <- fit$sdrep$value[ii]; V <- fit$sdrep$cov[ii, ii]
-  L <- chol(V + diag(1e-12, 3))
+  if (any(!is.finite(V))) {
+    warning("flacc_mvln: covariance of SSB, F and depletion not available (Hessian not positive definite); point estimate only")
+    V <- matrix(0, 3, 3)
+  }
+  L <- tryCatch(chol(V + diag(1e-12, 3)), error = function(e) {
+    # not positive definite (e.g. a ridge in the likelihood): nearest positive definite matrix, eigenvalues floored
+    warning("flacc_mvln: covariance not positive definite (pdHess ", isTRUE(fit$sdrep$pdHess), "); eigenvalues floored")
+    ev <- eigen((V + t(V)) / 2, symmetric = TRUE)
+    chol(ev$vectors %*% diag(pmax(ev$values, 1e-10 * max(abs(ev$values), 1e-12)), 3) %*% t(ev$vectors) + diag(1e-12, 3))
+  })
   x <- matrix(stats::rnorm(n * 3), n) %*% L + rep(mu, each = n)
   fb <- flacc_F(fit)   # F/Fmsy in the reporting basis: the apical F draws scaled by that year's ratio
   data.frame(SSB_SSBmsy = exp(x[, 1]) / fit$refpts[["SSBmsy"]], F_Fmsy = exp(x[, 2]) * fb$scale[y] / attr(fb, "Fmsy"),

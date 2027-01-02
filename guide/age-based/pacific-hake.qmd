@@ -7,7 +7,9 @@ subtitle: "Time-varying selectivity at age, an acoustic survey and recruitment v
 The 2019 Pacific hake assessment (US-Canada, SS3 3.30.14) as stored in ss3diags2 (`data(ss3phk)`): 1966-2019, one
 sex, ages 0-20, a fishery and an acoustic survey with age compositions only, empirical weight at age, fishery
 selectivity varying by year (SS3 age pattern 17 with additive deviations 1991-2019), Dirichlet-multinomial
-weighting, steepness estimated with a beta prior and recruitment deviations with sigmaR 1.4. New in FLacc for it:
+weighting, steepness estimated with a full beta prior, natural mortality estimated with a lognormal prior, an extra
+SD estimated on the acoustic survey, and recruitment deviations with sigmaR 1.4. FLacc estimates all the parameters
+SS3 estimates, with the same priors. New in FLacc for it:
 
 * **ageing error by observation**: SS3 uses 45 ageing error definitions, one per year of age data, to follow the
   strong cohorts; FLacc takes a named list of ageing error matrices (`flacc_data(ageing_error = list(...))`) and
@@ -18,6 +20,8 @@ weighting, steepness estimated with a beta prior and recruitment deviations with
 * **initial-age deviations** without bias adjustment and with their own plus-group deviation, as SS3;
 * **SS3's addtocomp** (a constant added to the observed and expected proportions), the **full beta prior** on
   steepness, SS3's bounds on ln(theta), and the DM parameters and effective sample sizes of this older SS3 report;
+* **M estimated with SS3's lognormal prior** (`est_M`, `M.prior`) and the **survey extra SD** (SS3 `Q_extraSD`,
+  `sdi.est`);
 * **weight at age** rebuilt from the report (the wtatage table is not in this r4ss output): catch and stock weight
   from SS3's body weight at age by year, and fecundity as maturity x weight with maturity solved from SS3's SSB
   (exact to 3e-6).
@@ -121,6 +125,45 @@ f2 <- update_flacc(f1, sel_fixed = inp$sel_fixed, sel_init = inp$sel_init, map =
 f2
 ```
 
+## Step 3: the SS3 refinements, one at a time
+
+The converter set the SS3 refinements in the settings. They are ordinary FLacc settings, so any model can use them,
+and a converted model can switch them off to see what each does. Here the fit of step 2 is refitted with steepness
+(fixed at its input value), M (fixed at the input M) and the survey extra SD (near zero) switched off, and the
+refinements are then added back one by one with the settings that set them:
+
+```{r}
+#| cache: true
+off <- list(est_h = FALSE, h.prior = NULL, est_M = FALSE, M.prior = NULL,
+            sdi.est = FALSE, sdi.start = c(Acoustic_Survey = 0.001))
+h_beta <- list(est_h = TRUE, h.prior = c(0.777, 0.113), h.prior_type = "beta", h.prior_bounds = c(0.2, 1))
+M_lnorm <- list(est_M = TRUE, M.prior = list(type = "lognormal", mean = log(0.2), sd = 0.1))
+extra_sd <- list(sdi.est = TRUE, sdi.start = c(Acoustic_Survey = 0.25))
+steps <- list("refinements off" = off,
+              "+ steepness, beta prior" = modifyList(off, h_beta),
+              "+ M, lognormal prior" = modifyList(off, c(h_beta, M_lnorm)),
+              "+ survey extra SD (= step 2)" = modifyList(off, c(h_beta, M_lnorm, extra_sd)))
+fs <- lapply(steps, function(s) update_flacc(f2, settings = s))
+```
+
+```{r}
+ny <- length(inp$data$years)
+knitr::kable(data.table(model = names(fs),
+  h = sapply(fs, function(f) round(f$report$h, 3)),
+  M = sapply(fs, function(f) round(f$report$M_est, 4)),
+  extra_SD = sapply(fs, function(f) round(f$report$sdi[1], 3)),
+  SSB_SSB0 = sapply(fs, function(f) round(f$report$SSB[ny] / f$report$SSB0, 3)),
+  max_gradient = sapply(fs, function(f) signif(f$maxgrad, 2)),
+  pdHess = sapply(fs, function(f) f$sdrep$pdHess)))
+```
+
+The last row is the model of step 2. The objectives differ in their terms (priors, the index SD), so they are not
+compared. The ageing error by observation is set in the data: `flacc_data(ageing_error = list(ae3 = ..., ...))`, a
+named list of matrices (true age x read age), and each age composition names the one it uses.
+
+The same settings set up these refinements in a model built from scratch, e.g.
+`fit_flacc(d, settings = c(h_beta, M_lnorm, extra_sd))`.
+
 ## FLacc against SS3
 
 Unfished SSB, SSB in the last year and status:
@@ -158,8 +201,8 @@ ratio <- trj[model != "SS3"][ts3, on = .(year = Yr), nomatch = 0][, .(model, yea
 ratio[, .(min = round(min(ratio), 3), max = round(max(ratio), 3), last = round(ratio[.N], 3)), by = model]
 ```
 
-FLacc reproduces SS3's SSB within a few percent across the series and to 1% in the last year, and its steepness
-(0.856 against 0.854). SSBmsy differs: FLacc's reference points use the mean weight at age of the last three years
+FLacc reproduces SS3's unfished SSB, its status in the last year, steepness (0.854), M (0.209) and the survey extra
+SD (0.249). SSBmsy differs: FLacc's reference points use the mean weight at age of the last three years
 (`settings$bio.years`), SS3's its benchmark years.
 
 ## Diagnostics of FLacc (selectivity estimated)
