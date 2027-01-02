@@ -1596,6 +1596,21 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     est <- rep_len(settings$sdi.est, s$nv)
     map$log_sdi <- factor(ifelse(est, seq_len(s$nv), NA))
   }
+  # indices without observations in the fitted years (e.g. after flacc_cut_years()): nothing informs their catchability,
+  # extra SD or power, so these are held at their start values (estimated, they make the Hessian singular)
+  if (s$ni > 0) {
+    has_obs <- vapply(s$idx, function(ix) any(is.finite(ix$obs)), TRUE)
+    if (!all(has_obs)) {
+      fixm <- function(m, n, grp) { mm <- if (is.null(m)) seq_len(n) else as.integer(m)
+        for (k in seq_len(n)) if (!any(has_obs[grp == k])) mm[k] <- NA
+        factor(mm, levels = unique(mm[!is.na(mm)])) }
+      if (s$nq > 0) map$log_q <- fixm(map$log_q, s$nq, s$sets.q)
+      if (s$nv > 0) map$log_sdi <- fixm(map$log_sdi, s$nv, s$sets.var)
+      if (length(par$q_pow) == s$ni) map$q_pow <- fixm(map$q_pow, s$ni, seq_len(s$ni))
+      message("fit_flacc: no observations in the fitted years for index ", paste(names(data$indices)[!has_obs], collapse = ", "),
+              "; its catchability is not estimated")
+    }
+  }
   fixF <- if (!is.null(s$Cseason)) matrix(aperm(s$Cseason, c(2, 1, 3)), ncol = s$nf) <= 0 else data$C <= 0
   if (any(s$hybrid)) fixF[, s$hybrid] <- TRUE        # hybrid fleets: F solved from the catch
   if (isTRUE(settings$catch_free)) { fixF[] <- FALSE; fixF[rep(s$spin, each = nrow(fixF) / s$ny), ] <- TRUE }   # no catch (SS-DL "estimate F"): F free by fleet and year
@@ -1651,9 +1666,12 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     for (kk in seq_along(qfree)) {
       k <- qfree[kk]; ii <- which(s$sets.q == k)
       d <- unlist(lapply(ii, function(i) { ok <- !is.na(s$idx[[i]]$obs); log(s$idx[[i]]$obs[ok]) - r0$Ilog[[i]][ok] }))
-      if (length(iq) >= kk) p0[iq[kk]] <- p0[iq[kk]] + mean(d)
+      d <- d[is.finite(d)]
+      if (length(iq) >= kk && length(d)) p0[iq[kk]] <- p0[iq[kk]] + mean(d)   # an index without observations keeps its start
     }
   }
+  if (any(!is.finite(p0))) stop("fit_flacc: start values that are not finite for ", paste(unique(names(p0)[!is.finite(p0)]), collapse = ", "),
+                                 "; give them in start = list(...)", call. = FALSE)
   t1 <- Sys.time()
   # bounds that keep the optimiser out of regions where the population collapses (F) or overflows
   lo <- rep(-Inf, length(p0)); hi <- rep(Inf, length(p0)); pn <- names(p0)
@@ -1729,7 +1747,8 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
     # parameters held at a bound by their gradient take no Newton step (their gradient is not zero at the optimum)
     hold <- (opt$par <= lo + 1e-8 & g > 0) | (opt$par >= hi - 1e-8 & g < 0)
     if (!any(!hold) || max(abs(g[!hold])) < newton_tol) break
-    H <- stats::optimHess(opt$par, obj$fn, obj$gr)
+    H <- tryCatch(stats::optimHess(opt$par, obj$fn, obj$gr), error = function(e) NULL)
+    if (is.null(H) || any(!is.finite(H))) { H <- NULL; break }   # no finite Hessian here: keep the fit as it is (not converged)
     step <- numeric(length(g))
     st <- tryCatch(solve(H[!hold, !hold, drop = FALSE], g[!hold]), error = function(e) NULL)
     if (is.null(st)) break
@@ -1767,6 +1786,13 @@ fit_flacc <- function(data, settings = flacc_settings(), sel_fixed = NULL, sel_i
   gr <- as.numeric(obj$gr(opt$par)); ab <- (opt$par <= lo + 1e-8 & gr > 0) | (opt$par >= hi - 1e-8 & gr < 0)
   fit$at_bound <- names(opt$par)[ab]; fit$maxgrad_free <- if (any(!ab)) max(abs(gr[!ab])) else 0
   if (length(fit$at_bound)) message("fit_flacc: at bounds: ", paste(unique(fit$at_bound), collapse = ", "))
+  # fleets with catches but no compositions in the fitted years (e.g. lengths only after a cut's last year): nothing
+  # but an index can inform their selectivity, which then often runs to a bound
+  nocomp <- vapply(data$gears, function(g) { cm <- data$comps[[g]]; is.null(cm) || !any((cm$n %||% cm$ess %||% 0) > 0) }, TRUE)
+  nocomp <- nocomp & data$gears %in% data$fleets & !data$gears %in% names(sel_fixed)
+  if (any(nocomp) && "Sm" %in% fit$at_bound)
+    message("fit_flacc: no compositions in the fitted years for ", paste(data$gears[nocomp], collapse = ", "),
+            ": its selectivity is not informed by the data; fix it (sel_fixed) or share another fleet's")
   if (opt$convergence != 0 || !is.finite(fit$maxgrad_free) || fit$maxgrad_free > 0.1)
     warning("fit_flacc: not converged (", opt$message, "; max gradient ", signif(fit$maxgrad_free, 3),
             "). Refit with start = fit$par, or more iterations in control.", call. = FALSE)

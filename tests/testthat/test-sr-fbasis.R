@@ -83,3 +83,14 @@ test_that("rickerSV default prior centre: the Ricker steepness with the life-his
   expect_lt(f$maxgrad, 1e-2)                                    # converges off the steepness-R0 ridge (unscaled restart)
   expect_gt(f$report$h, 0.2); expect_lt(f$report$h, 20)
 })
+
+test_that("a cut that leaves an index or a fleet without data fits (catchability held, message, no error)", {
+  skip_on_cran()
+  ex <- readRDS(system.file("extdata", "emperor.rds", package = "FLacc")); d <- do.call(flacc_data, ex$inputs)
+  cut <- flacc_cut_years(d, first = min(d$years), last = 2018)      # cpue_traps and the traps lengths start after 2018
+  expect_false(any(is.finite(cut$indices$cpue_traps$obs)))
+  expect_message(f <- fit_flacc(cut, flacc_settings(ngtg = 1)), "no observations in the fitted years for index cpue_traps")
+  expect_equal(f$opt$convergence, 0)
+  expect_equal(sum(names(f$opt$par) == "log_q"), length(cut$indices) - 1)   # its catchability is not estimated
+  expect_true(all(is.finite(f$opt$par)))
+})
